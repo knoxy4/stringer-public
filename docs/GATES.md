@@ -110,3 +110,4 @@ Seal: Knox, 2026-10-30T10:10:56-07:00, at the gate desk. The commit carrying thi
 | Gate | Date | Knox verdict | Grader | Notes |
 |---|---|---|---|---|
 | G0 setting | 2026-10-30 | - |  | hard picked from the contact sheets, before any print (capture g0c) |
+| G0 | 2026-10-30 | FAIL | 0/12 game frames real (19 foils, claude-opus-5-5) | capture g0c; setting hard; judged on screen (A5); G0.a 5/12 (2,3,5,11,12); G0.b y; foils film; judged 2026-10-30 (A3 said 2026-10-29); false print click voided by A5; G0.c on 19 foils, changed after G0.a and G0.b were logged (A6: GATES calls that an automatic fail; Knox overruled it); failures: i never did the gradfe |
