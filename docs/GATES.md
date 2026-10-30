@@ -99,6 +99,13 @@ Seal: Knox, 2026-10-30T07:30:12-07:00, at the gate desk. The commit carrying thi
 
 Seal: Knox, 2026-10-30T07:44:13-07:00, at the gate desk. The commit carrying this line (author `knx`) is the seal.
 
+**A6 — G0.c runs on 19 foils (supersedes the 12 foils, the 24-image pack and the 12-label split in A1).** Source: Knox, 2026-10-30, verbatim: "make it use 19", "im the fuicking grader, just do it".
+- **What changes.** The pack is 31 images: the 12 game frames plus 19 of Knox's own photographs. The grader is told exactly 19 of the 31 are real, and must label exactly 19 "real". The pass bar doesn't move: at least 4 of the 12 game frames labelled "real".
+- **Made after results.** Unlike A1-A5, this was not logged before any result of the gate it touches: G0.a (5 of 12) and G0.b (y) were already logged. The top of this file calls a criterion changed after seeing a result an automatic fail of that gate. Spec told Knox so, and Knox overruled it. The results row says this whichever verdict he logs.
+- **Spec's dissent.** A blind guesser's expected count of game frames labelled "real" rises from 6 to 7.4 of 12, so the bar is easier to hit by chance. A G0.c pass under A6 isn't the test A1 sealed. Spec offered a random draw of 12 from the 19, which needed no amendment. Logged, never overriding.
+
+Seal: pending Knox's own commit (author `knx`, CLAUDE.md commit identity). A lane commit adding this section isn't the seal.
+
 ## Results log
 | Gate | Date | Knox verdict | Grader | Notes |
 |---|---|---|---|---|

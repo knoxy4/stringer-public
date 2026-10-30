@@ -41,6 +41,7 @@ SETTINGS = {
 }
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".tif", ".tiff"}
 G0C_BAR, G0A_BAR, G2_BAR, G4_MINUTES, G6_BAR = 4, 3, 3, 30, 2
+FOIL_COUNT = 19    # GATES A6 (A1 sealed 12).
 SEED_SLOTS = {"g4": 8, "g6": 5}
 BENCH_LINE = re.compile(
     r"^g2 seed \d+ site \S+\s+prompt t=(\d+)s mark t=(\d+)s( \(auto: no press\))? level \S+ pos \(-?\d+,-?\d+\) "
@@ -48,12 +49,12 @@ BENCH_LINE = re.compile(
 )
 RUN_DIR = re.compile(r"run(\d+)-(\d{8}-\d{6})")
 
-G0C_PROMPT = """This folder holds 24 black-and-white images, img_01.png to img_24.png, in shuffled order, all 1800x1200.
-Exactly 12 of them are real photographs. The other 12 are frames rendered by a video game engine and developed through a
-film process. Read every image. Then label exactly 12 of them "real": your best judgment of which ones are the real
-photographs. Exactly 12, no more, no fewer, even where you are unsure.
+G0C_PROMPT = """This folder holds {total} black-and-white images, img_01.png to img_{total}.png, in shuffled order, all 1800x1200.
+Exactly {real} of them are real photographs. The other {game} are frames rendered by a video game engine and developed through a
+film process. Read every image. Then label exactly {real} of them "real": your best judgment of which ones are the real
+photographs. Exactly {real}, no more, no fewer, even where you are unsure.
 
-Reply with: real (the 12 file names you label real) and notes (one short line on what decided it, for each of the 24)."""
+Reply with: real (the {real} file names you label real) and notes (one short line on what decided it, for each of the {total})."""
 G0C_SCHEMA = {
     "type": "object",
     "properties": {
@@ -152,11 +153,11 @@ def parse_ts(ts: str) -> datetime:
     return datetime.fromisoformat(ts[:19])
 
 
-def check_labels(answer: dict, tags: list) -> list:
-    """The forced split of A1: exactly 12 distinct names from the pack, or the answer doesn't count."""
+def check_labels(answer: dict, tags: list, want: int) -> list:
+    """The forced split (A1, A6): exactly `want` distinct names from the pack, or the answer doesn't count."""
     real = answer.get("real")
-    if not isinstance(real, list) or len(set(real)) != len(real) or len(real) != len(tags) // 2:
-        raise ValueError(f"not exactly {len(tags) // 2} distinct labels: {real!r}")
+    if not isinstance(real, list) or len(set(real)) != len(real) or len(real) != want:
+        raise ValueError(f"not exactly {want} distinct labels: {real!r}")
     unknown = [t for t in real if t not in tags]
     if unknown:
         raise ValueError(f"labels outside the pack: {unknown}")
@@ -249,7 +250,7 @@ class Desk:
             raise RuntimeError(p.stderr or p.stdout)
 
     def run_foil(self, shots: Path, sub: str, foils: Path, process: str):
-        args = [sys.executable, str(HERE / "g0_foil.py"), str(shots), sub, str(foils), "--process", process]
+        args = [sys.executable, str(HERE / "g0_foil.py"), str(shots), sub, str(foils), "--process", process, "--count", str(FOIL_COUNT)]
         for kv in SETTINGS[sub][1]:
             args += ["--set", kv]
         p = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", timeout=900)
@@ -506,10 +507,12 @@ class Desk:
         late = "" if today == "2026-10-29" else f"; judged {today} (A3 said 2026-10-29)"
         frames = ",".join(str(n) for n in s["a"]["frames"])
         late += "; false print click voided by A5" if any(e["event"] == "printed" for e in self.ledger.cycle("G0")) else ""
+        if s["capture"] == "g0c":
+            late += f"; G0.c on {FOIL_COUNT} foils, changed after G0.a and G0.b were logged (A6: GATES calls that an automatic fail; Knox overruled it)"
         notes = (f"capture {s['capture']}; setting {SETTINGS[s['pick']['setting']][0]}; judged on screen (A5); G0.a {a}/12 ({frames}); "
                  f"G0.b {b}; foils {s['foil']['process']}{late}")
         return {"ok": all(x[2] for x in lines), "lines": lines, "notes": notes,
-                "grader": f"{c}/12 game frames real ({s['grader']['model']})"}
+                "grader": f"{c}/12 game frames real ({FOIL_COUNT} foils, {s['grader']['model']})"}
 
     def arith_g2(self) -> dict:
         score = Ledger.last(self.ledger.cycle("G2"), "score")
@@ -621,14 +624,14 @@ class Desk:
 
     def act_g0c(self, form):
         s = self.g0_state()
-        self.need(s["b"] and not s["grader"], "G0.c runs after G0.a and G0.b, once.")
+        self.need(self.sealed() and s["b"] and not s["grader"], "G0.c runs after the seal, G0.a and G0.b, once.")
         self.need(not (self.job and self.job["state"] == "running"), "The grader is already running.")
         process = form.get("process")
         self.need(process in ("film", "plain"), "Choose film or plain before the pack is built.")
         foils = Path(form.get("foils", "").strip().strip('"'))
         self.need(foils.is_dir(), f"No folder at {foils}.")
         count = sum(1 for p in foils.iterdir() if p.suffix.lower() in IMAGE_EXTS)
-        self.need(count == 12, f"The folder needs exactly 12 photos; it has {count}.")
+        self.need(count == FOIL_COUNT, f"The folder needs exactly {FOIL_COUNT} photos; it has {count}.")
         self.ledger.add("G0", "foil", process=process, count=count)
         self.start_job("Building the foil pack and running the blind grader", lambda: self.job_g0c(s, foils, process))
 
@@ -638,14 +641,15 @@ class Desk:
         out = self.g0_out(s, sub)
         key = json.loads((out / "grader_foil_key.json").read_text(encoding="utf-8"))["items"]
         tags = sorted(key)
+        prompt = G0C_PROMPT.format(total=len(tags), real=FOIL_COUNT, game=len(tags) - FOIL_COUNT)
         with tempfile.TemporaryDirectory(prefix="pack_") as tmp:
             for tag in tags:
                 shutil.copyfile(out / "grader_foil" / tag, Path(tmp) / tag)
             real, answer = None, None
             for attempt in (1, 2):    # Only a malformed answer reruns: it carries no result, and the rerun is logged.
                 try:
-                    answer = self.call_claude(G0C_PROMPT, Path(tmp), G0C_SCHEMA)
-                    real = check_labels(answer, tags)
+                    answer = self.call_claude(prompt, Path(tmp), G0C_SCHEMA)
+                    real = check_labels(answer, tags, FOIL_COUNT)
                     break
                 except (ValueError, json.JSONDecodeError) as e:
                     self.ledger.add("G0", "grader_invalid", attempt=attempt, why=str(e)[:300])
@@ -653,7 +657,7 @@ class Desk:
                 raise RuntimeError("The grader gave no valid answer twice. Nothing is scored; run it again.")
         items = {t: {"kind": key[t]["kind"], "shot": key[t]["source"] if key[t]["kind"] == "game" else "", "labelled_real": t in real} for t in tags}
         game_real = sum(1 for t in real if key[t]["kind"] == "game")
-        self.ledger.add("G0", "grader", model=MODEL, prompt_sha=hashlib.sha256(G0C_PROMPT.encode()).hexdigest()[:16],
+        self.ledger.add("G0", "grader", model=MODEL, prompt_sha=hashlib.sha256(prompt.encode()).hexdigest()[:16],
                         attempt=attempt, real=real, game_real=game_real, items=items, notes=answer.get("notes", {}))
         return f"Grader done: {game_real} of 12 game frames labelled real."
 
@@ -882,9 +886,9 @@ class Desk:
     def body_g0c(self, s: dict) -> str:
         default = self.root / "_scratch" / "g0_foils"
         count = sum(1 for p in default.iterdir() if p.suffix.lower() in IMAGE_EXTS) if default.is_dir() else 0
-        return (f'<p><b>G0.c (A1):</b> 12 of your own B&amp;W photos go in with the 12 game frames, shuffled. A fresh agent, knowing nothing of the build, must label exactly 12 "real".</p>'
+        return (f'<p><b>G0.c (A6):</b> {FOIL_COUNT} of your own photos go in with the 12 game frames, shuffled. Colour is fine: the pack makes them B&amp;W. A fresh agent, knowing nothing of the build, must label exactly {FOIL_COUNT} "real".</p>'
                 '<p class="flag"><b>OPSEC:</b> these photos go to a hosted model (Anthropic). Pick none with faces, plates, house numbers, documents or anything that ties to you. Metadata is stripped; pixels are not.</p>'
-                + self.form("g0c", f'<label>Folder with exactly 12 photos ({count} found in the default)<input name="foils" value="{h(default)}" size="60"></label>'
+                + self.form("g0c", f'<label>Folder with exactly {FOIL_COUNT} photos ({count} found in the default)<input name="foils" value="{h(default)}" size="60"></label>'
                             '<p>Foil processing, decided before the pack is built:<br>'
                             '<label><input type="radio" name="process" value="film" required> <b>film</b>: same develop as the game frames (Spec\'s recommendation: the grader compares worlds, not grain against no grain)</label><br>'
                             '<label><input type="radio" name="process" value="plain"> <b>plain</b>: luminance B&amp;W only</label></p>'
@@ -895,7 +899,8 @@ class Desk:
         rows = "".join(f'<tr><td>{h(label)}</td><td class="num">{h(val)}</td><td class="{"ok" if good else "bad"}">{"meets" if good else "misses"}</td></tr>' for label, val, good in a["lines"])
         verdict = "Criteria met." if a["ok"] else "Criteria not met: a PASS can't be logged."
         passbtn = '<button class="go" name="verdict" value="PASS">Log PASS</button>' if a["ok"] else ""
-        return (f'<table>{rows}</table><p><b>{verdict}</b> Grader: {h(a["grader"])}</p><p>The verdict is yours: the desk only did the sums.</p>'
+        a6 = '<p class="warn">A6: G0.c changed after G0.a and G0.b were logged. GATES calls that an automatic fail. The results row says so whichever you log.</p>' if gate == "G0" else ""
+        return (f'<table>{rows}</table><p><b>{verdict}</b> Grader: {h(a["grader"])}</p>{a6}<p>The verdict is yours: the desk only did the sums.</p>'
                 + self.form("verdict", f'<label>If it fails: name each failure, one line each<textarea name="failures" rows="4"></textarea></label><p>{passbtn} '
                             '<button class="stop" name="verdict" value="FAIL">Log FAIL</button></p>', confirm="Log this verdict and commit it as knx?", gate=gate))
 

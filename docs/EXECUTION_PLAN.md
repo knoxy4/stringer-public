@@ -187,7 +187,7 @@ You can't be a cold tester of your own design, so the gates don't pretend you ar
 
 | Gate | Pass criteria (all required) | Retune budget |
 |---|---|---|
-| **G0 look** | Judged **≥ 24 h after capture**, on screen (GATES A5). (a) ≥ 3 of 12 frames you'd post with no caption explaining it's a game. (b) The 10 s clip makes you want to press the shutter. (c) The blind grader, shown the 12 frames plus 12 of Knox's own photos shuffled, labels ≥ 4 of the 12 game frames "real" (GATES A1). | 1 retry day on named failures, then RETHINK |
+| **G0 look** | Judged **≥ 24 h after capture**, on screen (GATES A5). (a) ≥ 3 of 12 frames you'd post with no caption explaining it's a game. (b) The 10 s clip makes you want to press the shutter. (c) The blind grader, shown the 12 frames plus 19 of Knox's own photos shuffled, labels ≥ 4 of the 12 game frames "real" (GATES A1, A6). | 1 retry day on named failures, then RETHINK |
 | **G2 readability** | 5 hidden seeds. At T-60 s before detention, you drop a position marker from cues alone. Pass = marker inside the good-frame zone (sim-computed, ~15 m) in **≥ 3 of 5**. The bench scores it, not you. | **Max 2 retune cycles.** Third fail → swap subtle cues for explicit radio callouts, log a RETHINK flag, proceed |
 | **G4 full run** | 2 consecutive runs on different seeds: zero blockers, ≤ 30 min each, the replay check passes on both input logs, and ≥ 1 shot per run you'd submit by choice. | Bugs only; no scope adds |
 | **G6 verdict** | 3 runs on 3 different days, seeds hidden. Right after each, **before the wire screen**, log 3 answers: replay now? (y/n) · tense moment count · would you show someone? Pass = "replay now = y" on ≥ 2 of 3. The blind grader reviews the 3 logs + wire outputs and writes a dissent if it disagrees. | None. It's the verdict |
@@ -276,6 +276,7 @@ Knox runs every gate from `tools\gate_desk.cmd` (GATES A4, D30; pending his seal
 **Known gaps:** `perfaudit`/`uishot` modes (W5), implied faces G4-F (empty stub; also needs brush burn/dodge), SimView vantages are debug cameras, CC0 anims not retargeted yet.
 
 ## Changelog
+- **v0.3.5, 2026-10-30.** §G0: G0.c on 19 foils (GATES A6, made after G0.a and G0.b were logged, on Knox's order).
 - **v0.3.4, 2026-10-30.** §G0: judged on screen (GATES A5), foil grader wording from A1.
 - **v0.3.3, 2026-10-30.** §9: gate desk and sealed seeds for G4, G6 and the G2 retune cycles.
 - **v0.3.2, 2026-10-29.** Audit sync: §9 rebuilt from reality (the repo copy had stopped at 17:17 on 10-23); §2 replay claim corrected (log completeness, not quantization); D6 ini path; `build_ue.ps1`; play-mode lease exception (D21) in §4; Mixamo task replaced by CC0-first sourcing (D19).

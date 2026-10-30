@@ -78,7 +78,7 @@ class StubDesk(gd.Desk):
         pack = out / "grader_foil"
         pack.mkdir(parents=True, exist_ok=True)
         items = {}
-        for i in range(24):
+        for i in range(12 + gd.FOIL_COUNT):
             tag = f"img_{i + 1:02d}.png"
             (pack / tag).write_bytes(b"x")
             items[tag] = {"source": f"n{i}", "kind": "game" if i < 12 else "real"}
@@ -122,7 +122,7 @@ class Base(unittest.TestCase):
         (clip / "clip_dev_hard.mp4").write_bytes(b"mp4")
         self.foils = self.root / "foils"
         self.foils.mkdir()
-        for i in range(12):
+        for i in range(gd.FOIL_COUNT):
             (self.foils / f"p{i}.jpg").write_bytes(b"j")
         self.desk = StubDesk(self.root, lambda: self.now)
 
@@ -153,7 +153,7 @@ class Base(unittest.TestCase):
         self.do("g0b", answer="y")
 
     def grade(self, game_real):
-        self.desk.answers.append({"real": tags(game_real) + tags(12 - game_real, 13), "notes": {}})
+        self.desk.answers.append({"real": tags(game_real) + tags(gd.FOIL_COUNT - game_real, 13), "notes": {}})
         self.do("g0c", foils=str(self.foils), process="film")
         job = self.wait_job()
         self.assertEqual(job["state"], "done", job["msg"])
@@ -283,7 +283,7 @@ class G0Order(Base):
     def test_grader_is_blind_and_scored(self):
         self.to_g0c()
         self.grade(5)
-        self.assertEqual(self.desk.claude_calls[0], tags(24))
+        self.assertEqual(self.desk.claude_calls[0], tags(12 + gd.FOIL_COUNT))
         s = self.desk.g0_state()
         self.assertEqual(s["grader"]["game_real"], 5)
         self.assertNotIn("p0.jpg", json.dumps(s["grader"]))
@@ -291,7 +291,7 @@ class G0Order(Base):
 
     def test_malformed_grader_reruns_once_and_is_logged(self):
         self.to_g0c()
-        self.desk.answers += [{"real": tags(11), "notes": {}}, {"real": tags(12), "notes": {}}]
+        self.desk.answers += [{"real": tags(12), "notes": {}}, {"real": tags(gd.FOIL_COUNT), "notes": {}}]
         self.do("g0c", foils=str(self.foils), process="film")
         self.assertEqual(self.wait_job()["state"], "done")
         self.assertEqual(len([e for e in self.desk.ledger.of("G0") if e["event"] == "grader_invalid"]), 1)
@@ -311,6 +311,7 @@ class G0Order(Base):
         self.assertTrue(game_unlocked(text))
         self.assertIn("| G0 | 2026-10-30 | PASS | 4/12 game frames real", text)
         self.assertIn("A3 said 2026-10-29", text)
+        self.assertIn("changed after G0.a and G0.b were logged (A6: GATES calls that an automatic fail; Knox overruled it)", text)
         self.assertEqual(self.desk.outcome("G0"), "PASS")
 
     def test_second_fail_is_rethink(self):
@@ -348,7 +349,7 @@ class G0Order(Base):
         self.assertIn("press the shutter", self.desk.page("G0"))
         self.do("g0b", answer="y")
         self.assertIn("OPSEC", self.desk.page("G0"))
-        self.desk.answers.append({"real": tags(12), "notes": {}})
+        self.desk.answers.append({"real": tags(gd.FOIL_COUNT), "notes": {}})
         self.do("g0c", foils=str(self.foils), process="plain")
         self.wait_job()
         page = self.desk.page("G0")

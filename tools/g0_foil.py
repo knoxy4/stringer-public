@@ -2,17 +2,17 @@
 photographs, shuffled, for the blind grader.
 
     C:/Python313/python.exe tools/g0_foil.py <shots_dir> <dev|dev_hard|dev_soft> <foil_dir> --process film|plain
-        [--set DIAL=VALUE ...]
+        [--count 12] [--set DIAL=VALUE ...]
 
-    foil_dir    exactly 12 images (jpg/png/tif) that Knox picked; nothing else in it
+    foil_dir    exactly --count images (jpg/png/tif) that Knox picked; nothing else in it. GATES A6: the desk passes 19
     --process   film:  each photo goes through the same develop as the game frames (sRGB -> linear, then the
                        develop.py look at the matching shot's ISO and the setting's dials), so the grader compares
                        the world under one film look, not grain against no grain
                 plain: luminance B&W only, centre-cropped to 3:2
     --set       the setting's develop dials (g0_pack.ps1 knows them); must match the chosen setting under film
 
-Writes <shots_dir>/print[_<sub>]/grader_foil/img_NN.png (24) and grader_foil_key.json (process, dials, answers).
-The grader gets only the image folder. Exit code is non-zero unless exactly 24 images and the key are written.
+Writes <shots_dir>/print[_<sub>]/grader_foil/img_NN.png (frames + foils) and grader_foil_key.json (process, dials, answers).
+The grader gets only the image folder. Exit code is non-zero unless every image and the key are written.
 """
 import argparse
 import importlib.util
@@ -58,6 +58,7 @@ def main() -> int:
     ap.add_argument("sub")
     ap.add_argument("foils", type=Path)
     ap.add_argument("--process", choices=["film", "plain"], required=True)
+    ap.add_argument("--count", type=int, default=12)
     ap.add_argument("--set", action="append", default=[], metavar="DIAL=VALUE")
     a = ap.parse_args()
     meta = json.loads((a.shots / "meta.json").read_text())
@@ -65,8 +66,8 @@ def main() -> int:
     dev = a.shots / a.sub
     game = [dev / f"{s['name']}.png" for s in shots]
     foils = sorted(p for p in a.foils.iterdir() if p.suffix.lower() in EXTS)
-    if len(foils) != len(game):
-        print(f"g0_foil: need exactly {len(game)} photos in {a.foils}, found {len(foils)}")
+    if len(foils) != a.count:
+        print(f"g0_foil: need exactly {a.count} photos in {a.foils}, found {len(foils)}")
         return 1
     missing = [p for p in game if not p.exists()]
     if missing:
@@ -92,7 +93,7 @@ def main() -> int:
         im = crop_32(ImageOps.exif_transpose(Image.open(src)).convert("RGB"))    # Phones store rotation as a tag.
         if dv:
             lin = srgb_to_linear(np.asarray(im, dtype=np.float32) / 255.0)
-            img = Image.fromarray(dv.develop(lin, int(shots[i]["iso"]), f"foil_{i:02d}"))
+            img = Image.fromarray(dv.develop(lin, int(shots[i % len(shots)]["iso"]), f"foil_{i:02d}"))
         else:
             img = im.convert("L")
         dst = tmp / f"foil_{i:02d}.png"
@@ -111,7 +112,7 @@ def main() -> int:
     shutil.rmtree(tmp)
     (out / "grader_foil_key.json").write_text(json.dumps(key, indent=1))
     n = len(list(pack.glob("*.png")))
-    if n != 2 * len(game):
+    if n != len(game) + a.count:
         print(f"g0_foil: INCOMPLETE pack, {n} images")
         return 1
     print(f"g0_foil: {n}-image pack ({a.process}) -> {pack}; key -> {out / 'grader_foil_key.json'}")

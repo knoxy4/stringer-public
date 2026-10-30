@@ -19,8 +19,8 @@ Pick one. It goes in the GATES.md results table and gets committed. From here on
 - **G0.a:** the desk shows all 12 frames of your setting. Tick the ones you'd post with no caption saying it's a game. Click a frame for full size. Written once.
 - **G0.b:** the desk plays the clip **once**, then asks y/n. It won't play again until the answer is written.
 
-## 4. Blind grader (G0.c, GATES A1)
-Put 12 of your own B&W photos in `_scratch\g0_foils` (nothing else in the folder) and choose `film` or `plain`. **They go to a hosted model:** no faces, plates, house numbers or documents. The desk builds the pack with `tools/g0_foil.py` and runs one fresh agent over the 24 images (A4). It never sees `grader_foil_key.json`, the pass bar or the build. Its answer gets scored against the key.
+## 4. Blind grader (G0.c, GATES A1 + A6)
+Put 19 of your own photos in `_scratch\g0_foils` (nothing else in the folder; colour is fine, the pack makes them B&W) and choose `film` or `plain`. **They go to a hosted model:** no faces, plates, house numbers or documents. The desk builds the pack with `tools/g0_foil.py` and runs one fresh agent over the 31 images (A4). It never sees `grader_foil_key.json`, the pass bar or the build. Its answer gets scored against the key.
 
 ## 5. Verdict
 The desk shows the sums; you log the verdict, and it writes the results row and commits as `knx`. It won't log a PASS the criteria don't support. Any fail → name the failure in one line per frame, 1 retry day aimed at those, recapture as g0d, repeat from step 2. Second fail → RETHINK.
