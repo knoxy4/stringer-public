@@ -1,0 +1,29 @@
+{
+ "note": "Caption text for cues/day01.json lines, shown by the play HUD (radio = subtitle, vehicle = SFX caption; crowd_flow has no caption). ALL COPY IS KNOX'S. Every line here is a Spec placeholder marked [PH]. The radio_site lines are G2 inputs (GATES A2): they should imply the site, not name it. Missing ids show as [line_id].",
+ "lines": {
+  "r_cp_0": "[PH] Two-six, set the block at the crossing. Nobody through without papers.",
+  "r_cp_1": "[PH] Barrier's going up at the junction, over.",
+  "r_cp_2": "[PH] Checkpoint team, you're on the intersection. Move.",
+  "r_crowd_0": "[PH] People are bunching up by the market. Keep an eye.",
+  "r_crowd_1": "[PH] Crowd's getting big out there. Hold your lines.",
+  "r_crowd_2": "[PH] Lot of faces on the street now. Nobody fires.",
+  "r_site_court_0": "[PH] Take them where there's only one way out.",
+  "r_site_court_1": "[PH] Walk them through the gap. Inside, off the road.",
+  "r_site_court_2": "[PH] Bring them back behind the walls.",
+  "r_site_lane_0": "[PH] Somewhere narrow. Not on the big road.",
+  "r_site_lane_1": "[PH] Use the back way, where the trucks can't follow.",
+  "r_site_lane_2": "[PH] Off the main street. The tight one.",
+  "r_site_b1_0": "[PH] Line them up under the tall building.",
+  "r_site_b1_1": "[PH] At the foot of the four floors. Where everyone can see.",
+  "r_site_b1_2": "[PH] In front of the high block. Make it public.",
+  "r_site_west_0": "[PH] Out on the wide road, the sunset end.",
+  "r_site_west_1": "[PH] On the main road, the far side from the market.",
+  "r_site_west_2": "[PH] Down the big street, toward where it opens out.",
+  "veh_truck_approach": "[PH] [a heavy engine, getting closer]",
+  "veh_truck_approach_horn": "[PH] [a truck horn, two short blasts]",
+  "veh_truck_approach_gears": "[PH] [gears grinding, a truck slowing]",
+  "r_disp_0": "[PH] Clear the street. Now.",
+  "r_disp_1": "[PH] Disperse them. Warning shots authorized.",
+  "r_disp_2": "[PH] Enough. Break it up."
+ }
+}

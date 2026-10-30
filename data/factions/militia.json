@@ -1,0 +1,18 @@
+{
+  "faction": "militia", "faction_id": 1,
+  "note": "Militia LOS to the player inside the detention window raises detection (events.fail.detection).",
+  "groups": [
+    { "name": "cell", "count": 4, "spawn": "militia_post", "spawn_spread_cm": 300, "initial": "post", "armed": true,
+      "states": {
+        "post":      { "do": "hold", "anim": "rifle_idle", "face": "checkpoint", "weight_pm": 200, "on": { "stage:checkpoint": "to_cp" } },
+        "to_cp":     { "do": "goto", "anim": "rifle_walk", "zone": "checkpoint", "spread_cm": 400, "speed_cm_s": 150, "weight_pm": 300, "arrive": "man_cp",
+                       "on": { "cue:escort": "escort" } },
+        "man_cp":    { "do": "hold", "anim": "rifle_idle", "face": "gather", "weight_pm": 300, "on": { "cue:escort": "escort" } },
+        "escort":    { "do": "goto", "anim": "rifle_walk", "zone": "$site", "spread_cm": 350, "speed_cm_s": 180, "weight_pm": 700, "arrive": "detaining",
+                       "on": { "stage:dispersal": "withdraw" } },
+        "detaining": { "do": "hold", "anim": "rifle_aim", "face": "$site", "weight_pm": 800, "on": { "stage:dispersal": "withdraw" } },
+        "withdraw":  { "do": "goto", "anim": "rifle_walk", "zone": "exit_n", "spread_cm": 200, "speed_cm_s": 300, "weight_pm": 400, "arrive": "gone" },
+        "gone":      { "do": "hidden", "anim": "idle" }
+      } }
+  ]
+}

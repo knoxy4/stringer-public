@@ -1,0 +1,28 @@
+{
+  "note": "Cue fire tick = stage tick - (lead +/- lead_jitter_s), clamped to lead_range_s. lead = lead_s_by_site[drawn site] if present, else lead_s (D15: the enclosed courtyard is called and drifts earlier). Phrasing variant v is drawn per seed per cue. StepOut.cue_arg indexes the flattened line list: for lines_by_site it is site_index * variants + v (site order = events.detention.sites), else v.",
+  "variants": 3,
+  "lead_range_s": [30, 150],
+  "cues": [
+    { "id": "radio_checkpoint", "kind": "radio", "stage": "checkpoint", "lead_s": 45, "lead_jitter_s": 10,
+      "lines": ["r_cp_0", "r_cp_1", "r_cp_2"] },
+    { "id": "radio_crowd", "kind": "radio", "stage": "gather", "lead_s": 40, "lead_jitter_s": 5,
+      "lines": ["r_crowd_0", "r_crowd_1", "r_crowd_2"] },
+    { "id": "radio_site", "kind": "radio", "stage": "detention", "lead_s": 80, "lead_jitter_s": 5,
+      "lead_s_by_site": { "site_courtyard": 120 },
+      "lines_by_site": {
+        "site_courtyard": ["r_site_court_0", "r_site_court_1", "r_site_court_2"],
+        "site_lane":      ["r_site_lane_0",  "r_site_lane_1",  "r_site_lane_2"],
+        "site_b1_front":  ["r_site_b1_0",    "r_site_b1_1",    "r_site_b1_2"],
+        "site_main_west": ["r_site_west_0",  "r_site_west_1",  "r_site_west_2"]
+      } },
+    { "id": "crowd_drift", "kind": "crowd_flow", "stage": "detention", "lead_s": 70, "lead_jitter_s": 5,
+      "lead_s_by_site": { "site_courtyard": 120 },
+      "lines": ["flow_toward_site", "flow_toward_site", "flow_toward_site"] },
+    { "id": "escort", "kind": "crowd_flow", "stage": "detention", "lead_s": 60, "lead_jitter_s": 0,
+      "lines": ["flow_escort", "flow_escort", "flow_escort"] },
+    { "id": "vehicle_approach", "kind": "vehicle", "stage": "detention", "lead_s": 50, "lead_jitter_s": 5,
+      "lines": ["veh_truck_approach", "veh_truck_approach_horn", "veh_truck_approach_gears"] },
+    { "id": "radio_dispersal", "kind": "radio", "stage": "dispersal", "lead_s": 30, "lead_jitter_s": 0,
+      "lines": ["r_disp_0", "r_disp_1", "r_disp_2"] }
+  ]
+}

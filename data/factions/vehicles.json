@@ -1,0 +1,54 @@
+{
+ "faction": "vehicles",
+ "faction_id": 4,
+ "note": "The truck is the vehicle-audio cue's emitter.",
+ "groups": [
+  {
+   "name": "truck",
+   "count": 1,
+   "spawn": "veh_start",
+   "spawn_spread_cm": 0,
+   "initial": "offstage",
+   "vehicle": true,
+   "states": {
+    "offstage": {
+     "do": "hidden",
+     "anim": "veh_idle",
+     "on": {
+      "cue:vehicle_approach": "approach"
+     }
+    },
+    "approach": {
+     "do": "goto",
+     "anim": "veh_drive",
+     "zone": "$site",
+     "spread_cm": 600,
+     "speed_cm_s": 450,
+     "weight_pm": 300,
+     "arrive": "parked"
+    },
+    "parked": {
+     "do": "hold",
+     "anim": "veh_idle",
+     "weight_pm": 250,
+     "on": {
+      "stage:aftermath": "leave"
+     }
+    },
+    "leave": {
+     "do": "goto",
+     "anim": "veh_drive",
+     "zone": "exit_n",
+     "spread_cm": 0,
+     "speed_cm_s": 450,
+     "weight_pm": 200,
+     "arrive": "gone"
+    },
+    "gone": {
+     "do": "hidden",
+     "anim": "veh_idle"
+    }
+   }
+  }
+ ]
+}

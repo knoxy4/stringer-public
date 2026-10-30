@@ -1,0 +1,38 @@
+{
+ "faction": "medics",
+ "faction_id": 3,
+ "note": "Aftermath only.",
+ "groups": [
+  {
+   "name": "team",
+   "count": 2,
+   "spawn": "medic_start",
+   "spawn_spread_cm": 200,
+   "initial": "offstage",
+   "states": {
+    "offstage": {
+     "do": "hidden",
+     "anim": "idle",
+     "on": {
+      "stage:aftermath": "respond"
+     }
+    },
+    "respond": {
+     "do": "goto",
+     "anim": "run_flee",
+     "zone": "$site",
+     "spread_cm": 300,
+     "speed_cm_s": 300,
+     "weight_pm": 600,
+     "arrive": "treat"
+    },
+    "treat": {
+     "do": "hold",
+     "anim": "treat",
+     "face": "$site",
+     "weight_pm": 850
+    }
+   }
+  }
+ ]
+}

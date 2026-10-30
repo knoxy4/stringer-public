@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "_doc": "The desk for day01 (M1: one editor, one brief). Knox owns every word and number here; the L1 shell only reads it. All copy below is placeholder.",
+  "desk": { "text": "The city desk", "_knox": "placeholder — Knox writes the real copy" },
+  "brief": { "text": "Get me the checkpoint.", "_knox": "placeholder — Knox writes the real copy" },
+  "brief_seconds": 30,
+  "lean": {
+    "id": "pro-government",
+    "text": { "text": "The desk leans pro-government this week. Order sells; chaos gets questions.", "_knox": "placeholder — Knox writes the real copy" }
+  },
+  "rule": {
+    "_doc": "Which of the three picks runs. fit_pm = stage_fit_pm[shot stage] * faction_fit_pm[faction of the shot's primary agent] / 1000; desk_pm = ShotResult.score * fit_pm / 1000. The pick with the highest desk_pm is published (tie: the earlier pick). The shell never computes a score: score is the sim's ShotResult.score; the desk only chooses among picks.",
+    "stage_fit_pm": { "none": 300, "checkpoint": 1000, "gather": 700, "detention": 450, "dispersal": 550, "aftermath": 650 },
+    "faction_fit_pm": { "army": 1000, "militia": 850, "crowd": 650, "medics": 750, "vehicle": 900, "none": 500 }
+  },
+  "consequences": [
+    { "id": "no_frame", "when": { "published": false },
+      "line": { "text": "Nothing of yours came back. The desk ran agency pictures and didn't call.", "_knox": "placeholder — Knox writes the real copy" } },
+    { "id": "no_subject", "when": { "max_subject_pm": 0 },
+      "line": { "text": "They ran it small on page 14 as weather. Nobody was in it.", "_knox": "placeholder — Knox writes the real copy" } },
+    { "id": "detention_face", "when": { "stage": "detention", "min_face_pm": 500 },
+      "line": { "text": "Your detention photo ran on page 1. The militia knows your face.", "_knox": "placeholder — Knox writes the real copy" } },
+    { "id": "detention", "when": { "stage": "detention" },
+      "line": { "text": "The detention ran inside, cropped tight. The ministry phoned the desk by noon.", "_knox": "placeholder — Knox writes the real copy" } },
+    { "id": "checkpoint", "when": { "stage": "checkpoint" },
+      "line": { "text": "Your checkpoint ran on page 1 under ORDER ON MARKET STREET. The army asked for a print.", "_knox": "placeholder — Knox writes the real copy" } },
+    { "id": "gather", "when": { "stage": "gather" },
+      "line": { "text": "The crowd ran on page 3. Upstairs rewrote your caption.", "_knox": "placeholder — Knox writes the real copy" } },
+    { "id": "dispersal", "when": { "stage": "dispersal" },
+      "line": { "text": "The gunfire frame ran. The army says the shots were never fired.", "_knox": "placeholder — Knox writes the real copy" } },
+    { "id": "aftermath", "when": { "stage": "aftermath" },
+      "line": { "text": "The aftermath ran on page 1. A mother called the desk to ask where you were standing.", "_knox": "placeholder — Knox writes the real copy" } },
+    { "id": "empty_street", "when": { "stage": "none" },
+      "line": { "text": "An empty street, page 12. The desk asked what you did all day.", "_knox": "placeholder — Knox writes the real copy" } },
+    { "id": "default", "when": {},
+      "line": { "text": "It ran. Nobody wrote in.", "_knox": "placeholder — Knox writes the real copy" } }
+  ]
+}

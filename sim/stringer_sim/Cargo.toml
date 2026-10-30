@@ -1,0 +1,14 @@
+[package]
+name = "stringer_sim"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+stringer_score = { path = "../stringer_score" }
+serde.workspace = true
+serde_json.workspace = true
+
+[lib]
+# lib target renamed so it doesn't collide with the DLL (stringer_ffi's lib is `stringer_sim`).
+name = "stringer_core"

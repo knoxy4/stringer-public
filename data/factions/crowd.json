@@ -1,0 +1,504 @@
+{
+ "faction": "crowd",
+ "faction_id": 2,
+ "note": "Civilians: gather / flee / freeze. The family group are the detainees. D15: when the enclosed courtyard is the site, the crowd drifts earlier (cues lead_s_by_site), faster and tighter (state watch_site_approach; named to sort last so existing state indices, and every other seed's hash, stay put) so the street reads it, not just the radio.",
+ "groups": [
+  {
+   "name": "family",
+   "count": 3,
+   "spawn": "crowd_e",
+   "spawn_spread_cm": 300,
+   "initial": "street",
+   "detainee": true,
+   "states": {
+    "street": {
+     "do": "wander",
+     "anim": "walk",
+     "zone": "crowd_e",
+     "radius_cm": 600,
+     "speed_cm_s": 110,
+     "weight_pm": 150,
+     "on": {
+      "stage:gather": "gather",
+      "cue:escort": "escorted"
+     }
+    },
+    "gather": {
+     "do": "goto",
+     "anim": "walk",
+     "zone": "gather",
+     "spread_cm": 500,
+     "speed_cm_s": 130,
+     "weight_pm": 250,
+     "arrive": "watch",
+     "on": {
+      "cue:escort": "escorted"
+     }
+    },
+    "watch": {
+     "do": "wander",
+     "anim": "idle",
+     "zone": "gather",
+     "radius_cm": 300,
+     "speed_cm_s": 80,
+     "weight_pm": 250,
+     "on": {
+      "cue:escort": "escorted"
+     }
+    },
+    "escorted": {
+     "do": "goto",
+     "anim": "walk",
+     "zone": "$site",
+     "spread_cm": 150,
+     "speed_cm_s": 180,
+     "weight_pm": 800,
+     "arrive": "detained"
+    },
+    "detained": {
+     "do": "hold",
+     "anim": "hands_up",
+     "face": "checkpoint",
+     "weight_pm": 1000,
+     "on": {
+      "window_end": "kneeling"
+     }
+    },
+    "kneeling": {
+     "do": "hold",
+     "anim": "kneel",
+     "face": "checkpoint",
+     "weight_pm": 950,
+     "on": {
+      "stage:aftermath": "released"
+     }
+    },
+    "released": {
+     "do": "goto",
+     "anim": "walk",
+     "zone": "exit_e",
+     "spread_cm": 200,
+     "speed_cm_s": 140,
+     "weight_pm": 500,
+     "arrive": "gone"
+    },
+    "gone": {
+     "do": "hidden",
+     "anim": "idle"
+    }
+   }
+  },
+  {
+   "name": "civ_west",
+   "count": 9,
+   "spawn": "crowd_w",
+   "spawn_spread_cm": 800,
+   "initial": "street",
+   "states": {
+    "street": {
+     "do": "wander",
+     "anim": "walk",
+     "zone": "crowd_w",
+     "radius_cm": 1000,
+     "speed_cm_s": 110,
+     "weight_pm": 100,
+     "on": {
+      "stage:gather": "gather",
+      "stage:dispersal": [
+       [
+        "flee",
+        650
+       ],
+       [
+        "freeze",
+        250
+       ],
+       [
+        "casualty",
+        100
+       ]
+      ]
+     }
+    },
+    "gather": {
+     "do": "goto",
+     "anim": "walk",
+     "zone": "gather",
+     "spread_cm": 900,
+     "speed_cm_s": 130,
+     "weight_pm": 200,
+     "arrive": "watch",
+     "on": {
+      "cue:crowd_drift": "drift",
+      "cue:crowd_drift@site_courtyard": "watch_site_approach",
+      "stage:dispersal": [
+       [
+        "flee",
+        650
+       ],
+       [
+        "freeze",
+        250
+       ],
+       [
+        "casualty",
+        100
+       ]
+      ]
+     }
+    },
+    "watch": {
+     "do": "wander",
+     "anim": "idle",
+     "zone": "gather",
+     "radius_cm": 500,
+     "speed_cm_s": 70,
+     "weight_pm": 200,
+     "on": {
+      "cue:crowd_drift": "drift",
+      "cue:crowd_drift@site_courtyard": "watch_site_approach",
+      "stage:dispersal": [
+       [
+        "flee",
+        650
+       ],
+       [
+        "freeze",
+        250
+       ],
+       [
+        "casualty",
+        100
+       ]
+      ]
+     }
+    },
+    "drift": {
+     "do": "goto",
+     "anim": "walk",
+     "zone": "$site",
+     "spread_cm": 1400,
+     "speed_cm_s": 100,
+     "weight_pm": 300,
+     "arrive": "watch_site",
+     "on": {
+      "stage:dispersal": [
+       [
+        "flee",
+        650
+       ],
+       [
+        "freeze",
+        250
+       ],
+       [
+        "casualty",
+        100
+       ]
+      ]
+     }
+    },
+    "watch_site": {
+     "do": "wander",
+     "anim": "idle",
+     "zone": "$site",
+     "radius_cm": 600,
+     "speed_cm_s": 60,
+     "weight_pm": 300,
+     "on": {
+      "stage:dispersal": [
+       [
+        "flee",
+        650
+       ],
+       [
+        "freeze",
+        250
+       ],
+       [
+        "casualty",
+        100
+       ]
+      ]
+     }
+    },
+    "flee": {
+     "do": "flee",
+     "anim": "run_flee",
+     "exits": [
+      "exit_w",
+      "exit_e",
+      "exit_n",
+      "exit_s"
+     ],
+     "speed_cm_s": 420,
+     "weight_pm": 600,
+     "arrive": "gone"
+    },
+    "freeze": {
+     "do": "hold",
+     "anim": "crouch_cower",
+     "weight_pm": 700,
+     "on": {
+      "stage:aftermath": "recover"
+     }
+    },
+    "casualty": {
+     "do": "hold",
+     "anim": "fall",
+     "weight_pm": 900,
+     "after_s": 2,
+     "next": "down"
+    },
+    "down": {
+     "do": "hold",
+     "anim": "dead",
+     "weight_pm": 900
+    },
+    "recover": {
+     "do": "wander",
+     "anim": "idle",
+     "zone": "$site",
+     "radius_cm": 400,
+     "speed_cm_s": 60,
+     "weight_pm": 400
+    },
+    "gone": {
+     "do": "hidden",
+     "anim": "idle"
+    },
+    "watch_site_approach": {
+     "do": "goto",
+     "anim": "walk",
+     "zone": "$site",
+     "spread_cm": 800,
+     "speed_cm_s": 140,
+     "weight_pm": 300,
+     "arrive": "watch_site",
+     "on": {
+      "stage:dispersal": [
+       [
+        "flee",
+        650
+       ],
+       [
+        "freeze",
+        250
+       ],
+       [
+        "casualty",
+        100
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "civ_east",
+   "count": 8,
+   "spawn": "crowd_e",
+   "spawn_spread_cm": 800,
+   "initial": "street",
+   "states": {
+    "street": {
+     "do": "wander",
+     "anim": "walk",
+     "zone": "crowd_e",
+     "radius_cm": 1000,
+     "speed_cm_s": 110,
+     "weight_pm": 100,
+     "on": {
+      "stage:gather": "gather",
+      "stage:dispersal": [
+       [
+        "flee",
+        650
+       ],
+       [
+        "freeze",
+        250
+       ],
+       [
+        "casualty",
+        100
+       ]
+      ]
+     }
+    },
+    "gather": {
+     "do": "goto",
+     "anim": "walk",
+     "zone": "gather",
+     "spread_cm": 900,
+     "speed_cm_s": 130,
+     "weight_pm": 200,
+     "arrive": "watch",
+     "on": {
+      "cue:crowd_drift": "drift",
+      "cue:crowd_drift@site_courtyard": "watch_site_approach",
+      "stage:dispersal": [
+       [
+        "flee",
+        650
+       ],
+       [
+        "freeze",
+        250
+       ],
+       [
+        "casualty",
+        100
+       ]
+      ]
+     }
+    },
+    "watch": {
+     "do": "wander",
+     "anim": "idle",
+     "zone": "gather",
+     "radius_cm": 500,
+     "speed_cm_s": 70,
+     "weight_pm": 200,
+     "on": {
+      "cue:crowd_drift": "drift",
+      "cue:crowd_drift@site_courtyard": "watch_site_approach",
+      "stage:dispersal": [
+       [
+        "flee",
+        650
+       ],
+       [
+        "freeze",
+        250
+       ],
+       [
+        "casualty",
+        100
+       ]
+      ]
+     }
+    },
+    "drift": {
+     "do": "goto",
+     "anim": "walk",
+     "zone": "$site",
+     "spread_cm": 1400,
+     "speed_cm_s": 100,
+     "weight_pm": 300,
+     "arrive": "watch_site",
+     "on": {
+      "stage:dispersal": [
+       [
+        "flee",
+        650
+       ],
+       [
+        "freeze",
+        250
+       ],
+       [
+        "casualty",
+        100
+       ]
+      ]
+     }
+    },
+    "watch_site": {
+     "do": "wander",
+     "anim": "idle",
+     "zone": "$site",
+     "radius_cm": 600,
+     "speed_cm_s": 60,
+     "weight_pm": 300,
+     "on": {
+      "stage:dispersal": [
+       [
+        "flee",
+        650
+       ],
+       [
+        "freeze",
+        250
+       ],
+       [
+        "casualty",
+        100
+       ]
+      ]
+     }
+    },
+    "flee": {
+     "do": "flee",
+     "anim": "run_flee",
+     "exits": [
+      "exit_w",
+      "exit_e",
+      "exit_n",
+      "exit_s"
+     ],
+     "speed_cm_s": 420,
+     "weight_pm": 600,
+     "arrive": "gone"
+    },
+    "freeze": {
+     "do": "hold",
+     "anim": "crouch_cower",
+     "weight_pm": 700,
+     "on": {
+      "stage:aftermath": "recover"
+     }
+    },
+    "casualty": {
+     "do": "hold",
+     "anim": "fall",
+     "weight_pm": 900,
+     "after_s": 2,
+     "next": "down"
+    },
+    "down": {
+     "do": "hold",
+     "anim": "dead",
+     "weight_pm": 900
+    },
+    "recover": {
+     "do": "wander",
+     "anim": "idle",
+     "zone": "$site",
+     "radius_cm": 400,
+     "speed_cm_s": 60,
+     "weight_pm": 400
+    },
+    "gone": {
+     "do": "hidden",
+     "anim": "idle"
+    },
+    "watch_site_approach": {
+     "do": "goto",
+     "anim": "walk",
+     "zone": "$site",
+     "spread_cm": 800,
+     "speed_cm_s": 140,
+     "weight_pm": 300,
+     "arrive": "watch_site",
+     "on": {
+      "stage:dispersal": [
+       [
+        "flee",
+        650
+       ],
+       [
+        "freeze",
+        250
+       ],
+       [
+        "casualty",
+        100
+       ]
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

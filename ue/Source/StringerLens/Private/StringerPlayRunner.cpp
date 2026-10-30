@@ -1,0 +1,466 @@
+#include "StringerPlayRunner.h"
+#include "StringerCore.h"
+#include "StringerSimBridge.h"
+#include "StringerLensCapture.h"
+#include "StringerPuppetSync.h"
+#include "StringerPlayerController.h"
+#include "StringerPlayerPawn.h"
+#include "StringerDarkroom.h"
+#include "GameFramework/HUD.h"
+#include "HAL/PlatformTime.h"
+#include "Camera/CameraComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "HAL/FileManager.h"
+#include "Misc/App.h"
+#include "Misc/DateTime.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
+
+namespace
+{
+	// Field order of stringer_bench's input log (sim/stringer_bench/src/lib.rs frame_fields).
+	FString FrameFields(const InputFrame& F)
+	{
+		return FString::Printf(TEXT("[%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%u,%u,%u,%d]"), F.move_x, F.move_y, F.yaw_md, F.pitch_md,
+			F.focal_mm, F.focus_cm, F.aperture_x10, F.shutter_denom, F.iso, F.posture, F.shutter_press, F.floor_action,
+			F.hide_spot, F.roll_md);
+	}
+
+	// lib.rs shot_digest: [shot_id, tick, score, subject_pm, timing_pm, flags].
+	FString ShotDigest(const ShotResult& S)
+	{
+		return FString::Printf(TEXT("[%u,%u,%d,%d,%d,%u]"), S.shot_id, S.tick, S.score, S.subject_pm, S.timing_pm, S.flags);
+	}
+
+	FString ShotJson(const ShotResult& S)
+	{
+		return FString::Printf(TEXT("{\"shot_id\":%u,\"tick\":%u,\"cam_x\":%d,\"cam_y\":%d,\"cam_z\":%d,\"yaw_md\":%d,\"pitch_md\":%d,")
+			TEXT("\"focal_mm\":%d,\"focus_cm\":%d,\"aperture_x10\":%d,\"shutter_denom\":%d,\"iso\":%d,\"score\":%d,\"subject_pm\":%d,")
+			TEXT("\"face_pm\":%d,\"timing_pm\":%d,\"focus_pm\":%d,\"blur_pm\":%d,\"exposure_pm\":%d,\"horizon_pm\":%d,")
+			TEXT("\"subjects_visible\":%u,\"primary_agent\":%u,\"stage\":%u,\"level\":%u,\"flags\":%u,\"posture\":%u,")
+			TEXT("\"shake_um\":%d,\"yaw_rate_md_s\":%d}"),
+			S.shot_id, S.tick, S.cam_x, S.cam_y, S.cam_z, S.yaw_md, S.pitch_md, S.focal_mm, S.focus_cm, S.aperture_x10,
+			S.shutter_denom, S.iso, S.score, S.subject_pm, S.face_pm, S.timing_pm, S.focus_pm, S.blur_pm, S.exposure_pm,
+			S.horizon_pm, S.subjects_visible, S.primary_agent, S.stage, S.level, S.flags, S.posture, S.shake_um, S.yaw_rate_md_s);
+	}
+
+	bool SaveText(const FString& Text, const FString& Path)
+	{
+		return FFileHelper::SaveStringToFile(Text, *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+	}
+}
+
+AStringerPlayRunner::AStringerPlayRunner()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PrePhysics;
+	Capture = CreateDefaultSubobject<UStringerLensCapture>(TEXT("Capture"));
+	RootComponent = Capture;
+	Puppets = CreateDefaultSubobject<UStringerPuppetSync>(TEXT("Puppets"));
+	FMemory::Memzero(LastOut);
+}
+
+void AStringerPlayRunner::BeginPlay()
+{
+	Super::BeginPlay();
+	bBot = Stringer::Flag(TEXT("StringerPlayBot"));
+	Mode = bBot ? TEXT("playbot") : TEXT("play");
+	if (bBot)
+	{
+		// Headless: as fast as the GPU allows, still exactly one 1/30 s step per frame.
+		FApp::SetUseFixedTimeStep(true);
+		FApp::SetFixedDeltaTime(1.0 / STRINGER_TICK_HZ);
+	}
+	else if (GEngine)
+	{
+		// A person plays in real time: the engine waits out each 1/30 s frame, one sim tick per frame.
+		GEngine->bUseFixedFrameRate = true;
+		GEngine->FixedFrameRate = STRINGER_TICK_HZ;
+	}
+	Seed = FCString::Strtoui64(*Stringer::Arg(TEXT("StringerSimSeed"), TEXT("1")), nullptr, 10);
+	MaxTicks = FCString::Atoi(*Stringer::Arg(TEXT("StringerSimTicks"), TEXT("0")));    // 0 = until the day ends
+	if (bBot && Stringer::Flag(TEXT("StringerG2")) && MaxTicks > 30)
+	{
+		Bot.StayUntil(MaxTicks - 30);
+	}
+	Vf.Sens = FCString::Atod(*Stringer::Arg(TEXT("StringerMouseSens"), TEXT("0.07")));
+	OutDir = FPaths::ConvertRelativePathToFull(Stringer::Arg(TEXT("StringerOut"),
+		FPaths::ProjectSavedDir() / TEXT("Play") / FDateTime::Now().ToString(TEXT("%Y%m%d-%H%M%S"))));
+	IFileManager::Get().MakeDirectory(*OutDir, true);
+
+	FStringerSimBridge& Bridge = FStringerSimBridge::Get();
+	if (!Bridge.Load())
+	{
+		Finish(false, TEXT("reason=sim_") + Bridge.Summary());
+		return;
+	}
+	Sim = Bridge.CreateSim(Seed, Stringer::Flag(TEXT("StringerG2")));
+	if (!Sim)
+	{
+		Finish(false, TEXT("reason=create_failed ") + Bridge.LastErrorText());
+		return;
+	}
+	if (!Puppets->Init())
+	{
+		Finish(false, TEXT("reason=no_anim_manifest"));
+		return;
+	}
+	Capture->InitTarget(1800, 1200);
+	FString LinesErr;
+	if (!Street.LoadLines(TEXT("day01"), LinesErr))
+	{
+		UE_LOG(LogStringer, Warning, TEXT("STRINGER %s: %s (cue captions show line ids)"), *Mode, *LinesErr);
+	}
+	FString DeskErr;
+	bDeskOk = Desk.Load(DeskErr);
+	if (!bDeskOk)
+	{
+		UE_LOG(LogStringer, Error, TEXT("STRINGER %s: %s (brief and wire run without the desk)"), *Mode, *DeskErr);
+	}
+	UE_LOG(LogStringer, Display, TEXT("STRINGER %s: seed=%llu max_ticks=%u out=%s"), *Mode, Seed, MaxTicks, *OutDir);
+}
+
+AStringerPlayerController* AStringerPlayRunner::Controller() const
+{
+	return GetWorld() ? Cast<AStringerPlayerController>(GetWorld()->GetFirstPlayerController()) : nullptr;
+}
+
+AStringerPlayerPawn* AStringerPlayRunner::Photographer()
+{
+	AStringerPlayerController* Pc = Controller();
+	if (!Pc)
+	{
+		return nullptr;
+	}
+	AStringerPlayerPawn* P = Cast<AStringerPlayerPawn>(Pc->GetPawn());
+	if (!P)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		P = GetWorld()->SpawnActor<AStringerPlayerPawn>(AStringerPlayerPawn::StaticClass(), FTransform::Identity, Params);
+		Pc->Possess(P);
+	}
+	return P;
+}
+
+bool AStringerPlayRunner::HudLines(FString& Frames, FString& Settings) const
+{
+	if (!bHaveOut)
+	{
+		return false;
+	}
+	Frames = FString::Printf(TEXT("%u"), LastOut.frames_left);
+	const int32 Focus = Vf.Focus();
+	const FString FocusText = Focus >= 100000 ? FString(TEXT("inf")) : Focus < 100 ? FString::Printf(TEXT("%d cm"), Focus)
+		: FString::Printf(TEXT("%.1f m"), Focus / 100.0);
+	const TCHAR* HideText = LastOut.hide_spot == STRINGER_HIDE_BOOT ? TEXT("boot") : LastOut.hide_spot == STRINGER_HIDE_DECOY ? TEXT("decoy") : TEXT("bag");
+	Settings = FString::Printf(TEXT("1/%d   f/%.1f   ISO %d   %s   %d mm   film: %s"), Vf.Shutter(), Vf.Aperture() / 10.0, Vf.Iso(),
+		*FocusText, Vf.Focal(), HideText);
+	return true;
+}
+
+void AStringerPlayRunner::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	AStringerPlayerController* Pc = Controller();
+	AStringerPlayerPawn* Pawn = Photographer();
+	if (!Sim || !Pc || !Pawn)
+	{
+		return;
+	}
+	Pc->bSyntheticOnly = bBot;
+	if (Phase == EPhase::Brief)
+	{
+		TickBrief(*Pc);
+		return;
+	}
+	if (Phase == EPhase::Post)
+	{
+		TickPost(*Pc);
+		return;
+	}
+	if (bBot)
+	{
+		Bot.Drive(Tick30, LastOut, bHaveOut, Vf, *Pc);
+	}
+	const FStringerKbm K = Pc->TakeTick();
+	if (K.Pressed.Contains(EKeys::Escape))
+	{
+		EnterPost(TEXT("why=escape"));
+		return;
+	}
+	const InputFrame In = Vf.Build(Tick30, K);
+	const FStringerSimBridge::FApi& Api = FStringerSimBridge::Get().GetApi();
+	StepOut Out;
+	const int Rc = Api.Step(Sim, &In, &Out);
+	if (Rc < 0)
+	{
+		Finish(false, FString::Printf(TEXT("reason=step_rc_%d tick=%u %s"), Rc, Tick30, *FStringerSimBridge::Get().LastErrorText()));
+		return;
+	}
+	Inputs.Add(In);
+	++Tick30;
+	LastOut = Out;
+	bHaveOut = true;
+	Street.Update(Tick30, Out, Sim);
+
+	AgentPose Poses[STRINGER_MAX_AGENTS];
+	const int32 Count = FMath::Min(Api.Poses(Sim, Poses, STRINGER_MAX_AGENTS), STRINGER_MAX_AGENTS);
+	Puppets->Sync(Poses, Count);
+	Pawn->ApplySim(Out, In.roll_md);
+	Pawn->SetLens(In.focal_mm, In.aperture_x10, In.focus_cm);
+
+	if (Out.flags & STRINGER_OUT_SHOT_TAKEN)
+	{
+		CaptureShot(Out.last_shot_id, In, Poses, Count);
+	}
+	if (bBot && Bot.CheckTicks().Contains(Tick30))
+	{
+		ViewfinderCheck(In);
+	}
+	if (Rc == STRINGER_DAY_OVER || (MaxTicks > 0 && Tick30 >= MaxTicks))
+	{
+		EnterPost(Rc != STRINGER_DAY_OVER ? FString(TEXT("why=max_ticks")) : (Out.flags & STRINGER_OUT_HIT) ? FString(TEXT("why=hit"))
+			: (Out.flags & STRINGER_OUT_EXTRACTED) ? FString(TEXT("why=extracted")) : FString(TEXT("why=day_over")));
+	}
+}
+
+void AStringerPlayRunner::CaptureShot(uint32 ShotId, const InputFrame& In, const AgentPose* Poses, int32 Count)
+{
+	const FStringerSimBridge::FApi& Api = FStringerSimBridge::Get().GetApi();
+	ShotResult S;
+	if (Api.Shot(Sim, ShotId, &S) != STRINGER_OK)
+	{
+		UE_LOG(LogStringer, Error, TEXT("STRINGER %s: shot %u not readable: %s"), *Mode, ShotId, *FStringerSimBridge::Get().LastErrorText());
+		return;
+	}
+	int32 Faction = -1;
+	for (int32 i = 0; i < Count; ++i)
+	{
+		if (Poses[i].id == S.primary_agent)
+		{
+			Faction = Poses[i].faction;
+		}
+	}
+	ShotFaction.Add(S.shot_id, Faction);
+	// The picture is taken where the sim says the camera was; the hand and any pan carry on through the exposure.
+	const int32 Den = FMath::Max(1, S.shutter_denom);
+	const double Exposure = 1.0 / Den;
+	const int32 Subs = FMath::Clamp<int32>(int32(FMath::RoundToDouble(240.0 / Den)), 1, 32);
+	const FVector Pos(S.cam_x, S.cam_y, S.cam_z);
+	const FRotator Base(S.pitch_md / 1000.0, S.yaw_md / 1000.0, In.roll_md / 1000.0);
+	Capture->ConfigureLens(S.focal_mm, S.aperture_x10 / 10.f, S.focus_cm);
+	for (int32 k = 0; k < Subs; ++k)
+	{
+		const double Dt = Exposure * (k + 0.5) / Subs;
+		Puppets->Offset(Dt);
+		Capture->SetWorldLocationAndRotation(Pos, Base + Vf.ExposureDelta(S, Dt));
+		Capture->CaptureInto(Accum, k > 0);
+	}
+	Puppets->Offset(0.0);
+	const FString Name = FString::Printf(TEXT("shot_%02u"), S.shot_id);
+	Capture->WritePfm(OutDir / (Name + TEXT(".pfm")), Accum, 1.f / Subs);
+	SaveText(FString::Printf(TEXT("{\"shot\":%s,\"capture\":{\"subframes\":%d,\"exposure_s\":%.6f,\"roll_md\":%d,\"width\":%d,\"height\":%d}}\n"),
+		*ShotJson(S), Subs, Exposure, In.roll_md, Capture->Width, Capture->Height), OutDir / (Name + TEXT(".json")));
+	UE_LOG(LogStringer, Display, TEXT("STRINGER %s: shot %u tick %u score %d (1/%d, %d sub-frames)"), *Mode, S.shot_id, S.tick, S.score, Den, Subs);
+}
+
+void AStringerPlayRunner::ViewfinderCheck(const InputFrame& In)
+{
+	// The plain viewfinder render (no film look) + where the camera is vs where the sim put the eye.
+	AStringerPlayerPawn* Pawn = Photographer();
+	const FString Png = OutDir / FString::Printf(TEXT("vf_t%05u.png"), Tick30);
+	FScreenshotRequest::RequestScreenshot(Png, true, false);
+	const FVector C = Pawn->Camera->GetComponentLocation();
+	const FRotator R = Pawn->Camera->GetComponentRotation();
+	CheckRows.Add(FString::Printf(TEXT("  {\"tick\":%u,\"png\":\"%s\",\"sim_eye\":[%d,%d,%d],\"sim_yaw_md\":%d,\"sim_pitch_md\":%d,\"roll_md\":%d,")
+		TEXT("\"posture\":%u,\"level\":%u,\"cam\":[%.1f,%.1f,%.1f],\"cam_rot\":[%.3f,%.3f,%.3f],\"fov\":%.3f}"),
+		Tick30, *FPaths::GetCleanFilename(Png), LastOut.player_x, LastOut.player_y, LastOut.player_z + AStringerPlayerPawn::EyeCm(LastOut.player_posture),
+		LastOut.player_yaw_md, LastOut.player_pitch_md, In.roll_md, LastOut.player_posture, LastOut.player_level,
+		C.X, C.Y, C.Z, R.Yaw, R.Pitch, R.Roll, Pawn->Camera->FieldOfView));
+}
+
+void AStringerPlayRunner::WriteOutputs()
+{
+	if (bWritten || !Sim)
+	{
+		return;
+	}
+	bWritten = true;
+	const FStringerSimBridge::FApi& Api = FStringerSimBridge::Get().GetApi();
+	TArray<ShotResult> Shots;
+	for (uint32 Id = 0; Id < 256; ++Id)
+	{
+		ShotResult S;
+		if (Api.Shot(Sim, Id, &S) != STRINGER_OK)
+		{
+			break;
+		}
+		Shots.Add(S);
+	}
+	FinalShots = Shots;
+	const uint64 Hash = Api.Hash(Sim);
+
+	// stringer_bench replay format: serde_json with sorted keys, no spaces, run-length frames, footer.
+	FString Log = FString::Printf(TEXT("{\"abi\":%u,\"fields\":[\"move_x\",\"move_y\",\"yaw_md\",\"pitch_md\",\"focal_mm\",\"focus_cm\",")
+		TEXT("\"aperture_x10\",\"shutter_denom\",\"iso\",\"posture\",\"shutter_press\",\"floor_action\",\"hide_spot\",\"roll_md\"],")
+		TEXT("\"seed\":%llu,\"stringer_log\":1}\n"), STRINGER_ABI_VERSION, Seed);
+	for (int32 i = 0; i < Inputs.Num();)
+	{
+		const FString F = FrameFields(Inputs[i]);
+		int32 N = 1;
+		while (i + N < Inputs.Num() && FrameFields(Inputs[i + N]) == F)
+		{
+			++N;
+		}
+		Log += FString::Printf(TEXT("{\"f\":%s,\"n\":%d}\n"), *F, N);
+		i += N;
+	}
+	TArray<FString> Digests, Full;
+	for (const ShotResult& S : Shots)
+	{
+		Digests.Add(ShotDigest(S));
+		Full.Add(TEXT("  ") + ShotJson(S));
+	}
+	Log += FString::Printf(TEXT("{\"end\":{\"final_hash\":\"%016llx\",\"shots\":[%s],\"ticks\":%u}}\n"), Hash, *FString::Join(Digests, TEXT(",")), Tick30);
+	SaveText(Log, OutDir / TEXT("input.jsonl"));
+	SaveText(TEXT("[\n") + FString::Join(Full, TEXT(",\n")) + TEXT("\n]\n"), OutDir / TEXT("shots.json"));
+	SaveText(FString::Printf(TEXT("{\"mode\":\"%s\",\"seed\":%llu,\"ticks\":%u,\"final_hash\":\"%016llx\",\"shots\":%d,\"frames_left\":%u,\"flags\":%u}\n"),
+		*Mode, Seed, Tick30, Hash, Shots.Num(), LastOut.frames_left, LastOut.flags), OutDir / TEXT("result.json"));
+	if (CheckRows.Num() > 0)
+	{
+		SaveText(TEXT("[\n") + FString::Join(CheckRows, TEXT(",\n")) + TEXT("\n]\n"), OutDir / TEXT("vf_check.json"));
+	}
+}
+
+void AStringerPlayRunner::Finish(bool bOk, const FString& Detail)
+{
+	SetActorTickEnabled(false);
+	WriteOutputs();
+	const uint64 Hash = Sim ? FStringerSimBridge::Get().GetApi().Hash(Sim) : 0;
+	Stringer::Finish(Mode, bOk, FString::Printf(TEXT("%s ticks=%u hash=%016llx frames_left=%u out=%s"), *Detail, Tick30, Hash,
+		LastOut.frames_left, *OutDir));
+}
+
+void AStringerPlayRunner::TickBrief(AStringerPlayerController& Pc)
+{
+	// Before tick 0: no sim step, no input logged. Whatever is pressed here is drained, so it never reaches tick 0.
+	const FStringerKbm K = Pc.TakeTick();
+	const double Now = FPlatformTime::Seconds();
+	if (BriefStart < 0.0)
+	{
+		BriefStart = Now;
+		UE_LOG(LogStringer, Display, TEXT("STRINGER %s: brief \"%s\" (%s)"), *Mode, *Desk.Brief, *Desk.LeanId);
+	}
+	if (bBot && ++BriefFrames == 3)
+	{
+		Pc.Inject(EKeys::SpaceBar, IE_Pressed);
+		Pc.Inject(EKeys::SpaceBar, IE_Released);
+	}
+	const bool bTimeout = Now - BriefStart >= (bDeskOk ? Desk.BriefSeconds : 30.0);
+	if (K.Pressed.Num() > 0 || bTimeout)
+	{
+		UE_LOG(LogStringer, Display, TEXT("STRINGER %s: brief dismissed (%s) after %.1f s"), *Mode, bTimeout ? TEXT("timeout") : TEXT("key"), Now - BriefStart);
+		Phase = EPhase::Play;
+	}
+}
+
+void AStringerPlayRunner::EnterPost(const FString& Why)
+{
+	// Everything the sim knows lands on disk first; the darkroom is post-sim and can't touch the log or the hash.
+	WriteOutputs();
+	Phase = EPhase::Post;
+	PostWhy = Why;
+	const bool bFlag = Stringer::Flag(TEXT("StringerDarkroom"));
+	FString GateWhy;
+	const bool bGate = UStringerDarkroom::GateUnlocked(GateWhy);
+	UnlockWhy = bFlag ? FString(TEXT("flag")) : GateWhy;
+	const bool bUnlocked = bFlag || bGate;
+	TArray<UStringerDarkroom::FShot> Roll;
+	for (const ShotResult& S : FinalShots)
+	{
+		UStringerDarkroom::FShot R;
+		R.S = S;
+		const int32* F = ShotFaction.Find(S.shot_id);
+		R.Faction = F ? *F : -1;
+		Roll.Add(R);
+	}
+	const bool bRollLost = (LastOut.flags & STRINGER_OUT_FILM_LOST) != 0;
+	Darkroom = NewObject<UStringerDarkroom>(this);
+	Darkroom->Begin(OutDir, bDeskOk ? &Desk : nullptr, Roll, bRollLost, bUnlocked, bBot);
+	if (!bUnlocked)
+	{
+		UE_LOG(LogStringer, Display, TEXT("STRINGER %s: darkroom locked (%s): \"Roll sent to the darkroom. The darkroom opens after G0 is judged.\" %d frames on disk at %s"),
+			*Mode, *UnlockWhy, Roll.Num(), *OutDir);
+	}
+	else
+	{
+		UE_LOG(LogStringer, Display, TEXT("STRINGER %s: day over (%s), darkroom open (%s), %d frames%s"), *Mode, *Why, *UnlockWhy, Roll.Num(),
+			bRollLost ? TEXT(", roll lost") : TEXT(""));
+		if (!bBot)
+		{
+			if (AStringerPlayerController* Pc = Controller())
+			{
+				Pc->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
+				Pc->bShowMouseCursor = true;
+			}
+		}
+	}
+}
+
+void AStringerPlayRunner::TickPost(AStringerPlayerController& Pc)
+{
+	const FStringerKbm K = Pc.TakeTick();
+	float Mx = -1.f, My = -1.f;
+	if (!Pc.GetMousePosition(Mx, My))
+	{
+		Mx = My = -1.f;
+	}
+	if (Darkroom && Darkroom->Step(K, FVector2D(Mx, My)))
+	{
+		Finish(true, FString::Printf(TEXT("%s darkroom=%s unlock=%s"), *PostWhy, *Darkroom->Outcome(), *UnlockWhy));
+	}
+}
+
+bool AStringerPlayRunner::DrawScreens(AHUD& Hud, float W, float H)
+{
+	if (Phase == EPhase::Post && Darkroom)
+	{
+		Darkroom->Draw(Hud, W, H);
+		return true;
+	}
+	if (Phase != EPhase::Brief)
+	{
+		return false;
+	}
+	const FLinearColor Ink(0.92f, 0.90f, 0.84f, 1.f), Dim(0.52f, 0.50f, 0.47f, 1.f);
+	Hud.DrawRect(FLinearColor(0.030f, 0.028f, 0.026f, 1.f), 0, 0, W, H);
+	auto Center = [&](const FString& Text, float Y, const FLinearColor& C, UFont* Font, float Scale)
+	{
+		float Tw = 0.f, Th = 0.f;
+		Hud.GetTextSize(Text, Tw, Th, Font, Scale);
+		Hud.DrawText(Text, C, (W - Tw) * 0.5f, Y, Font, Scale);
+	};
+	Center(bDeskOk ? Desk.DeskName.ToUpper() : FString(TEXT("THE DESK")), H * 0.30f, Dim, UEngine::GetMediumFont(), 1.f);
+	Center(bDeskOk ? Desk.Brief : FString(TEXT("(desk01.json missing)")), H * 0.30f + 50.f, Ink, UEngine::GetLargeFont(), 1.4f);
+	if (bDeskOk)
+	{
+		Center(Desk.LeanText, H * 0.30f + 120.f, Dim, UEngine::GetSmallFont(), 1.3f);
+	}
+	const double Left = (bDeskOk ? Desk.BriefSeconds : 30.0) - (BriefStart < 0.0 ? 0.0 : FPlatformTime::Seconds() - BriefStart);
+	Center(FString::Printf(TEXT("Any key to go out.   %d"), FMath::Max(0, FMath::CeilToInt(Left))), H - 60.f, Dim, UEngine::GetSmallFont(), 1.2f);
+	return true;
+}
+
+void AStringerPlayRunner::EndPlay(const EEndPlayReason::Type Reason)
+{
+	WriteOutputs();    // window closed mid-run: the log still lands
+	if (Sim)
+	{
+		FStringerSimBridge::Get().GetApi().Destroy(Sim);
+		Sim = nullptr;
+	}
+	Super::EndPlay(Reason);
+}

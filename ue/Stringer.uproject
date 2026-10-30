@@ -1,0 +1,22 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.8",
+	"Category": "",
+	"Description": "STRINGER - war photographer (M1)",
+	"Modules": [
+		{ "Name": "StringerCore", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "StringerWorld", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "StringerLens", "Type": "Runtime", "LoadingPhase": "Default" }
+	],
+	"Plugins": [
+		{ "Name": "PythonScriptPlugin", "Enabled": true },
+		{ "Name": "EditorScriptingUtilities", "Enabled": true },
+		{ "Name": "ModelContextProtocol", "Enabled": true },
+		{ "Name": "EditorToolset", "Enabled": true },
+		{ "Name": "ConfigSettingsToolset", "Enabled": true },
+		{ "Name": "AutomationTestToolset", "Enabled": true },
+		{ "Name": "RemoteControl", "Enabled": true },
+		{ "Name": "MetaHumanCharacter", "Enabled": false },
+		{ "Name": "MetaHumanSDK", "Enabled": false }
+	]
+}

@@ -1,0 +1,14 @@
+[package]
+name = "stringer_ffi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "stringer_sim"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+stringer_sim = { path = "../stringer_sim" }
+serde.workspace = true
+serde_json.workspace = true

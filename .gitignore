@@ -1,0 +1,21 @@
+# UE generated
+ue/Binaries/
+ue/Intermediate/
+ue/Saved/
+ue/DerivedDataCache/
+ue/.vs/
+ue/*.sln
+ue/Content/
+ue/Sim/*.dll
+ue/Sim/*.pdb
+# rust
+sim/target/
+# lane worktrees + scratch
+.wt/
+_scratch/
+_shots/
+# Hidden gate seeds: sealed by tools/g2_seal.py; only each commitment.txt is committed before its gate
+runs/*/seeds.json
+__pycache__/
+# Claude Code: per-user settings stay local
+.claude/settings.local.json

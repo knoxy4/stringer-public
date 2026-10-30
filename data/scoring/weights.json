@@ -1,0 +1,51 @@
+{
+  "note": "Scorer weights and thresholds (stringer_score). Integers only. Every leaf is {value, _doc}; _doc says what the number means for a photographer. L1 owns the structure, Knox owns the meaning. Compiled into the sim; a data_dir config overrides it.",
+  "version": 1,
+  "mix": {
+    "_doc": "Relative weight of each breakdown term in the final score. Only the ratios matter.",
+    "subject":  { "value": 30, "_doc": "Is there someone worth looking at, big enough and unblocked?" },
+    "face":     { "value": 10, "_doc": "Is the main subject turned toward the lens (a face or an expression reads)?" },
+    "timing":   { "value": 25, "_doc": "Was the shutter pressed at the decisive moment of the day?" },
+    "focus":    { "value": 15, "_doc": "Is the main subject inside the depth of field?" },
+    "blur":     { "value": 8,  "_doc": "Is motion blur wrong for the moment (calm) or right for it (chaos, a clean pan)?" },
+    "exposure": { "value": 7,  "_doc": "Does the negative hold the scene, or is it thin/dense?" },
+    "horizon":  { "value": 5,  "_doc": "Is the frame level and the camera not craning wildly up or down?" }
+  },
+  "gate": {
+    "_doc": "No subject, no picture: the total is scaled between floor and 100% by subject strength.",
+    "floor_pm": { "value": 200, "_doc": "Share of the score an empty frame still keeps (per-mille). Lower = empty frames are worthless." }
+  },
+  "subject": {
+    "full_size_frame_pm": { "value": 300, "_doc": "A person filling this share of the frame height (per-mille) gets full size credit; smaller reads as 'too far away'." },
+    "secondary_share_pm": { "value": 250, "_doc": "How much the other people in frame add on top of the main subject (per-mille of their value)." },
+    "los_samples_pm":     { "value": [900, 600, 300], "_doc": "Heights on a body (per-mille: head, chest, knees) checked for a clear line of sight; each blocked one costs a third." },
+    "focus_point_pm":     { "value": 600, "_doc": "Where on the body focus is judged (per-mille of height; 600 = chest)." }
+  },
+  "focus": {
+    "coc_um": { "value": 30, "_doc": "Circle of confusion on the 35 mm negative (microns). Blur smaller than this prints sharp at 4x6." }
+  },
+  "blur": {
+    "sharp_limit_um":         { "value": 30,  "_doc": "Smear on the negative (microns) below which motion reads as sharp. Same scale as focus.coc_um." },
+    "shake_um":               { "value": 30,  "_doc": "Handheld shake in microns per mm of focal length per second of exposure, standing. The 1/focal-length rule lives here." },
+    "shake_pm":               { "value": { "stand": 1000, "crouch": 700, "prone": 400 }, "_doc": "Shake by posture (per-mille of standing). Bracing low steadies the camera." },
+    "action_stages":          { "value": ["dispersal"], "_doc": "Event stages where the street is chaos (gunfire, flight). Subject blur here is energy, not a mistake." },
+    "action_tolerance_limits":{ "value": 6,   "_doc": "In an action stage, subject smear up to this many sharp limits is forgiven; beyond it the figure stops reading." },
+    "action_bonus_pm_per_limit": { "value": 40, "_doc": "In an action stage, bonus per sharp limit of subject smear (up to the tolerance). Motion that sells the panic." },
+    "pan_min_background_limits": { "value": 3, "_doc": "A pan counts when the camera's swing streaks the background at least this many sharp limits..." },
+    "pan_bonus_pm":           { "value": 200, "_doc": "...while the subject, tracked by the swing, stays under one sharp limit. The classic panned shot." },
+    "bonus_cap_pm":           { "value": 250, "_doc": "Most the blur term can rise above 1000 from action + pan together (per-mille)." }
+  },
+  "exposure": {
+    "pm_lost_per_ev": { "value": 250, "_doc": "Credit lost per stop of exposure error (per-mille). 250 = four stops off is a blank negative." }
+  },
+  "horizon": {
+    "pitch_free_md":  { "value": 10000, "_doc": "Camera can tilt up or down this much (milli-degrees) at no cost." },
+    "pitch_span_md":  { "value": 35000, "_doc": "Over this further tilt (milli-degrees) the pitch penalty ramps in fully." },
+    "pitch_drop_pm":  { "value": 600,   "_doc": "Credit lost across that span (per-mille)." },
+    "pitch_floor_pm": { "value": 400,   "_doc": "Pitch alone never drops the term below this (looking down from a roof is legitimate)." },
+    "roll_free_md":   { "value": 1500,  "_doc": "A tilted horizon under this (milli-degrees) goes unnoticed in print." },
+    "roll_span_md":   { "value": 13500, "_doc": "Over this further roll the penalty ramps in fully (by ~15 degrees it reads as a crooked frame)." },
+    "roll_drop_pm":   { "value": 600,   "_doc": "Credit lost across that span (per-mille)." },
+    "roll_floor_pm":  { "value": 300,   "_doc": "Roll alone never drops the term below this (a hard Dutch angle can still be a picture)." }
+  }
+}

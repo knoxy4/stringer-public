@@ -1,0 +1,15 @@
+{
+  "faction": "army", "faction_id": 0,
+  "note": "State keys: do = hold|goto|wander|flee|fire|hidden. on: event -> state or [[state, weight_pm], ...]. Events: stage:<id>, cue:<id>, window_end. zone/face may be \"$site\" (the seed's detention site).",
+  "groups": [
+    { "name": "squad", "count": 6, "spawn": "army_staging", "spawn_spread_cm": 400, "initial": "staging", "armed": true,
+      "states": {
+        "staging": { "do": "hold", "anim": "rifle_idle", "face": "checkpoint", "weight_pm": 200, "on": { "stage:checkpoint": "advance" } },
+        "advance": { "do": "goto", "anim": "rifle_walk", "zone": "checkpoint", "spread_cm": 500, "speed_cm_s": 160, "weight_pm": 300, "arrive": "hold_cp",
+                     "on": { "stage:dispersal": "fire" } },
+        "hold_cp": { "do": "hold", "anim": "rifle_idle", "face": "gather", "weight_pm": 300, "on": { "stage:dispersal": "fire" } },
+        "fire":    { "do": "fire", "anim": "rifle_fire", "face": "gather", "burst_pm_per_s": 150, "weight_pm": 900, "after_s": 20, "next": "secure" },
+        "secure":  { "do": "hold", "anim": "rifle_aim", "face": "gather", "weight_pm": 400 }
+      } }
+  ]
+}

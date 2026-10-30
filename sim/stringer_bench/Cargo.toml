@@ -1,0 +1,15 @@
+[package]
+name = "stringer_bench"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "stringer_bench"
+path = "src/main.rs"
+
+[dependencies]
+stringer_sim = { path = "../stringer_sim" }
+ffi = { package = "stringer_ffi", path = "../stringer_ffi" }
+serde.workspace = true
+serde_json.workspace = true

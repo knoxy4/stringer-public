@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "STRINGER desk (data/editor/desk<NN>.json): brief, lean, publish rule, consequence lines",
+  "type": "object",
+  "required": ["version", "desk", "brief", "brief_seconds", "lean", "rule", "consequences"],
+  "additionalProperties": false,
+  "$defs": {
+    "copy": {
+      "type": "object", "required": ["text", "_knox"], "additionalProperties": false,
+      "properties": { "text": { "type": "string", "minLength": 1 }, "_knox": { "type": "string" } }
+    },
+    "fit": { "type": "integer", "minimum": 0, "maximum": 1000 }
+  },
+  "properties": {
+    "version": { "const": 1 },
+    "_doc": { "type": "string" },
+    "desk": { "$ref": "#/$defs/copy" },
+    "brief": { "$ref": "#/$defs/copy" },
+    "brief_seconds": { "type": "number", "minimum": 1, "maximum": 300 },
+    "lean": {
+      "type": "object", "required": ["id", "text"], "additionalProperties": false,
+      "properties": { "id": { "type": "string", "minLength": 1 }, "text": { "$ref": "#/$defs/copy" } }
+    },
+    "rule": {
+      "type": "object", "required": ["stage_fit_pm", "faction_fit_pm"], "additionalProperties": false,
+      "properties": {
+        "_doc": { "type": "string" },
+        "stage_fit_pm": {
+          "type": "object", "additionalProperties": false,
+          "required": ["none", "checkpoint", "gather", "detention", "dispersal", "aftermath"],
+          "patternProperties": { "^[a-z_]+$": { "$ref": "#/$defs/fit" } }
+        },
+        "faction_fit_pm": {
+          "type": "object", "additionalProperties": false,
+          "required": ["army", "militia", "crowd", "medics", "vehicle", "none"],
+          "properties": {
+            "army": { "$ref": "#/$defs/fit" }, "militia": { "$ref": "#/$defs/fit" }, "crowd": { "$ref": "#/$defs/fit" },
+            "medics": { "$ref": "#/$defs/fit" }, "vehicle": { "$ref": "#/$defs/fit" }, "none": { "$ref": "#/$defs/fit" }
+          }
+        }
+      }
+    },
+    "consequences": {
+      "type": "array", "minItems": 6, "maxItems": 10,
+      "items": {
+        "type": "object", "required": ["id", "when", "line"], "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z_]+$" },
+          "when": {
+            "type": "object", "additionalProperties": false,
+            "properties": {
+              "published": { "type": "boolean" },
+              "stage": { "type": "string" },
+              "min_face_pm": { "type": "integer", "minimum": 0, "maximum": 1000 },
+              "max_subject_pm": { "type": "integer", "minimum": 0, "maximum": 1000 }
+            }
+          },
+          "line": { "$ref": "#/$defs/copy" }
+        }
+      }
+    }
+  }
+}

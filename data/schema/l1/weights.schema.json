@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "STRINGER scorer weights (data/scoring/weights.json)",
+  "type": "object",
+  "required": ["version", "mix", "gate", "subject", "focus", "blur", "exposure", "horizon"],
+  "$defs": {
+    "doc": { "type": "string", "minLength": 3 },
+    "int": {
+      "type": "object", "required": ["value", "_doc"], "additionalProperties": false,
+      "properties": { "value": { "type": "integer" }, "_doc": { "$ref": "#/$defs/doc" } }
+    },
+    "nonneg": {
+      "type": "object", "required": ["value", "_doc"], "additionalProperties": false,
+      "properties": { "value": { "type": "integer", "minimum": 0 }, "_doc": { "$ref": "#/$defs/doc" } }
+    },
+    "pm": {
+      "type": "object", "required": ["value", "_doc"], "additionalProperties": false,
+      "properties": { "value": { "type": "integer", "minimum": 0, "maximum": 1000 }, "_doc": { "$ref": "#/$defs/doc" } }
+    },
+    "pos": {
+      "type": "object", "required": ["value", "_doc"], "additionalProperties": false,
+      "properties": { "value": { "type": "integer", "minimum": 1 }, "_doc": { "$ref": "#/$defs/doc" } }
+    }
+  },
+  "properties": {
+    "note": { "type": "string" },
+    "version": { "const": 1 },
+    "mix": {
+      "type": "object", "additionalProperties": false,
+      "required": ["subject", "face", "timing", "focus", "blur", "exposure", "horizon"],
+      "properties": {
+        "_doc": { "$ref": "#/$defs/doc" },
+        "subject": { "$ref": "#/$defs/nonneg" }, "face": { "$ref": "#/$defs/nonneg" },
+        "timing": { "$ref": "#/$defs/nonneg" }, "focus": { "$ref": "#/$defs/nonneg" },
+        "blur": { "$ref": "#/$defs/nonneg" }, "exposure": { "$ref": "#/$defs/nonneg" },
+        "horizon": { "$ref": "#/$defs/nonneg" }
+      }
+    },
+    "gate": {
+      "type": "object", "additionalProperties": false, "required": ["floor_pm"],
+      "properties": { "_doc": { "$ref": "#/$defs/doc" }, "floor_pm": { "$ref": "#/$defs/pm" } }
+    },
+    "subject": {
+      "type": "object", "additionalProperties": false,
+      "required": ["full_size_frame_pm", "secondary_share_pm", "los_samples_pm", "focus_point_pm"],
+      "properties": {
+        "_doc": { "$ref": "#/$defs/doc" },
+        "full_size_frame_pm": { "$ref": "#/$defs/pos" },
+        "secondary_share_pm": { "$ref": "#/$defs/pm" },
+        "los_samples_pm": {
+          "type": "object", "required": ["value", "_doc"], "additionalProperties": false,
+          "properties": {
+            "value": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "type": "integer", "minimum": 0, "maximum": 1000 } },
+            "_doc": { "$ref": "#/$defs/doc" }
+          }
+        },
+        "focus_point_pm": { "$ref": "#/$defs/pm" }
+      }
+    },
+    "focus": {
+      "type": "object", "additionalProperties": false, "required": ["coc_um"],
+      "properties": { "_doc": { "$ref": "#/$defs/doc" }, "coc_um": { "$ref": "#/$defs/pos" } }
+    },
+    "blur": {
+      "type": "object", "additionalProperties": false,
+      "required": ["sharp_limit_um", "shake_um", "shake_pm", "action_stages", "action_tolerance_limits",
+                   "action_bonus_pm_per_limit", "pan_min_background_limits", "pan_bonus_pm", "bonus_cap_pm"],
+      "properties": {
+        "_doc": { "$ref": "#/$defs/doc" },
+        "sharp_limit_um": { "$ref": "#/$defs/pos" },
+        "shake_um": { "$ref": "#/$defs/nonneg" },
+        "shake_pm": {
+          "type": "object", "required": ["value", "_doc"], "additionalProperties": false,
+          "properties": {
+            "value": {
+              "type": "object", "additionalProperties": false, "required": ["stand", "crouch", "prone"],
+              "properties": {
+                "stand": { "type": "integer", "minimum": 0 }, "crouch": { "type": "integer", "minimum": 0 },
+                "prone": { "type": "integer", "minimum": 0 }
+              }
+            },
+            "_doc": { "$ref": "#/$defs/doc" }
+          }
+        },
+        "action_stages": {
+          "type": "object", "required": ["value", "_doc"], "additionalProperties": false,
+          "properties": {
+            "value": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+            "_doc": { "$ref": "#/$defs/doc" }
+          }
+        },
+        "action_tolerance_limits": { "$ref": "#/$defs/nonneg" },
+        "action_bonus_pm_per_limit": { "$ref": "#/$defs/nonneg" },
+        "pan_min_background_limits": { "$ref": "#/$defs/pos" },
+        "pan_bonus_pm": { "$ref": "#/$defs/pm" },
+        "bonus_cap_pm": { "$ref": "#/$defs/pm" }
+      }
+    },
+    "exposure": {
+      "type": "object", "additionalProperties": false, "required": ["pm_lost_per_ev"],
+      "properties": { "_doc": { "$ref": "#/$defs/doc" }, "pm_lost_per_ev": { "$ref": "#/$defs/nonneg" } }
+    },
+    "horizon": {
+      "type": "object", "additionalProperties": false,
+      "required": ["pitch_free_md", "pitch_span_md", "pitch_drop_pm", "pitch_floor_pm",
+                   "roll_free_md", "roll_span_md", "roll_drop_pm", "roll_floor_pm"],
+      "properties": {
+        "_doc": { "$ref": "#/$defs/doc" },
+        "pitch_free_md": { "$ref": "#/$defs/nonneg" }, "pitch_span_md": { "$ref": "#/$defs/pos" },
+        "pitch_drop_pm": { "$ref": "#/$defs/pm" }, "pitch_floor_pm": { "$ref": "#/$defs/pm" },
+        "roll_free_md": { "$ref": "#/$defs/nonneg" }, "roll_span_md": { "$ref": "#/$defs/pos" },
+        "roll_drop_pm": { "$ref": "#/$defs/pm" }, "roll_floor_pm": { "$ref": "#/$defs/pm" }
+      }
+    }
+  }
+}

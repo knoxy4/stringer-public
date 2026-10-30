@@ -1,0 +1,21 @@
+{
+  "note": "Anim set -> sim state mapping. AgentPose.anim is the index into this list. height_cm is the capsule height the scorer and LOS use.",
+  "anims": [
+    { "name": "idle",        "height_cm": 180 },
+    { "name": "walk",        "height_cm": 180 },
+    { "name": "run_flee",    "height_cm": 175 },
+    { "name": "rifle_idle",  "height_cm": 180 },
+    { "name": "rifle_aim",   "height_cm": 175 },
+    { "name": "rifle_walk",  "height_cm": 180 },
+    { "name": "rifle_fire",  "height_cm": 175 },
+    { "name": "crouch_cower","height_cm": 110 },
+    { "name": "hands_up",    "height_cm": 195 },
+    { "name": "kneel",       "height_cm": 120 },
+    { "name": "fall",        "height_cm": 60 },
+    { "name": "dead",        "height_cm": 35 },
+    { "name": "drag_carry",  "height_cm": 150 },
+    { "name": "treat",       "height_cm": 110 },
+    { "name": "veh_drive",   "height_cm": 260 },
+    { "name": "veh_idle",    "height_cm": 260 }
+  ]
+}

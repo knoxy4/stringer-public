@@ -1,0 +1,105 @@
+# Stringer launcher. Every agent -game mode goes through thor_lease submit with the gpu lease (the cop kills unleased
+# agent -game runs after 45 s); asset-writing commandlets go through the editor lease. Prints the job id; read it back with
+#   C:\Users\KNX\CAGED\tools\thor_lease.ps1 job -JobId <id> -Json
+# Modes:
+#   selftest   -game, 300 frames, sim DLL smoke test           log _scratch\run\selftest.log
+#   lookshots  -game, 12 G0 stills -> _shots\look\<stamp>\    log _scratch\run\lookshots.log
+#   lookclip   -game, 10 s G0 clip  -> _shots\clip\<stamp>\   log _scratch\run\lookclip.log
+#   simview    -game on L_Block01: the sim DLL drives puppets, raw frames per stage -> _shots\simview\<stamp>\
+#   playbot    -game on L_Block01, headless test of play: scripted KBM through the player input path, ~8 frames over
+#              -Ticks (default 5400 = 3 sim min) -> _scratch\playbot\<stamp>\ (input.jsonl, shots, vf checks).
+#              Then: tools\replay_check.ps1 -Run <that dir>. -Darkroom passes -StringerDarkroom (agent test of the
+#              post-sim darkroom/wire before G0; without it the run ends on the locked screen, as Knox's play does).
+#   play       KNOX ONLY. The game on L_Block01 with keyboard and mouse, real time, until the day ends or Esc.
+#              Started directly (no lease, no submit) and WITHOUT the agent markers (-abslog/-log/-ResX/-ExecCmds),
+#              so the GPU cop treats it as Knox's own launch. Agents must never run this mode: use playbot.
+#              Output -> _shots\play\<stamp>\ (input.jsonl replays with tools\replay_check.ps1 -Run <dir>). The launcher
+#              waits for the game, then tools\keep_run.ps1 copies the logs into runs\<-Gate>\<stamp>\ (tracked).
+#              -G2 <i>: G2 run i of 5. The seed comes from the sealed set and is never shown; the T-60 s prompt is on;
+#              press M. Evidence -> runs\g2\run<i>-<stamp>\. Score all five: stringer_bench g2 --log <each input.jsonl>.
+#              -SeedSet g2r1|g2r2: a G2 retune cycle's fresh seeds. -Gate g4|g6 -Slot <i>: a G4/G6 run on sealed seed i
+#              (tools\g2_seal.py --gate <gate>), never shown. Evidence -> runs\<gate>\run<i>-<stamp>\. tools\gate_desk.py
+#              launches all of these.
+#              Controls: WASD move, mouse look, C crouch, Z prone, wheel focus, Q/E aperture, R/F shutter,
+#              T/G ISO, [ ] focal, LMB shutter, hold Alt + mouse X roll, V/B floor link up/down, Enter extract
+#              (at the safehouse), H cycle film hide spot, Esc quit.
+#   greybox    commandlet: Scripts\build_greybox.py builds /Game/World/L_LookTest
+#   block01    commandlet: Scripts\build_block01.py builds /Game/World/L_Block01 from data\map\block01.grid.json
+param(
+    [Parameter(Mandatory)][ValidateSet('selftest', 'lookshots', 'lookclip', 'greybox', 'block01', 'simview', 'playbot', 'play')][string]$Mode,
+    [string]$By = 'stringer-L1',
+    [string]$Stamp = (Get-Date -Format 'yyyyMMdd-HHmmss'),
+    [switch]$RequireSim,
+    [string]$ExpectHash = '',      # selftest: the hash `stringer_bench run --seed 1 --ticks 300` prints
+    [uint64]$Seed = 1,
+    [int]$Ticks = 0,               # 0 = the mode's default
+    [string]$Map = '/Game/World/L_LookTest',
+    [switch]$Darkroom,
+    [ValidateSet('play', 'g4', 'g6')][string]$Gate = 'play',   # play: which runs\<gate>\ folder keeps the evidence
+    [int]$G2 = 0,                  # play: G2 run i (1-5). Seed from tools\g2_seal.py (never printed), G2 prompt on
+    [ValidateSet('g2', 'g2r1', 'g2r2')][string]$SeedSet = 'g2',   # play -G2: which sealed set (retune cycles get fresh seeds)
+    [int]$Slot = 0,                # play -Gate g4|g6: sealed seed i of that gate (never printed)
+    [switch]$G2Prompt              # playbot: turn the G2 prompt on (agent test of the prompt and marker path)
+)
+$ErrorActionPreference = 'Stop'
+$Repo = Split-Path $PSScriptRoot -Parent
+$Bin = 'X:\Epic Games\UE_5.8\Engine\Binaries\Win64'
+$Lease = 'C:\Users\KNX\CAGED\tools\thor_lease.ps1'
+$Proj = "$Repo\ue\Stringer.uproject"
+$Logs = Join-Path $Repo '_scratch\run'
+New-Item -ItemType Directory -Force $Logs | Out-Null
+$Log = Join-Path $Logs "$Mode.log"
+$Game = "`"$Proj`" $Map -game -windowed -ResX=1280 -ResY=720 -nosound -unattended -nosplash -benchmark -fps=240 -abslog=`"$Log`""
+$Block = '/Game/World/L_Block01'
+if ($Mode -eq 'play') {
+    if ($env:CLAUDECODE -or $env:CLAUDE_CODE_ENTRYPOINT) { throw "play is Knox's own launch; agents run playbot (see header)" }
+    $Dir = "$Repo\_shots\play\$Stamp"
+    $T = if ($Ticks -gt 0) { " -StringerSimTicks=$Ticks" } else { '' }
+    $Extra = ''
+    $Keep = @{ Gate = $Gate }
+    if ($G2 -gt 0) {
+        $Seed = [uint64](& 'C:\Python313\python.exe' "$PSScriptRoot\g2_seal.py" seed $G2 --gate $SeedSet)
+        if ($LASTEXITCODE -ne 0) { throw "play: no sealed G2 seed $G2 (tools\g2_seal.py seal --gate $SeedSet, then commit its commitment.txt)" }
+        $Extra = ' -StringerG2'
+        $Keep = @{ Gate = 'g2'; Name = "run$G2-$Stamp" }
+    } elseif ($Gate -ne 'play') {
+        if ($Slot -le 0) { throw "play: -Gate $Gate needs -Slot <i>: gate seeds are hidden (tools\gate_desk.py launches these)" }
+        $Seed = [uint64](& 'C:\Python313\python.exe' "$PSScriptRoot\g2_seal.py" seed $Slot --gate $Gate)
+        if ($LASTEXITCODE -ne 0) { throw "play: no sealed $Gate seed $Slot (tools\g2_seal.py seal --gate $Gate, then commit its commitment.txt)" }
+        $Keep = @{ Gate = $Gate; Name = "run$Slot-$Stamp" }
+    }
+    $A = "`"$Proj`" $Block -game -windowed -StringerPlay -StringerSimSeed=$Seed$T$Extra -StringerOut=`"$Dir`""
+    $proc = Start-Process "$Bin\UnrealEditor.exe" -ArgumentList $A -WorkingDirectory $Repo -PassThru
+    $what = if ($G2 -gt 0) { "G2 run $G2 (seed sealed)" } elseif ($Gate -ne 'play') { "$Gate run $Slot (seed sealed)" } else { "seed $Seed" }
+    "play: started ($what), output $Dir. This window waits for the game, then keeps the run's evidence."
+    $proc.WaitForExit()
+    if (Test-Path "$Dir\input.jsonl") { & "$PSScriptRoot\keep_run.ps1" -Run $Dir @Keep }
+    else { "play: no input.jsonl in $Dir (quit before the day started?); nothing kept" }
+    exit 0
+}
+switch ($Mode) {
+    'selftest'  { $Exe = "$Bin\UnrealEditor.exe"; $Kind = 'gpu'; $Est = 3
+                  if ($Ticks -le 0) { $Ticks = 300 }
+                  $Args_ = "$Game -StringerSelfTest -StringerSimSeed=$Seed -StringerSimTicks=$Ticks" +
+                      $(if ($RequireSim -or $ExpectHash) { ' -StringerRequireSim' } else { '' }) +
+                      $(if ($ExpectHash) { " -StringerExpectHash=$ExpectHash" } else { '' }) }
+    'lookshots' { $Exe = "$Bin\UnrealEditor.exe"; $Kind = 'gpu'; $Est = 8
+                  $Dir = "$Repo\_shots\look\$Stamp"; $Args_ = "$Game -StringerLookShots -StringerOut=`"$Dir`"" }
+    'lookclip'  { $Exe = "$Bin\UnrealEditor.exe"; $Kind = 'gpu'; $Est = 15
+                  $Dir = "$Repo\_shots\clip\$Stamp"; $Args_ = "$Game -StringerLookClip -StringerOut=`"$Dir`"" }
+    'simview'   { $Exe = "$Bin\UnrealEditor.exe"; $Kind = 'gpu'; $Est = 10
+                  if ($Ticks -le 0) { $Ticks = 300 }
+                  $Dir = "$Repo\_shots\simview\$Stamp"
+                  $Args_ = ($Game -replace [regex]::Escape($Map), $Block) -replace '-fps=240', '-fps=30'
+                  $Args_ = "$Args_ -StringerSimView -StringerSimSeed=$Seed -StringerSimTicks=$Ticks -StringerOut=`"$Dir`"" }
+    'playbot'   { $Exe = "$Bin\UnrealEditor.exe"; $Kind = 'gpu'; $Est = 10
+                  if ($Ticks -le 0) { $Ticks = 5400 }
+                  $Dir = "$Repo\_scratch\playbot\$Stamp"
+                  $Args_ = ($Game -replace [regex]::Escape($Map), $Block) -replace '-fps=240', '-fps=30'
+                  $Args_ = "$Args_ -StringerPlay -StringerPlayBot -StringerSimSeed=$Seed -StringerSimTicks=$($Ticks + 30) -StringerOut=`"$Dir`"" + $(if ($Darkroom) { ' -StringerDarkroom' } else { '' }) + $(if ($G2Prompt) { ' -StringerG2' } else { '' }) }
+    'block01'   { $Exe = "$Bin\UnrealEditor-Cmd.exe"; $Kind = 'editor'; $Est = 6
+                  $Args_ = "`"$Proj`" -run=pythonscript -script=`"$Repo/ue/Scripts/build_block01.py`" -unattended -nosplash -nullrhi -abslog=`"$Log`"" }
+    'greybox'   { $Exe = "$Bin\UnrealEditor-Cmd.exe"; $Kind = 'editor'; $Est = 6
+                  $Args_ = "`"$Proj`" -run=pythonscript -script=`"$Repo/ue/Scripts/build_greybox.py`" -unattended -nosplash -nullrhi -abslog=`"$Log`"" }
+}
+& $Lease submit $Kind -By $By -Exe $Exe -ArgList $Args_ -WorkDir $Repo -For "STRINGER $Mode" -EstMin $Est -NoQuiet -Json

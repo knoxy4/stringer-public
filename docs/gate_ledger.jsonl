@@ -1,0 +1,4 @@
+{"ts": "2026-10-30T07:30:12-07:00", "gate": "ALL", "event": "seal"}
+{"ts": "2026-10-30T07:31:52-07:00", "gate": "G0", "event": "pick", "capture": "g0c", "setting": "dev_hard"}
+{"ts": "2026-10-30T07:32:25-07:00", "gate": "G0", "event": "printed"}
+{"ts": "2026-10-30T07:44:13-07:00", "gate": "ALL", "event": "seal", "labels": "A5"}

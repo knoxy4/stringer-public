@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = ["stringer_score", "stringer_sim", "stringer_ffi", "stringer_bench"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+panic = "unwind"
+
+# Keep `cargo test` fast: full-day runs x many seeds. Integer-only code, so opt-level can't change results.
+[profile.dev.package.stringer_sim]
+opt-level = 2
+[profile.dev.package.stringer_score]
+opt-level = 2
+[profile.dev.package.stringer_bench]
+opt-level = 2

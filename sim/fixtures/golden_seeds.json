@@ -1,0 +1,732 @@
+[
+  {
+    "cue_ticks": [
+      [
+        "radio_checkpoint",
+        2370,
+        1
+      ],
+      [
+        "radio_crowd",
+        6960,
+        0
+      ],
+      [
+        "radio_site",
+        8880,
+        2
+      ],
+      [
+        "crowd_drift",
+        9060,
+        0
+      ],
+      [
+        "escort",
+        10800,
+        0
+      ],
+      [
+        "vehicle_approach",
+        11250,
+        2
+      ],
+      [
+        "radio_dispersal",
+        13500,
+        2
+      ]
+    ],
+    "final_hash": "6a3ba433b53d72c4",
+    "flags": 8,
+    "jitter_s": -60,
+    "score_sum": 24559,
+    "seed": 1,
+    "shots": 36,
+    "site": "site_courtyard",
+    "stage_ticks": [
+      [
+        "checkpoint",
+        3600
+      ],
+      [
+        "gather",
+        8100
+      ],
+      [
+        "detention",
+        12600
+      ],
+      [
+        "dispersal",
+        14400
+      ],
+      [
+        "aftermath",
+        16200
+      ]
+    ],
+    "ticks": 27000,
+    "window": [
+      12600,
+      12900
+    ]
+  },
+  {
+    "cue_ticks": [
+      [
+        "radio_checkpoint",
+        2190,
+        0
+      ],
+      [
+        "radio_crowd",
+        8070,
+        0
+      ],
+      [
+        "radio_site",
+        12180,
+        10
+      ],
+      [
+        "crowd_drift",
+        12390,
+        2
+      ],
+      [
+        "escort",
+        12840,
+        1
+      ],
+      [
+        "vehicle_approach",
+        13260,
+        2
+      ],
+      [
+        "radio_dispersal",
+        15540,
+        1
+      ]
+    ],
+    "final_hash": "ce29888e1e8294df",
+    "flags": 8,
+    "jitter_s": 8,
+    "score_sum": 20728,
+    "seed": 2,
+    "shots": 36,
+    "site": "site_main_west",
+    "stage_ticks": [
+      [
+        "checkpoint",
+        3600
+      ],
+      [
+        "gather",
+        9120
+      ],
+      [
+        "detention",
+        14640
+      ],
+      [
+        "dispersal",
+        16440
+      ],
+      [
+        "aftermath",
+        18240
+      ]
+    ],
+    "ticks": 27000,
+    "window": [
+      14640,
+      14940
+    ]
+  },
+  {
+    "cue_ticks": [
+      [
+        "radio_checkpoint",
+        1980,
+        1
+      ],
+      [
+        "radio_crowd",
+        8205,
+        2
+      ],
+      [
+        "radio_site",
+        13020,
+        7
+      ],
+      [
+        "crowd_drift",
+        13530,
+        1
+      ],
+      [
+        "escort",
+        13710,
+        2
+      ],
+      [
+        "vehicle_approach",
+        13950,
+        2
+      ],
+      [
+        "radio_dispersal",
+        16410,
+        2
+      ]
+    ],
+    "final_hash": "77e26b79465dd043",
+    "flags": 8,
+    "jitter_s": 37,
+    "score_sum": 8448,
+    "seed": 3,
+    "shots": 31,
+    "site": "site_b1_front",
+    "stage_ticks": [
+      [
+        "checkpoint",
+        3600
+      ],
+      [
+        "gather",
+        9555
+      ],
+      [
+        "detention",
+        15510
+      ],
+      [
+        "dispersal",
+        17310
+      ],
+      [
+        "aftermath",
+        19110
+      ]
+    ],
+    "ticks": 27000,
+    "window": [
+      15510,
+      15810
+    ]
+  },
+  {
+    "cue_ticks": [
+      [
+        "radio_checkpoint",
+        2310,
+        1
+      ],
+      [
+        "radio_crowd",
+        8370,
+        0
+      ],
+      [
+        "radio_site",
+        12210,
+        0
+      ],
+      [
+        "crowd_drift",
+        12180,
+        0
+      ],
+      [
+        "escort",
+        13980,
+        2
+      ],
+      [
+        "vehicle_approach",
+        14430,
+        1
+      ],
+      [
+        "radio_dispersal",
+        16680,
+        0
+      ]
+    ],
+    "final_hash": "cf9f794932e6ba60",
+    "flags": 8,
+    "jitter_s": 46,
+    "score_sum": 22831,
+    "seed": 4,
+    "shots": 36,
+    "site": "site_courtyard",
+    "stage_ticks": [
+      [
+        "checkpoint",
+        3600
+      ],
+      [
+        "gather",
+        9690
+      ],
+      [
+        "detention",
+        15780
+      ],
+      [
+        "dispersal",
+        17580
+      ],
+      [
+        "aftermath",
+        19380
+      ]
+    ],
+    "ticks": 27000,
+    "window": [
+      15780,
+      16080
+    ]
+  },
+  {
+    "cue_ticks": [
+      [
+        "radio_checkpoint",
+        1980,
+        0
+      ],
+      [
+        "radio_crowd",
+        6975,
+        1
+      ],
+      [
+        "radio_site",
+        9240,
+        1
+      ],
+      [
+        "crowd_drift",
+        9480,
+        2
+      ],
+      [
+        "escort",
+        11190,
+        1
+      ],
+      [
+        "vehicle_approach",
+        11460,
+        2
+      ],
+      [
+        "radio_dispersal",
+        13890,
+        0
+      ]
+    ],
+    "final_hash": "3de2c20a02b6ecf0",
+    "flags": 8,
+    "jitter_s": -47,
+    "score_sum": 26080,
+    "seed": 5,
+    "shots": 36,
+    "site": "site_courtyard",
+    "stage_ticks": [
+      [
+        "checkpoint",
+        3600
+      ],
+      [
+        "gather",
+        8295
+      ],
+      [
+        "detention",
+        12990
+      ],
+      [
+        "dispersal",
+        14790
+      ],
+      [
+        "aftermath",
+        16590
+      ]
+    ],
+    "ticks": 27000,
+    "window": [
+      12990,
+      13290
+    ]
+  },
+  {
+    "cue_ticks": [
+      [
+        "radio_checkpoint",
+        1950,
+        1
+      ],
+      [
+        "radio_crowd",
+        8490,
+        0
+      ],
+      [
+        "radio_site",
+        12210,
+        0
+      ],
+      [
+        "crowd_drift",
+        12120,
+        0
+      ],
+      [
+        "escort",
+        13920,
+        2
+      ],
+      [
+        "vehicle_approach",
+        14310,
+        2
+      ],
+      [
+        "radio_dispersal",
+        16620,
+        0
+      ]
+    ],
+    "final_hash": "9f452a9d82dbce82",
+    "flags": 8,
+    "jitter_s": 44,
+    "score_sum": 22434,
+    "seed": 6,
+    "shots": 36,
+    "site": "site_courtyard",
+    "stage_ticks": [
+      [
+        "checkpoint",
+        3600
+      ],
+      [
+        "gather",
+        9660
+      ],
+      [
+        "detention",
+        15720
+      ],
+      [
+        "dispersal",
+        17520
+      ],
+      [
+        "aftermath",
+        19320
+      ]
+    ],
+    "ticks": 27000,
+    "window": [
+      15720,
+      16020
+    ]
+  },
+  {
+    "cue_ticks": [
+      [
+        "radio_checkpoint",
+        2190,
+        0
+      ],
+      [
+        "radio_crowd",
+        7500,
+        2
+      ],
+      [
+        "radio_site",
+        11100,
+        8
+      ],
+      [
+        "crowd_drift",
+        11580,
+        1
+      ],
+      [
+        "escort",
+        11820,
+        0
+      ],
+      [
+        "vehicle_approach",
+        12060,
+        1
+      ],
+      [
+        "radio_dispersal",
+        14520,
+        2
+      ]
+    ],
+    "final_hash": "47e791ef5d2ddd5e",
+    "flags": 8,
+    "jitter_s": -26,
+    "score_sum": 9296,
+    "seed": 7,
+    "shots": 31,
+    "site": "site_b1_front",
+    "stage_ticks": [
+      [
+        "checkpoint",
+        3600
+      ],
+      [
+        "gather",
+        8610
+      ],
+      [
+        "detention",
+        13620
+      ],
+      [
+        "dispersal",
+        15420
+      ],
+      [
+        "aftermath",
+        17220
+      ]
+    ],
+    "ticks": 27000,
+    "window": [
+      13620,
+      13920
+    ]
+  },
+  {
+    "cue_ticks": [
+      [
+        "radio_checkpoint",
+        2490,
+        0
+      ],
+      [
+        "radio_crowd",
+        7650,
+        1
+      ],
+      [
+        "radio_site",
+        11820,
+        7
+      ],
+      [
+        "crowd_drift",
+        12300,
+        1
+      ],
+      [
+        "escort",
+        12540,
+        0
+      ],
+      [
+        "vehicle_approach",
+        12960,
+        0
+      ],
+      [
+        "radio_dispersal",
+        15240,
+        1
+      ]
+    ],
+    "final_hash": "d43de16f9120b3fb",
+    "flags": 8,
+    "jitter_s": -2,
+    "score_sum": 9638,
+    "seed": 8,
+    "shots": 30,
+    "site": "site_b1_front",
+    "stage_ticks": [
+      [
+        "checkpoint",
+        3600
+      ],
+      [
+        "gather",
+        8970
+      ],
+      [
+        "detention",
+        14340
+      ],
+      [
+        "dispersal",
+        16140
+      ],
+      [
+        "aftermath",
+        17940
+      ]
+    ],
+    "ticks": 27000,
+    "window": [
+      14340,
+      14640
+    ]
+  },
+  {
+    "cue_ticks": [
+      [
+        "radio_checkpoint",
+        2100,
+        2
+      ],
+      [
+        "radio_crowd",
+        8175,
+        2
+      ],
+      [
+        "radio_site",
+        12840,
+        11
+      ],
+      [
+        "crowd_drift",
+        12960,
+        2
+      ],
+      [
+        "escort",
+        13290,
+        1
+      ],
+      [
+        "vehicle_approach",
+        13560,
+        1
+      ],
+      [
+        "radio_dispersal",
+        15990,
+        0
+      ]
+    ],
+    "final_hash": "030d2409f7e28915",
+    "flags": 8,
+    "jitter_s": 23,
+    "score_sum": 21288,
+    "seed": 9,
+    "shots": 36,
+    "site": "site_main_west",
+    "stage_ticks": [
+      [
+        "checkpoint",
+        3600
+      ],
+      [
+        "gather",
+        9345
+      ],
+      [
+        "detention",
+        15090
+      ],
+      [
+        "dispersal",
+        16890
+      ],
+      [
+        "aftermath",
+        18690
+      ]
+    ],
+    "ticks": 27000,
+    "window": [
+      15090,
+      15390
+    ]
+  },
+  {
+    "cue_ticks": [
+      [
+        "radio_checkpoint",
+        2340,
+        2
+      ],
+      [
+        "radio_crowd",
+        7785,
+        1
+      ],
+      [
+        "radio_site",
+        11820,
+        6
+      ],
+      [
+        "crowd_drift",
+        12390,
+        2
+      ],
+      [
+        "escort",
+        12570,
+        2
+      ],
+      [
+        "vehicle_approach",
+        12990,
+        2
+      ],
+      [
+        "radio_dispersal",
+        15270,
+        1
+      ]
+    ],
+    "final_hash": "0f7af50dd887ab61",
+    "flags": 24,
+    "jitter_s": -1,
+    "score_sum": 2542,
+    "seed": 10,
+    "shots": 10,
+    "site": "site_b1_front",
+    "stage_ticks": [
+      [
+        "checkpoint",
+        3600
+      ],
+      [
+        "gather",
+        8985
+      ],
+      [
+        "detention",
+        14370
+      ],
+      [
+        "dispersal",
+        16170
+      ],
+      [
+        "aftermath",
+        17970
+      ]
+    ],
+    "ticks": 27000,
+    "window": [
+      14370,
+      14670
+    ]
+  }
+]

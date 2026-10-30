@@ -1,0 +1,11 @@
+disallowed-types = [
+  { path = "std::collections::HashMap", reason = "nondeterministic iteration; use BTreeMap" },
+  { path = "std::collections::HashSet", reason = "nondeterministic iteration; use BTreeSet" },
+  { path = "std::time::Instant", reason = "no wall clock in the sim" },
+  { path = "std::time::SystemTime", reason = "no wall clock in the sim" },
+  { path = "f32", reason = "integer state only" },
+  { path = "f64", reason = "integer state only" },
+]
+disallowed-methods = [
+  { path = "std::thread::spawn", reason = "no threads in the tick" },
+]

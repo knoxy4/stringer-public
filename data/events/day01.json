@@ -1,0 +1,45 @@
+{
+  "day": "day01",
+  "note": "Times are seconds from day start (30 Hz). Per seed one jitter J in [-jitter_s, +jitter_s] is drawn; each stage shifts by J * jitter_pm / 1000. moment_pm feeds the scorer's timing term.",
+  "duration_s": 900,
+  "scene_ev_milli": 15000,
+  "pre_moment_pm": 50,
+  "jitter_s": 60,
+  "stages": [
+    { "id": "checkpoint", "t_s": 120, "jitter_pm": 0,    "moment_pm": 200 },
+    { "id": "gather",     "t_s": 300, "jitter_pm": 500,  "moment_pm": 300 },
+    { "id": "detention",  "t_s": 480, "jitter_pm": 1000, "moment_pm": 600 },
+    { "id": "dispersal",  "t_s": 540, "jitter_pm": 1000, "moment_pm": 800 },
+    { "id": "aftermath",  "t_s": 600, "jitter_pm": 1000, "moment_pm": 500 }
+  ],
+  "detention": {
+    "stage": "detention",
+    "window_s": 10,
+    "window_moment_pm": 1000,
+    "good_frame_zone_cm": 1500,
+    "good_frame_note": "G2 readability zone: a position (any level) within good_frame_zone_cm horizontally of the drawn site with a standing-eye line of sight to the site at 120 cm.",
+    "sites": ["site_courtyard", "site_lane", "site_b1_front", "site_main_west"]
+  },
+  "avoidance": {
+    "note": "Person-to-person separation after movement, every tick, fixed pair order (agent index). Overlapping people are pushed apart; an idle person yields fully to one who is walking. Vehicles are not part of it. A walker counts any waypoint as reached within arrive_slack_cm, so a crowd sharing one path corner can't jam on it.",
+    "personal_cm": 30,
+    "push_cm_s": 240,
+    "arrive_slack_cm": 40
+  },
+  "fail": {
+    "detection": {
+      "note": "Only militia, only inside the detention window. gain falls linearly to 25% at range_cm.",
+      "range_cm": 5000,
+      "fov_md": 150000,
+      "gain_pm_per_s": { "stand": 900, "crouch": 500, "prone": 200 },
+      "decay_pm_per_s": 250,
+      "search_s": 20
+    },
+    "hide_confiscate_pm": { "bag": 800, "boot": 300, "decoy": 100 },
+    "stray_fire": {
+      "note": "Per burst from a firing agent with LOS to the player: p = hit_pm * (range - d) / range.",
+      "range_cm": 6000,
+      "hit_pm_per_burst": { "stand": 20, "crouch": 10, "prone": 3 }
+    }
+  }
+}

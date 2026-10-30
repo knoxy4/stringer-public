@@ -1,0 +1,65 @@
+{
+  "name": "block01",
+  "note": "200x200 m block, 50 cm cells, UE world cm with origin at the SW map corner. Everything not inside a building rect is open ground at z=0. Rects are [x0,y0,x1,y1) in cm, multiples of cell_cm.",
+  "cell_cm": 50,
+  "size_cells": [400, 400],
+  "parapet_cm": 90,
+  "buildings": [
+    { "id": 1,  "name": "b1_fourstorey", "rect_cm": [11500, 11500, 14500, 14500], "height_cm": 1200, "floors": 4 },
+    { "id": 2,  "name": "sw_block_s",    "rect_cm": [500, 500, 8500, 4000],       "height_cm": 900,  "floors": 3 },
+    { "id": 3,  "name": "sw_block_n",    "rect_cm": [500, 4500, 8500, 8500],      "height_cm": 600,  "floors": 2 },
+    { "id": 4,  "name": "se_block",      "rect_cm": [11500, 500, 19500, 8500],    "height_cm": 750,  "floors": 2 },
+    { "id": 5,  "name": "nw_block_w",    "rect_cm": [500, 11500, 4000, 19500],    "height_cm": 600,  "floors": 2 },
+    { "id": 6,  "name": "nw_block_e",    "rect_cm": [4500, 11500, 8500, 19500],   "height_cm": 900,  "floors": 3 },
+    { "id": 7,  "name": "ne_warehouse",  "rect_cm": [15000, 11500, 19500, 14500], "height_cm": 600,  "floors": 1 },
+    { "id": 8,  "name": "court_w_wing",  "rect_cm": [11500, 16500, 13500, 19500], "height_cm": 900,  "floors": 3 },
+    { "id": 9,  "name": "court_e_wing",  "rect_cm": [17500, 16500, 19500, 19500], "height_cm": 900,  "floors": 3 },
+    { "id": 10, "name": "court_n_wing",  "rect_cm": [13500, 19000, 17500, 19500], "height_cm": 900,  "floors": 3 },
+    { "id": 11, "name": "court_sw_wing", "rect_cm": [13500, 16500, 15000, 17200], "height_cm": 900,  "floors": 3 },
+    { "id": 12, "name": "court_se_wing", "rect_cm": [15800, 16500, 17500, 17200], "height_cm": 900,  "floors": 3 }
+  ],
+  "streets": [
+    { "name": "main_st",   "rect_cm": [0, 9000, 20000, 11000] },
+    { "name": "market_rd", "rect_cm": [9000, 0, 11000, 20000] },
+    { "name": "lane",      "rect_cm": [11000, 15000, 20000, 16000] }
+  ],
+  "intersection": { "name": "main_x_market", "rect_cm": [9000, 9000, 11000, 11000] },
+  "courtyards": [
+    { "name": "courtyard", "rect_cm": [13500, 17200, 17500, 19000] },
+    { "name": "courtyard_passage", "rect_cm": [15000, 16500, 15800, 17200] }
+  ],
+  "levels": [
+    { "id": 0, "name": "street",  "building": 0, "z_cm": 0 },
+    { "id": 1, "name": "b1_f1",   "building": 1, "z_cm": 0 },
+    { "id": 2, "name": "b1_f2",   "building": 1, "z_cm": 300 },
+    { "id": 3, "name": "b1_f3",   "building": 1, "z_cm": 600 },
+    { "id": 4, "name": "b1_f4",   "building": 1, "z_cm": 900 },
+    { "id": 5, "name": "b1_roof", "building": 1, "z_cm": 1200 }
+  ],
+  "links": [
+    { "a": 0, "b": 1, "kind": "door",   "a_pos": [13000, 11300], "b_pos": [13000, 11700] },
+    { "a": 1, "b": 2, "kind": "stair",  "a_pos": [14100, 14100], "b_pos": [14100, 14100] },
+    { "a": 2, "b": 3, "kind": "stair",  "a_pos": [14100, 14100], "b_pos": [14100, 14100] },
+    { "a": 3, "b": 4, "kind": "stair",  "a_pos": [14100, 14100], "b_pos": [14100, 14100] },
+    { "a": 4, "b": 5, "kind": "ladder", "a_pos": [14100, 14100], "b_pos": [14100, 14100] }
+  ],
+  "zones": {
+    "safehouse":       [1500, 10600],
+    "army_staging":    [10000, 2500],
+    "militia_post":    [10000, 17500],
+    "checkpoint":      [10000, 10000],
+    "gather":          [10800, 10700],
+    "crowd_w":         [4500, 10200],
+    "crowd_e":         [16000, 9800],
+    "site_courtyard":  [15500, 18100],
+    "site_lane":       [13000, 15500],
+    "site_b1_front":   [13000, 11200],
+    "site_main_west":  [6500, 10000],
+    "exit_w":          [300, 10000],
+    "exit_e":          [19700, 10000],
+    "exit_n":          [10000, 19700],
+    "exit_s":          [10000, 300],
+    "veh_start":       [10000, 19800],
+    "medic_start":     [10000, 200]
+  }
+}

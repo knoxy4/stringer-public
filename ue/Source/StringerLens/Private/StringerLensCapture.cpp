@@ -1,0 +1,96 @@
+#include "StringerLensCapture.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Misc/FileHelper.h"
+#include "TextureResource.h"
+
+UStringerLensCapture::UStringerLensCapture()
+{
+	bCaptureEveryFrame = false;
+	bCaptureOnMovement = false;
+	bAlwaysPersistRenderingState = true;
+	CaptureSource = ESceneCaptureSource::SCS_FinalColorHDR;
+	ShowFlags.SetMotionBlur(false);
+	ShowFlags.SetBloom(false);
+	ShowFlags.SetEyeAdaptation(false);
+
+	FPostProcessSettings& PP = PostProcessSettings;
+	PP.bOverride_AutoExposureMethod = true;
+	PP.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
+	PP.bOverride_AutoExposureBias = true;
+	PP.AutoExposureBias = 0.f;
+	PP.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+	PP.AutoExposureApplyPhysicalCameraExposure = 0;
+	PP.bOverride_VignetteIntensity = true;
+	PP.VignetteIntensity = 0.f;
+	PP.bOverride_FilmGrainIntensity = true;
+	PP.FilmGrainIntensity = 0.f;
+	PP.bOverride_DepthOfFieldSensorWidth = true;
+	PP.DepthOfFieldSensorWidth = 36.f;
+	PostProcessBlendWeight = 1.f;
+}
+
+void UStringerLensCapture::InitTarget(int32 InWidth, int32 InHeight)
+{
+	Width = InWidth;
+	Height = InHeight;
+	Target = NewObject<UTextureRenderTarget2D>(this);
+	Target->RenderTargetFormat = RTF_RGBA32f;
+	Target->ClearColor = FLinearColor::Black;
+	Target->InitAutoFormat(Width, Height);
+	Target->UpdateResourceImmediate(true);
+	TextureTarget = Target;
+}
+
+void UStringerLensCapture::ConfigureLens(float FocalMm, float FStop, float FocusCm)
+{
+	FOVAngle = FMath::RadiansToDegrees(2.f * FMath::Atan(36.f / (2.f * FocalMm)));
+	FPostProcessSettings& PP = PostProcessSettings;
+	PP.bOverride_DepthOfFieldFstop = true;
+	PP.DepthOfFieldFstop = FStop;
+	PP.bOverride_DepthOfFieldFocalDistance = true;
+	PP.DepthOfFieldFocalDistance = FocusCm;
+}
+
+FRotator UStringerLensCapture::Shake(double T, int32 Seed, float Amplitude)
+{
+	auto Wave = [T](double P) { return 0.6 * FMath::Sin(2 * PI * 1.3 * T + P) + 0.3 * FMath::Sin(2 * PI * 3.7 * T + 1.7 * P)
+		+ 0.1 * FMath::Sin(2 * PI * 9.1 * T + 2.3 * P); };
+	const double S = Seed * 0.7319;
+	return FRotator(Amplitude * Wave(S + 1.1), Amplitude * Wave(S + 2.9), 0.3f * Amplitude * Wave(S + 4.3));
+}
+
+void UStringerLensCapture::CaptureInto(TArray<FLinearColor>& Out, bool bAdd)
+{
+	CaptureScene();
+	TArray<FLinearColor> Px;
+	FTextureRenderTargetResource* Res = Target->GameThread_GetRenderTargetResource();
+	Res->ReadLinearColorPixels(Px);
+	if (!bAdd || Out.Num() != Px.Num())
+	{
+		Out = MoveTemp(Px);
+		return;
+	}
+	for (int32 i = 0; i < Px.Num(); ++i)
+	{
+		Out[i] += Px[i];
+	}
+}
+
+bool UStringerLensCapture::WritePfm(const FString& Path, const TArray<FLinearColor>& Px, float Scale) const
+{
+	const FString Header = FString::Printf(TEXT("PF\n%d %d\n-1.0\n"), Width, Height);
+	const FTCHARToUTF8 Utf8(*Header);
+	TArray<uint8> Bytes;
+	Bytes.Reserve(Utf8.Length() + Width * Height * 12);
+	Bytes.Append(reinterpret_cast<const uint8*>(Utf8.Get()), Utf8.Length());
+	for (int32 Y = Height - 1; Y >= 0; --Y)    // PFM rows run bottom to top
+	{
+		for (int32 X = 0; X < Width; ++X)
+		{
+			const FLinearColor& C = Px[Y * Width + X];
+			const float RGB[3] = { C.R * Scale, C.G * Scale, C.B * Scale };
+			Bytes.Append(reinterpret_cast<const uint8*>(RGB), sizeof(RGB));
+		}
+	}
+	return FFileHelper::SaveArrayToFile(Bytes, *Path);
+}
