@@ -7,9 +7,12 @@ class USkeletalMeshComponent;
 class USkeletalMesh;
 class UAnimSequence;
 class UMaterialInterface;
+class UStaticMesh;
+class UStaticMeshComponent;
 
-// G0 puppet: a mannequin playing one animation, optionally walking a straight line. Tag "LookSubject" marks the
-// figure the look cameras frame. M1 puppets will be driven by sim poses instead.
+// G0 puppet: plays one animation, optionally walking a straight line. Tag "LookSubject" marks the figure the look cameras
+// frame. It carries either its own mesh or a MetaHuman blueprint attached in the level, which it drives and dresses on the
+// first tick (D33). M1 puppets will be driven by sim poses instead.
 UCLASS()
 class STRINGERWORLD_API AStringerLookWalker : public AActor
 {
@@ -41,6 +44,32 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stringer")
 	float Speed = 0.f;
 
+	// Attached MetaHuman only: replaces the outfit's shirt, so a crowd isn't one shirt.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stringer")
+	TObjectPtr<UMaterialInterface> ShirtMaterial;
+
+	// Attached MetaHuman only: replaces the outfit's jeans.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stringer")
+	TObjectPtr<UMaterialInterface> TrousersMaterial;
+
+	// Attached MetaHuman only: hides the beard and mustache grooms.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stringer")
+	bool bShaved = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stringer")
+	TObjectPtr<UStaticMesh> HelmetMesh;
+
+	// Relative to the head bone.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stringer")
+	FTransform HelmetOffset;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stringer")
+	TObjectPtr<UStaticMesh> RifleMesh;
+
+	// Relative to a frame at the right hand: X toward the left hand, Z up.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stringer")
+	FTransform RifleOffset;
+
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -52,5 +81,11 @@ public:
 private:
 	FVector StartLocation = FVector::ZeroVector;
 	float Elapsed = 0.f;
+	bool bBodiesDriven = false;
 	void ApplyAssets();
+	TArray<TWeakObjectPtr<UStaticMeshComponent>> Rifles;
+	TArray<TWeakObjectPtr<USkeletalMeshComponent>> RifleBodies;
+	void DriveAttachedBodies();
+	void SeatRifles();
+	UStaticMeshComponent* AddGear(AActor* Kid, USkeletalMeshComponent* Body, UStaticMesh* GearMesh, FName Bone, const FTransform& Relative);
 };

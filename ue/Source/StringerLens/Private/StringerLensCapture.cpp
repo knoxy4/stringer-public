@@ -26,6 +26,11 @@ UStringerLensCapture::UStringerLensCapture()
 	PP.FilmGrainIntensity = 0.f;
 	PP.bOverride_DepthOfFieldSensorWidth = true;
 	PP.DepthOfFieldSensorWidth = 36.f;
+	// No GI: this is what seats a figure's feet in shade, where the sun's shadow can't.
+	PP.bOverride_AmbientOcclusionIntensity = true;
+	PP.AmbientOcclusionIntensity = 0.85f;
+	PP.bOverride_AmbientOcclusionRadius = true;
+	PP.AmbientOcclusionRadius = 60.f;
 	PostProcessBlendWeight = 1.f;
 }
 
@@ -36,7 +41,7 @@ void UStringerLensCapture::InitTarget(int32 InWidth, int32 InHeight)
 	Target = NewObject<UTextureRenderTarget2D>(this);
 	Target->RenderTargetFormat = RTF_RGBA32f;
 	Target->ClearColor = FLinearColor::Black;
-	Target->InitAutoFormat(Width, Height);
+	Target->InitAutoFormat(Width * Supersample, Height * Supersample);
 	Target->UpdateResourceImmediate(true);
 	TextureTarget = Target;
 }
@@ -62,9 +67,30 @@ FRotator UStringerLensCapture::Shake(double T, int32 Seed, float Amplitude)
 void UStringerLensCapture::CaptureInto(TArray<FLinearColor>& Out, bool bAdd)
 {
 	CaptureScene();
-	TArray<FLinearColor> Px;
+	TArray<FLinearColor> Full;
 	FTextureRenderTargetResource* Res = Target->GameThread_GetRenderTargetResource();
-	Res->ReadLinearColorPixels(Px);
+	Res->ReadLinearColorPixels(Full);
+	// A scene capture gets no temporal AA, and single-sample edges read as a game: box-filter the larger target down.
+	TArray<FLinearColor> Px;
+	Px.SetNumUninitialized(Width * Height);
+	const int32 FullWidth = Width * Supersample;
+	const float Weight = 1.f / (Supersample * Supersample);
+	for (int32 Y = 0; Y < Height; ++Y)
+	{
+		for (int32 X = 0; X < Width; ++X)
+		{
+			FLinearColor Sum(0.f, 0.f, 0.f, 0.f);
+			for (int32 Sy = 0; Sy < Supersample; ++Sy)
+			{
+				const FLinearColor* Row = &Full[(Y * Supersample + Sy) * FullWidth + X * Supersample];
+				for (int32 Sx = 0; Sx < Supersample; ++Sx)
+				{
+					Sum += Row[Sx];
+				}
+			}
+			Px[Y * Width + X] = Sum * Weight;
+		}
+	}
 	if (!bAdd || Out.Num() != Px.Num())
 	{
 		Out = MoveTemp(Px);

@@ -10,7 +10,7 @@ The gates are pre-registered and Knox is the sole judge. Break any of these and 
 - **Never edit a signed criterion** in `docs/GATES.md`. Amendments are appended, must be logged before any result of that gate exists, quote Knox verbatim, and are sealed only by a commit authored `knx`. Lane commits never seal anything.
 - **Never read `runs/g2/seeds.json`** and never print a G2 seed. The seeds are sealed; their commitment is in `runs/g2/commitment.txt`.
 - **`runs/` is gate evidence:** lanes never edit or delete it. It's written only by `tools/keep_run.ps1`.
-- **Never show Knox G0 frames or the clip** before he judges (N4), and never give the blind grader `grader_key.json`, `grader_foil_key.json`, or any build history.
+- **Never show Knox G0 frames or the clip** before he judges (N4), and never give the blind grader `grader_key.json`, `grader_foil_key.json`, or any build history. An image you open with Read shows in his transcript, so that counts as showing him: a test capture of the G0 street goes to a subagent that reports in words (S10).
 - Verdicts are Knox's. Spec reports numbers and dissents, never a verdict.
 - `docs/gate_ledger.jsonl` is append-only and written only by the desk, on Knox's clicks. Lanes never edit it, and never start the desk against the real repo or click through it: its clicks commit as `knx`.
 

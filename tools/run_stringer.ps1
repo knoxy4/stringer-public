@@ -23,10 +23,11 @@
 #              Controls: WASD move, mouse look, C crouch, Z prone, wheel focus, Q/E aperture, R/F shutter,
 #              T/G ISO, [ ] focal, LMB shutter, hold Alt + mouse X roll, V/B floor link up/down, Enter extract
 #              (at the safehouse), H cycle film hide spot, Esc quit.
-#   greybox    commandlet: Scripts\build_greybox.py builds /Game/World/L_LookTest
+#   greybox    commandlet: Scripts\build_greybox.py builds /Game/World/L_LookTest (the dressed G0 street, D33)
+#   retarget   commandlet: Scripts\retarget_mh_anims.py writes /Game/Anims/MH (run before greybox on a fresh Content)
 #   block01    commandlet: Scripts\build_block01.py builds /Game/World/L_Block01 from data\map\block01.grid.json
 param(
-    [Parameter(Mandatory)][ValidateSet('selftest', 'lookshots', 'lookclip', 'greybox', 'block01', 'simview', 'playbot', 'play')][string]$Mode,
+    [Parameter(Mandatory)][ValidateSet('selftest', 'lookshots', 'lookclip', 'greybox', 'retarget', 'block01', 'simview', 'playbot', 'play')][string]$Mode,
     [string]$By = 'stringer-L1',
     [string]$Stamp = (Get-Date -Format 'yyyyMMdd-HHmmss'),
     [switch]$RequireSim,
@@ -51,6 +52,8 @@ New-Item -ItemType Directory -Force $Logs | Out-Null
 $Log = Join-Path $Logs "$Mode.log"
 $Game = "`"$Proj`" $Map -game -windowed -ResX=1280 -ResY=720 -nosound -unattended -nosplash -benchmark -fps=240 -abslog=`"$Log`""
 $Block = '/Game/World/L_Block01'
+# A scene capture doesn't feed the texture streamer and the look runs' main view sits elsewhere, so load every mip (D33).
+$FullMips = '-ini:Engine:[ConsoleVariables]:r.TextureStreaming=0'
 if ($Mode -eq 'play') {
     if ($env:CLAUDECODE -or $env:CLAUDE_CODE_ENTRYPOINT) { throw "play is Knox's own launch; agents run playbot (see header)" }
     $Dir = "$Repo\_shots\play\$Stamp"
@@ -84,9 +87,10 @@ switch ($Mode) {
                       $(if ($RequireSim -or $ExpectHash) { ' -StringerRequireSim' } else { '' }) +
                       $(if ($ExpectHash) { " -StringerExpectHash=$ExpectHash" } else { '' }) }
     'lookshots' { $Exe = "$Bin\UnrealEditor.exe"; $Kind = 'gpu'; $Est = 8
-                  $Dir = "$Repo\_shots\look\$Stamp"; $Args_ = "$Game -StringerLookShots -StringerOut=`"$Dir`"" }
+                  # 960 Hz: at 240 a slow shutter's blur shows as discrete slices (D33).
+                  $Dir = "$Repo\_shots\look\$Stamp"; $Args_ = ($Game -replace '-fps=240', '-fps=960') + " $FullMips -StringerLookShots -StringerFps=960 -StringerOut=`"$Dir`"" }
     'lookclip'  { $Exe = "$Bin\UnrealEditor.exe"; $Kind = 'gpu'; $Est = 15
-                  $Dir = "$Repo\_shots\clip\$Stamp"; $Args_ = "$Game -StringerLookClip -StringerOut=`"$Dir`"" }
+                  $Dir = "$Repo\_shots\clip\$Stamp"; $Args_ = "$Game $FullMips -StringerLookClip -StringerOut=`"$Dir`"" }
     'simview'   { $Exe = "$Bin\UnrealEditor.exe"; $Kind = 'gpu'; $Est = 10
                   if ($Ticks -le 0) { $Ticks = 300 }
                   $Dir = "$Repo\_shots\simview\$Stamp"
@@ -101,5 +105,7 @@ switch ($Mode) {
                   $Args_ = "`"$Proj`" -run=pythonscript -script=`"$Repo/ue/Scripts/build_block01.py`" -unattended -nosplash -nullrhi -abslog=`"$Log`"" }
     'greybox'   { $Exe = "$Bin\UnrealEditor-Cmd.exe"; $Kind = 'editor'; $Est = 6
                   $Args_ = "`"$Proj`" -run=pythonscript -script=`"$Repo/ue/Scripts/build_greybox.py`" -unattended -nosplash -nullrhi -abslog=`"$Log`"" }
+    'retarget'  { $Exe = "$Bin\UnrealEditor-Cmd.exe"; $Kind = 'editor'; $Est = 4
+                  $Args_ = "`"$Proj`" -run=pythonscript -script=`"$Repo/ue/Scripts/retarget_mh_anims.py`" -unattended -nosplash -nullrhi -abslog=`"$Log`"" }
 }
 & $Lease submit $Kind -By $By -Exe $Exe -ArgList $Args_ -WorkDir $Repo -For "STRINGER $Mode" -EstMin $Est -NoQuiet -Json

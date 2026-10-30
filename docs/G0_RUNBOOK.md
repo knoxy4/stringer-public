@@ -2,7 +2,9 @@
 
 Criteria live in GATES.md and are frozen once signed. This is only the procedure. **The gate desk runs it:** double-click `tools\gate_desk.cmd` (or `C:\Python313\python.exe tools\gate_desk.py`). It blocks each step until the one before is written, so follow the page; this file is what it does.
 
-Current capture: **g0c**, 2026-10-23 ~17:07 (g0b void, S3). Earliest judging: **2026-10-24 17:07** (24 h rule).
+Current capture: **g0d**, the retry on the dressed street (D33), 2026-10-30 13:18. Earliest judging: **2026-10-31 13:18** (24 h rule). g0c failed (0 of 12); g0b is void (S3). This is the last try: a second fail is RETHINK.
+
+Before G0.c runs again, take anything with a face or a legible plate out of `_scratch\g0_foils`, and keep the count at 19. g0c's grader notes show some got through.
 
 ## 1. Seal
 Seal any pending GATES amendment on the desk (commit as `knx`) before anything else. An amendment only counts if it's sealed before any result.

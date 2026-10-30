@@ -10,7 +10,8 @@ War photographer game, UE 5.8 shell + Rust deterministic sim. Read `docs/EXECUTI
 ## Paths
 - Repo: `X:\STRINGER`. Engine: `X:\Epic Games\UE_5.8`. Project: `ue\Stringer.uproject`.
 - cargo: `%USERPROFILE%\.cargo\bin\cargo.exe` (not on PATH in every shell).
-- `ue\Content` is NOT in git. Run `tools\snap_content.ps1 -Lane <lane>` before any asset edit.
+- `ue\Content` is NOT in git. Run `tools\snap_content.ps1 -Lane <lane>` before any asset edit. It holds about 3 GB of assets copied from CAGED and the engine templates (D33), under `/Game/CAGED`, `/Game/Fab`, `/Game/Cine`, `/Game/Weapons`.
+- Images you open with Read show in Knox's transcript. Before he judges a gate, frames from its level go to a subagent that reports in words (S10).
 - Run evidence: `runs\<gate>\<stamp>\` (tracked) holds each play run's logs (`tools\keep_run.ps1`, automatic after `run_stringer.ps1 -Mode play`). `_shots` and `_scratch` are local only and not backed up.
 - Gates: Knox runs them from the desk, `tools\gate_desk.cmd`. Answers go to `docs\gate_ledger.jsonl`, verdicts to the GATES.md results log.
 - G0 packs: `tools\g0_pack.ps1 -Capture <name>` (throws on any missing piece). Hidden seeds: `tools\g2_seal.py` (never open any `runs\*\seeds.json`).
@@ -20,7 +21,7 @@ War photographer game, UE 5.8 shell + Rust deterministic sim. Read `docs/EXECUTI
 | Lane | Owns |
 |---|---|
 | L1 Lens | `sim/stringer_score`, `ue/Source/StringerLens`, `ue/Content/Lens`, `tools/develop.py`, `tools/contact_sheet.py`, `data/scoring`, `data/schema/l1` |
-| L2 World | `sim/stringer_sim`, `ue/Source/StringerWorld`, `ue/Content/{World,Audio,Anims,Characters}`, `ue/Scripts/build_greybox.py`, `ue/Scripts/export_grid.py`, `data/{map,events,factions,cues,anims}`, `data/schema/l2` |
+| L2 World | `sim/stringer_sim`, `ue/Source/StringerWorld`, `ue/Content/{World,Audio,Anims,Characters,CAGED,Fab,Cine,Weapons}`, `ue/Scripts/build_greybox.py`, `ue/Scripts/dressed_lib.py`, `ue/Scripts/retarget_mh_anims.py`, `ue/Scripts/export_grid.py`, `data/{map,events,factions,cues,anims}`, `data/schema/l2` |
 | L3 Pipe | `sim/stringer_ffi`, `sim/stringer_bench`, `sim/include`, `ue/Source/StringerCore`, `ue/Config`, `ue/Stringer.uproject`, `tools/*.ps1`, `tools/check_data.py`, `tools/g2_seal.py`, `tools/gate_desk.*`, `tools/test_gate_desk.py`, `CLAUDE.md` |
 | Knox | meaning of `data/scoring/weights.json`, `data/editor/*`, all copy, gate verdicts and gate inputs, `docs/gate_ledger.jsonl`, `runs/` (gate evidence: lanes never edit or delete it) |
 

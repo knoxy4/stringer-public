@@ -126,7 +126,7 @@ Three UE modules so a compile break is at least attributable. They still share o
 | Look captures, clips, contact sheets, botrun (`-game`) | **gpu** (cop kills uncovered `-game` at 45 s) | **no**: `submit -NoQuiet` | any time the lease frees, usually overnight |
 | perfaudit (timing) | gpu + quiet | **yes** | **Window B: 06:00–07:00**, L2 cargo paused by rule |
 
-`tools/run_stringer.ps1` (L3) is Stringer's launcher. Every agent `-game` mode goes through `thor_lease.ps1 submit` with the gpu lease, `-By stringer-L<n>`. Modes today: `selftest`, `lookshots`, `lookclip`, `simview`, `playbot`, `greybox`, `block01`, and `play`. **`play` is the one exception (D21):** it's Knox's own launch, started directly with no lease and no agent markers, so the cop treats it as his; agents never run it. Still to build: `uishot`, and `perfaudit` before W5.
+`tools/run_stringer.ps1` (L3) is Stringer's launcher. Every agent `-game` mode goes through `thor_lease.ps1 submit` with the gpu lease, `-By stringer-L<n>`. Modes today: `selftest`, `lookshots`, `lookclip`, `simview`, `playbot`, `greybox` (the dressed G0 street, D33), `retarget`, `block01`, and `play`. **`play` is the one exception (D21):** it's Knox's own launch, started directly with no lease and no agent markers, so the cop treats it as his; agents never run it. Still to build: `uishot`, and `perfaudit` before W5.
 
 **Agent capacity:** max **2 Stringer lanes live at once**, 3 only overnight. The Claude account is shared with CAGED/SwingShift/OUTLAW lanes. [VERIFY current plan usage limits before running three overnight] [VERIFY that headless Claude Code lanes are an accepted exception to the "background jobs → LiteLLM/Ollama" rule. CAGED's lanes suggest yes.]
 
@@ -276,6 +276,7 @@ Knox runs every gate from `tools\gate_desk.cmd` (GATES A4, D30; pending his seal
 **Known gaps:** `perfaudit`/`uishot` modes (W5), implied faces G4-F (empty stub; also needs brush burn/dodge), SimView vantages are debug cameras, CC0 anims not retargeted yet.
 
 ## Changelog
+- **v0.3.6, 2026-10-30.** Out of greybox (D33): `L_LookTest` dressed with owned Megascans and MetaHumans for the g0d retry. Next, before any of this ships: a `perfaudit` of the crowd in Window B, then `L_Block01` and `StringerPuppetSync`.
 - **v0.3.5, 2026-10-30.** §G0: G0.c on 19 foils (GATES A6, made after G0.a and G0.b were logged, on Knox's order).
 - **v0.3.4, 2026-10-30.** §G0: judged on screen (GATES A5), foil grader wording from A1.
 - **v0.3.3, 2026-10-30.** §9: gate desk and sealed seeds for G4, G6 and the G2 retune cycles.

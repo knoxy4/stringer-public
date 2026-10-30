@@ -1,9 +1,9 @@
 # STRINGER (working title) — BUILD PLAN
 
-**v0.1.1 · 2026-10-23 · KNX/SPC**
+**v0.1.2 · 2026-10-30 · KNX/SPC**
 Status: M1 specced. Execution lives in EXECUTION_PLAN v0.3; where they disagree, the execution plan wins.
 
-A war photographer game that ships at greybox on purpose. The world is deliberately unreal; only the photograph is real. Every scope decision below serves that trade.
+A war photographer game. The world has to pass as real through the lens: real surfaces and clothed people, black and white, under grain and blur. The original bet, shipping at greybox on purpose, failed G0 on 2026-10-30 (§7, D33).
 
 ---
 
@@ -12,7 +12,7 @@ A war photographer game that ships at greybox on purpose. The world is deliberat
 - **Who / cadence:** solo (Knox) + Claude Code lanes running headless against UE on THOR. Knox is the sole tester and judge. Nights-and-weekends human time. Machine time is cheap but not free: THOR has 5+ tenants under the lease system, and lane capacity shares one Claude account.
 - **Platform / budget / deadline:** Windows, Steam eventually. Budget ≈ $0 beyond Fab/Quixel/Mixamo freebies and maybe one $100–300 asset pack if the slice proves out. M1 is calendar-capped: verdict **2026-12-13**. Past that unproven, it's a RETHINK, not a push.
 - **Hardware:** RTX 3080 Ti 12GB. Lumen/Nanite off in M1. Editor and local models never share the GPU (thor_lease rules bind).
-- **Known failure pattern:** projects stall at greybox when systems work and art doesn't exist. This plan removes the art wall by making greybox the art direction (§7). If it stalls anyway, the problem is something else and we stop.
+- **Known failure pattern:** projects stall at greybox when systems work and art doesn't exist. Greybox-as-style was meant to remove that wall and failed G0. The wall is now kept low with assets already owned (§7): nothing is bought or modelled for M1. If it stalls anyway, the problem is something else and we stop.
 - **Core fantasy (one sentence):** *The player feels the weight of being three meters from something terrible, with the only choice being where to stand and when to press the shutter.*
 
 ---
@@ -80,8 +80,7 @@ Rule: adding here is cheap; pulling anything out is a decision gated on M1 provi
 | Fixer NPC | Local who gets you places, can be burned | Narrative + sim coupling | Faction memory exists |
 | Editor taste model | Learnable desk preferences across days | Needs ≥3 days of data | Campaign |
 | Multiple film stocks / lenses | Palette and reach as loadout | Variety, not proof | Scoring feels right |
-| Faces | Rendered faces anywhere outside the darkroom | Art wall | Never, probably. Faces are darkroom-only by design |
-| Lumen / Nanite / photoreal pass | The expensive look | Art wall + VRAM | Only if a publisher pays for it |
+| Lumen / Nanite | The expensive renderer | VRAM | Only if a publisher pays for it |
 | Voice acting | Spoken radio chatter | Cost | Local TTS only, post-M1 |
 | Digital-era variant | Chimping, burst, instant upload, social media | Different game | Separate project |
 | Multiplayer / co-op | Two photographers, one event | Scope | No |
@@ -93,9 +92,9 @@ Rule: adding here is cheap; pulling anything out is a decision gated on M1 provi
 
 ## 5. Feasibility verdict
 
-- **Call: SHIP** (as M1), conditional on G0. The timeline is honest *only because* the art direction is greybox-as-style, the sim and scorer run in cargo with no lease, and content is script-built. The same slice with a photoreal target is RETHINK.
-- **Riskiest unknown:** whether the viewfinder post chain makes greybox read as *photograph* rather than *unfinished*. Everything else is known engineering. If the first contact sheet looks like a dev screenshot, the whole premise fails and no amount of sim fixes it.
-- **First de-risking prototype (G0, by 2026-11-01):** greybox street, one Manny walking, the full post chain through the shipping SceneCapture path (grain, contrast curve, vignette, halation, handheld shake, sub-frame shutter blur), 12 frames + a 10 s clip. Judged printed at 4×6, 24 h after capture, against pre-registered criteria, with a blind second grader.
+- **Call: SHIP** (as M1), conditional on G0. The first call rested on greybox-as-style and said a photoreal target was a RETHINK. G0 failed that bet (grader 0 of 12, every note naming mannequins and box buildings), and Knox moved the target (D33). The timeline stays honest only because the assets are already owned and placed by script, and the sim and scorer run in cargo with no lease.
+- **Riskiest unknown:** whether a street of real surfaces and MetaHumans holds at 60 fps inside 7 GB with a crowd of 32. Unmeasured: the G0 street has 8 figures at full detail. If it doesn't hold, G0 approved a look the game can't render.
+- **First de-risking prototype (G0, by 2026-11-01):** the full post chain through the shipping SceneCapture path (grain, contrast curve, vignette, halation, handheld shake, sub-frame shutter blur), 12 frames + a 10 s clip, 24 h after capture, against pre-registered criteria, with a blind second grader. Greybox g0c failed; the retry is g0d on the dressed street.
 - **Second-riskiest:** the detention window being readable 60 s out. G2: 5 hidden seeds, position marker at T-60 s, scored by the bench.
 
 ---
@@ -109,15 +108,16 @@ Rule: adding here is cheap; pulling anything out is a decision gated on M1 provi
 
 ---
 
-## 7. Art direction — greybox as the look
+## 7. Art direction — real through the lens
 
-This is the section that keeps the project alive past week four.
+Greybox-as-the-look was the first direction. It failed G0 on 2026-10-30, and Knox moved the game out of it: "can we go out of greybox so they look like real stufdf?", "Yes, go real" (D33). The test is what a stranger makes of the photograph, so the world has to hold up under it.
 
-- **The world:** flat-shaded, two-tone per material (base + shadow), zero textures, hard edges. Palette: concrete, dust, one accent (red — blood, flags, tail lights). The world is supposed to look like a memory of a place, not the place.
-- **People:** UE5 Manny/Quinn, already faceless. Silhouette and posture carry everything. Mixamo anims retargeted with the 5.8 IK Retargeter via editor Python.
-- **The photograph:** everything the world lacks, the viewfinder adds. Tri-X-style grain scaled by ISO, contrast curve with crushed blacks, halation on highlights, lens vignette, handheld shake scaled by shutter, motion blur from sub-frame accumulation that is a *feature* at 1/30. Black and white only in M1. The darkroom's burn/dodge is where a face can be *implied* out of grain — the only place faces exist.
-- **The rule:** if a screenshot of the world looks worse than a screenshot of a photo from it, the direction is working. The game is ugly on purpose and beautiful through the lens. That's the thesis, not a limitation.
-- **Reference points (feel, not copy):** Obra Dinn's one-bit discipline; Umurangi's camera feel; Capa's blurred D-Day frames; the look of a contact sheet under a loupe.
+- **The world:** Megascans surfaces projected in world space on script-built geometry (`ue/Scripts/dressed_lib.py`), with cut-in windows, shutters, balconies, rubble heaps, weeds and wires. Black and white means only luminance has to hold, which is why owned assets are enough. Lumen and Nanite stay off; a ground fill stands in for bounce.
+- **People:** MetaHumans in premade clothes (the `*_FabBoth` builds from CAGED: the Fab shirt and jeans, fitted by the MetaHuman tool), with CAGED's Manny-to-MetaHuman retargeter for anims. Knox: "lets just used premade clothes". Stitched outfits tore on other bodies.
+- **Faces:** the street now has rendered faces, because a mannequin's blank head was the first thing the grader named. The darkroom's implied face (L1 ticket G4-F) needs rethinking against this.
+- **The photograph:** the viewfinder still does the rest. Tri-X-style grain scaled by ISO, contrast curve, halation on highlights, lens vignette, handheld shake scaled by shutter, motion blur from sub-frame accumulation that is a *feature* at 1/30. Black and white only in M1.
+- **Open:** `L_Block01` and the sim-driven puppets are still flat Manny, and the crowd's cost is unmeasured. A G0 pass isn't shipped until they follow.
+- **Reference points (feel, not copy):** Umurangi's camera feel; Capa's blurred D-Day frames; the look of a contact sheet under a loupe.
 
 ---
 
@@ -135,7 +135,7 @@ Lanes, ownership, THOR traffic windows, and the ticket list live in EXECUTION_PL
 
 | Gate | Date | Question |
 |---|---|---|
-| G0 | 2026-11-01 | Does greybox read as photograph? |
+| G0 | 2026-11-01 | Does the street read as a photograph? |
 | G2 | 2026-11-15 | Can the detention be predicted 60 s out on unseen seeds? |
 | G4 | 2026-11-29 | Two clean full runs; feature freeze |
 | G6 | 2026-12-13 | Fun on ≥ 2 of 3 days? Un-park campaign or RETHINK |
@@ -147,5 +147,6 @@ Taste work that is Knox-only and cannot be delegated: the editor's voice and lea
 ---
 
 ## Changelog
+- **v0.1.2, 2026-10-30.** Out of greybox after the G0 fail, on Knox's call (D33): §0, §4, §5, §7 rewritten; rendered faces moved out of Parked; the riskiest unknown is now the crowd's cost.
 - **v0.1.1, 2026-10-23.** Aligned with EXECUTION_PLAN v0.3 after the blind audit: CAGED primary donor; sim + scorer in Rust; Manny/Quinn + Mixamo; fail rules fixed (hit loses the film; detention odds from the hide spot); implied faces in scope with a cut path; per-seed variation; calendar gates; Knox as sole tester/judge.
 - **v0.1.0, 2026-10-22.** Initial build plan. M1 specced, greybox-as-style thesis, three Claude lanes, day-1 kill test.

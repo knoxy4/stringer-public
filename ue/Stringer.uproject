@@ -16,7 +16,7 @@
 		{ "Name": "ConfigSettingsToolset", "Enabled": true },
 		{ "Name": "AutomationTestToolset", "Enabled": true },
 		{ "Name": "RemoteControl", "Enabled": true },
-		{ "Name": "MetaHumanCharacter", "Enabled": false },
-		{ "Name": "MetaHumanSDK", "Enabled": false }
+		{ "Name": "MetaHumanCharacter", "Enabled": true },
+		{ "Name": "MetaHumanSDK", "Enabled": true }
 	]
 }

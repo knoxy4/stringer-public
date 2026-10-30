@@ -28,6 +28,8 @@ public:
 	int32 Height = 1200;
 
 private:
+	static constexpr int32 Supersample = 2;
+
 	UPROPERTY()
 	TObjectPtr<UTextureRenderTarget2D> Target;
 };
