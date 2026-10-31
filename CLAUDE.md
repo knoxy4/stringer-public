@@ -10,7 +10,7 @@ War photographer game, UE 5.8 shell + Rust deterministic sim. Read `docs/EXECUTI
 ## Paths
 - Repo: `X:\STRINGER`. Engine: `X:\Epic Games\UE_5.8`. Project: `ue\Stringer.uproject`.
 - cargo: `%USERPROFILE%\.cargo\bin\cargo.exe` (not on PATH in every shell).
-- `ue\Content` is NOT in git. Run `tools\snap_content.ps1 -Lane <lane>` before any asset edit. It holds about 8 GB: assets copied from CAGED and the engine templates (D33) under `/Game/CAGED`, `/Game/Fab`, `/Game/Cine`, `/Game/Weapons`, and the cast's builds under `/Game/Cast` (D34), which `tools\run_stringer.ps1 -Mode cast` remakes.
+- `ue\Content` is NOT in git. Run `tools\snap_content.ps1 -Lane <lane>` before any asset edit. It holds about 16 GB: assets copied from CAGED and the engine templates (D33) under `/Game/CAGED`, `/Game/Fab`, `/Game/Cine`, `/Game/Weapons`, the cast's builds under `/Game/Cast` (D34), which `tools\run_stringer.ps1 -Mode cast` remakes, and Knox's Fab packs in their own folders (D41, `docs/FAB_LIBRARY.md`), which snapshots leave out.
 - Images you open with Read show in Knox's transcript. Before he judges a gate, frames from its level go to a subagent that reports in words (S10). A window you open is on his screen too: nothing that shows a gate's level goes on the desktop (S13).
 - Run evidence: `runs\<gate>\<stamp>\` (tracked) holds each play run's logs (`tools\keep_run.ps1`, automatic after `run_stringer.ps1 -Mode play`). `_shots` and `_scratch` are local only and not backed up.
 - Gates: Knox runs them from the desk, `tools\gate_desk.cmd`. Answers go to `docs\gate_ledger.jsonl`, verdicts to the GATES.md results log.

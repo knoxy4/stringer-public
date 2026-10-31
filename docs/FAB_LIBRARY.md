@@ -4,6 +4,16 @@
 
 **Terms, from fab.com/eula.** Most items offer a free Personal tier, open while you've made under $100,000 in the last 12 months in the digital content industry. "NoAI" means no use in datasets for generative AI, in developing it, or as training input. The EULA says tools that only arrange existing content without creating new content aren't generative AI programs, so my reading is that importing, retargeting and placing these is fine, and that sending frames to the grader isn't training. That's my reading of the text, not legal advice. Three items are flagged AI-generated and are skipped.
 
+## In the project so far (2026-10-30, 21:30)
+
+All of it loaded in a commandlet (a sample of each type per folder), and the selftest and bench still pass. Nothing is used yet.
+
+- **On the first list:** Blood Decals (`BloodDecals`: splatter, trail and pool-footprint sets), Military Hat (`Military_Hat`), Debris Large 01 E (`NeonGrid`, with an `_L` non-Nanite mesh).
+- **Useful, from further down:** Modular Courtyard (`ModularCourtyard`: 104 meshes including concrete panels, arches, cornices, wires, dumpsters, 1.9 GB), Industry Props 6 (barrels, crates, carton garbage), Traffic Sign Pack (cones and drums for checkpoints), M5 VFX Vol 2 (110 Niagara fires, plus burning building, car and oil-tank meshes), Starter Content (explosion, collapse and fire sounds), Stylized Rocks, Horror Skins, Half T-Shirt Outfit, the Seo and Hannah presets, Auto Step Detection.
+- **No use here, harmless unless opened:** Commercial Plane, Item Destruction FX (stylized), Ground Fire (2.5 GB for one volume texture).
+
+The rest of the first list isn't in yet, including Dramatic Death, the outfits, the guns, the trench sample and Slice SkeletalMesh.
+
 ## Get these first
 
 | Fills | Item | What it is | Watch for |
