@@ -1,0 +1,85 @@
+{
+	"version": 1,
+	"outcome": "wire",
+	"desk": "desk01.json",
+	"lean": "pro-government",
+	"rule": "desk_pm = ShotResult.score * stage_fit_pm * faction_fit_pm / 1e6; highest desk_pm runs, tie = earlier pick",
+	"crop_aspect": "3:2 locked",
+	"roll":
+	{
+		"exposed": 3,
+		"roll_lost": false,
+		"lost_frames": [],
+		"undeveloped_frames": [],
+		"develop_exit": 0
+	},
+	"picks": [
+		{
+			"frame": 1,
+			"shot_id": 0,
+			"crop": [
+				0,
+				0,
+				1,
+				1
+			],
+			"burn_ev": 0,
+			"caption": "dfgfdgfd",
+			"score": 111,
+			"stage": "none",
+			"faction": "crowd",
+			"fit_pm": 195,
+			"desk_pm": 21
+		},
+		{
+			"frame": 2,
+			"shot_id": 1,
+			"crop": [
+				0,
+				0,
+				1,
+				1
+			],
+			"burn_ev": 0,
+			"caption": "",
+			"score": 125,
+			"stage": "none",
+			"faction": "crowd",
+			"fit_pm": 195,
+			"desk_pm": 24
+		},
+		{
+			"frame": 3,
+			"shot_id": 2,
+			"crop": [
+				0,
+				0,
+				1,
+				1
+			],
+			"burn_ev": 0,
+			"caption": "",
+			"score": 124,
+			"stage": "none",
+			"faction": "crowd",
+			"fit_pm": 195,
+			"desk_pm": 24
+		}
+	],
+	"published_pick": 1,
+	"published_shot_id": 1,
+	"score": 125,
+	"breakdown":
+	{
+		"subject_pm": 182,
+		"face_pm": 0,
+		"timing_pm": 50,
+		"focus_pm": 1000,
+		"blur_pm": 1000,
+		"exposure_pm": 242,
+		"horizon_pm": 1000
+	},
+	"consequence": "empty_street",
+	"consequence_text": "An empty street, page 12. The desk asked what you did all day.",
+	"todo": "implied faces (G4-F); brush burn/dodge (M1 = global exposure)"
+}
