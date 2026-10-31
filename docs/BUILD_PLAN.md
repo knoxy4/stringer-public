@@ -98,7 +98,7 @@ Rule: adding here is cheap; pulling anything out is a decision gated on M1 provi
 ## 5. Feasibility verdict
 
 - **Call: SHIP** (as M1), conditional on G0. The first call rested on greybox-as-style and said a photoreal target was a RETHINK. G0 failed that bet (grader 0 of 12, every note naming mannequins and box buildings), and Knox moved the target (D33). The timeline stays honest only because the assets are already owned and placed by script, and the sim and scorer run in cargo with no lease.
-- **Riskiest unknown:** whether a street of real surfaces and MetaHumans holds at 60 fps inside 7 GB with a crowd of 32. Being measured (`perfaudit`): the G0 street has 8 figures at full detail. If it doesn't hold, G0 approved a look the game can't render.
+- **Riskiest unknown:** whether a street of real surfaces and MetaHumans holds at 60 fps inside 7 GB with a crowd of 32. Measured (`perfaudit`, D43): on engine LOD it holds with about 5 ms and 0.7 GB to spare, before sim, HUD, puppet sync and gore, and the shutter jumps to full detail for its frames. Everyone at full detail misses 60 fps. The G0 street has 8 figures at full detail. If the crowd stops holding, G0 approved a look the game can't render.
 - **First de-risking prototype (G0, by 2026-11-01):** the full post chain through the shipping SceneCapture path (grain, contrast curve, vignette, halation, handheld shake, sub-frame shutter blur), 12 frames + a 10 s clip, 24 h after capture, against pre-registered criteria, with a blind second grader. Greybox g0c failed; the retry is g0d on the dressed street.
 - **Second-riskiest:** the detention window being readable 60 s out. G2: 5 hidden seeds, position marker at T-60 s, scored by the bench.
 
