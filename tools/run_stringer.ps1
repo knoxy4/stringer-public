@@ -26,8 +26,14 @@
 #   greybox    commandlet: Scripts\build_greybox.py builds /Game/World/L_LookTest (the dressed G0 street, D33)
 #   retarget   commandlet: Scripts\retarget_mh_anims.py writes /Game/Anims/MH (run before greybox on a fresh Content)
 #   block01    commandlet: Scripts\build_block01.py builds /Game/World/L_Block01 from data\map\block01.grid.json
+#   cast       full editor, tools\build_cast.ps1: Epic's presets named by -Only, dressed, into /Game/Cast/Built (about 5 min each)
+#   casttest   commandlet: Scripts\build_cast_test.py builds /Game/Cast/L_CastTest with the preset named by -Only
+#   perfcrowd  commandlet: Scripts\build_perf_crowd.py builds /Game/World/Perf/L_PerfCrowd, the G0 street with the crowd of 32
+#   perfaudit  tools\perf_sweep.ps1 under one gpu lease: one -game process per setting at 1440p -> _scratch\perf\<stamp>\report.md.
+#              Timings need a quiet GPU and Window B (06:00-07:00), so it refuses anywhere else unless -Smoke, which takes
+#              the lease without waiting for quiet and marks the report as not timings. -Only a,b runs those settings.
 param(
-    [Parameter(Mandatory)][ValidateSet('selftest', 'lookshots', 'lookclip', 'greybox', 'retarget', 'block01', 'simview', 'playbot', 'play')][string]$Mode,
+    [Parameter(Mandatory)][ValidateSet('selftest', 'lookshots', 'lookclip', 'greybox', 'retarget', 'block01', 'simview', 'playbot', 'play', 'cast', 'casttest', 'perfcrowd', 'perfaudit')][string]$Mode,
     [string]$By = 'stringer-L1',
     [string]$Stamp = (Get-Date -Format 'yyyyMMdd-HHmmss'),
     [switch]$RequireSim,
@@ -40,9 +46,12 @@ param(
     [int]$G2 = 0,                  # play: G2 run i (1-5). Seed from tools\g2_seal.py (never printed), G2 prompt on
     [ValidateSet('g2', 'g2r1', 'g2r2')][string]$SeedSet = 'g2',   # play -G2: which sealed set (retune cycles get fresh seeds)
     [int]$Slot = 0,                # play -Gate g4|g6: sealed seed i of that gate (never printed)
-    [switch]$G2Prompt              # playbot: turn the G2 prompt on (agent test of the prompt and marker path)
+    [switch]$G2Prompt,             # playbot: turn the G2 prompt on (agent test of the prompt and marker path)
+    [switch]$Smoke,                # perfaudit: outside Window B, and not a timing
+    [string[]]$Only = @()          # perfaudit: just these settings. cast: these presets
 )
 $ErrorActionPreference = 'Stop'
+$Only = @($Only | ForEach-Object { $_ -split ',' })    # pwsh -File hands over "a,b" as one string
 $Repo = Split-Path $PSScriptRoot -Parent
 $Bin = 'X:\Epic Games\UE_5.8\Engine\Binaries\Win64'
 $Lease = 'C:\Users\KNX\CAGED\tools\thor_lease.ps1'
@@ -107,5 +116,21 @@ switch ($Mode) {
                   $Args_ = "`"$Proj`" -run=pythonscript -script=`"$Repo/ue/Scripts/build_greybox.py`" -unattended -nosplash -nullrhi -abslog=`"$Log`"" }
     'retarget'  { $Exe = "$Bin\UnrealEditor-Cmd.exe"; $Kind = 'editor'; $Est = 4
                   $Args_ = "`"$Proj`" -run=pythonscript -script=`"$Repo/ue/Scripts/retarget_mh_anims.py`" -unattended -nosplash -nullrhi -abslog=`"$Log`"" }
+    'cast'      { $Exe = (Get-Command pwsh).Source; $Kind = 'editor'
+                  if (-not $Only.Count) { throw "cast: -Only <presets> (ue\Scripts\build_cast.py)" }
+                  $Est = 6 * $Only.Count
+                  $Args_ = "-NoProfile -File `"$PSScriptRoot\build_cast.ps1`" -Names $($Only -join ',')" }
+    'casttest'  { $Exe = "$Bin\UnrealEditor-Cmd.exe"; $Kind = 'editor'; $Est = 3
+                  $Args_ = "`"$Proj`" -run=pythonscript -script=`"$Repo/ue/Scripts/build_cast_test.py $($Only -join ' ')`" -unattended -nosplash -nullrhi -abslog=`"$Log`"" }
+    'perfcrowd' { $Exe = "$Bin\UnrealEditor-Cmd.exe"; $Kind = 'editor'; $Est = 6
+                  # A commandlet can't re-create a map asset it can see, and this one is always a fresh copy of the street.
+                  Remove-Item "$Repo\ue\Content\World\Perf\L_PerfCrowd.umap" -ErrorAction SilentlyContinue
+                  $Args_ = "`"$Proj`" -run=pythonscript -script=`"$Repo/ue/Scripts/build_perf_crowd.py`" -unattended -nosplash -nullrhi -abslog=`"$Log`"" }
+    'perfaudit' { $Exe = (Get-Command pwsh).Source; $Kind = 'gpu'
+                  if (-not $Smoke -and (Get-Date).Hour -ne 6) { throw "perfaudit: timings run in Window B (06:00-07:00); -Smoke for anything else" }
+                  $Est = if ($Only.Count) { 3 * $Only.Count } else { 33 }
+                  $Tag = if ($Smoke) { "$Stamp-smoke" } else { $Stamp }
+                  $Args_ = "-NoProfile -File `"$PSScriptRoot\perf_sweep.ps1`" -Out `"$Repo\_scratch\perf\$Tag`"" + $(if ($Smoke) { ' -Smoke' } else { '' }) + $(if ($Only.Count) { " -Only $($Only -join ',')" } else { '' }) }
 }
-& $Lease submit $Kind -By $By -Exe $Exe -ArgList $Args_ -WorkDir $Repo -For "STRINGER $Mode" -EstMin $Est -NoQuiet -Json
+$Quiet = if ($Mode -eq 'perfaudit' -and -not $Smoke) { @{} } else { @{ NoQuiet = $true } }
+& $Lease submit $Kind -By $By -Exe $Exe -ArgList $Args_ -WorkDir $Repo -For "STRINGER $Mode" -EstMin $Est @Quiet -Json

@@ -54,6 +54,10 @@ void AStringerGameMode::BeginPlay()
 	{
 		SpawnLensRunner(TEXT("simview"), TEXT("/Script/StringerLens.StringerSimViewRunner"));
 	}
+	else if (Stringer::Flag(TEXT("StringerPerfAudit")))
+	{
+		SpawnLensRunner(TEXT("perf"), TEXT("/Script/StringerLens.StringerPerfRunner"));
+	}
 	else if (Stringer::Flag(TEXT("StringerPlay")) || Stringer::Flag(TEXT("StringerPlayBot")))
 	{
 		SpawnLensRunner(TEXT("play"), TEXT("/Script/StringerLens.StringerPlayRunner"));

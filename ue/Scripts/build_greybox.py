@@ -23,7 +23,6 @@ LEVEL = "/Game/World/L_LookTest"
 EAL = unreal.EditorAssetLibrary
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
-WALKER = unreal.load_class(None, "/Script/StringerWorld.StringerLookWalker")
 WALK = unreal.load_asset("/Game/CAGED/Act/Anims/Act_MF_Unarmed_Walk_Fwd")
 IDLE = unreal.load_asset("/Game/CAGED/Act/Anims/Act_MM_Idle")
 AIM = unreal.load_asset("/Game/Anims/MH/MH_MF_Rifle_Idle_ADS")
@@ -34,11 +33,6 @@ SHIRT_DIR = "/Game/Fab/MetaHuman/Shirt_04"
 SUBJECT_START_X = -1200.0
 SUBJECT_SPEED = 150.0          # cm/s: matches the walk closely enough for G0
 SUN_PITCH, SUN_YAW = -24.0, 215.0
-# Offsets on the head bone: X runs up the skull, -Y toward the nape. The sphere's widest line sits at the brow.
-HELMET_OFFSET = unreal.Transform(unreal.Vector(19.0, -1.5, 0.0), unreal.Rotator(0, 0, 0), unreal.Vector(0.25, 0.29, 0.27))
-CAP_OFFSET = unreal.Transform(unreal.Vector(19.0, -0.5, 0.0), unreal.Rotator(0, 0, 0), unreal.Vector(0.15, 0.25, 0.215))
-# The rifle's muzzle is along its +Y and its pivot at the grip; yaw -90 turns that onto the frame's X (hand to hand).
-RIFLE_OFFSET = unreal.Transform(unreal.Vector(0.0, 0.0, -2.0), unreal.Rotator(0, 0, -90), unreal.Vector(1, 1, 1))
 
 
 def log(msg):
@@ -65,32 +59,6 @@ def shirt_variant(n):
     D.MEL.set_material_instance_texture_parameter_value(mi, "BaseColor", unreal.load_asset(f"{SHIRT_DIR}/Textures/Main/T_Shirt_04_BaseColor_var{n}"))
     EAL.save_loaded_asset(mi)
     return mi
-
-
-def figure(build, loc, heading, seq, speed=0.0, start=0.0, tags=(), shirt=None, trousers=None, shaved=False, head_mesh=None, head_offset=None, rifle=None):
-    """A walker carrying a MetaHuman blueprint; the walker drives and dresses it on its first tick."""
-    w = eas.spawn_actor_from_class(WALKER, unreal.Vector(*loc), unreal.Rotator(0, 0, heading))
-    w.set_editor_property("speed", speed)
-    w.set_editor_property("anim", seq)
-    w.set_editor_property("start_time", start)
-    w.set_editor_property("shaved", shaved)
-    if shirt:
-        w.set_editor_property("shirt_material", shirt)
-    if trousers:
-        w.set_editor_property("trousers_material", trousers)
-    if head_mesh:
-        w.set_editor_property("helmet_mesh", head_mesh)
-        w.set_editor_property("helmet_offset", head_offset)
-    if rifle:
-        w.set_editor_property("rifle_mesh", rifle)
-        w.set_editor_property("rifle_offset", RIFLE_OFFSET)
-    if tags:
-        w.set_editor_property("tags", [unreal.Name(t) for t in tags])
-    cls = unreal.load_class(None, f"/Game/CAGED/MetaHumans/Built/{build}/BP_{build}.BP_{build}_C")
-    a = eas.spawn_actor_from_class(cls, unreal.Vector(*loc), unreal.Rotator(0, 0, heading - 90))    # the blueprint faces its +Y
-    kw = unreal.AttachmentRule.KEEP_WORLD
-    a.attach_to_actor(w, "", kw, kw, kw, False)
-    return w
 
 
 def ground(M):
@@ -192,24 +160,20 @@ def clutter(M):
 
 def figures(M):
     steel = tinted_mesh("SM_Helmet", "/Engine/BasicShapes/Sphere", M["steel"])
-    cap = tinted_mesh("SM_Cap", "/Engine/BasicShapes/Sphere", M["board"])
     rifle = tinted_mesh("SM_RifleDark", "/Game/Weapons/Rifle/Meshes/SM_Rifle", M["steel"])
-    # Matte: the rigid boot is the weakest mesh on the figure, so it stays a dark shape even in direct sun.
-    tinted_mesh("SM_BootDark", "/Game/Cine/Intro93/SM_Boot", D.plain("M_BootMatte", (0.016, 0.015, 0.014), 0.95, 0.1))
-    figure("Merrick_Bare_FabBoth", (SUBJECT_START_X, -80, 0), 0.0, WALK, speed=SUBJECT_SPEED, tags=("LookSubject",), shirt=shirt_variant(4))
-    for i, y in enumerate((-260, 40, 330)):
-        figure("MV_MusHi_FabBoth" if i != 1 else "MV_FatHi_FabBoth", (1900 + 40 * i, y, 0), 180.0, AIM, start=RNG.uniform(0, 2),
-               shirt=M["olive"], trousers=M["olive"], shaved=True, head_mesh=steel, head_offset=HELMET_OFFSET, rifle=rifle)
-    figure("MV_FatHi_FabBoth", (-400, 780, 14), 200.0, IDLE, start=0.7, shirt=shirt_variant(2), head_mesh=cap, head_offset=CAP_OFFSET)
-    figure("MV_MusHi_FabBoth", (150, 820, 14), 250.0, IDLE, start=1.9, shirt=shirt_variant(3), shaved=True, head_mesh=cap, head_offset=CAP_OFFSET)
-    figure("MV_MusHi_FabBoth", (900, -800, 14), 120.0, IDLE, start=0.3, shirt=shirt_variant(2), shaved=True, head_mesh=cap, head_offset=CAP_OFFSET)
-    figure("MV_FatHi_FabBoth", (-900, -760, 14), 80.0, IDLE, start=2.6, shirt=shirt_variant(3), shaved=True, head_mesh=cap, head_offset=CAP_OFFSET)
+    D.figure("Victor", (SUBJECT_START_X, -80, 0), 0.0, WALK, speed=SUBJECT_SPEED, tags=("LookSubject",), shirt=shirt_variant(4))
+    for name, x, y in (("Bruce", 1900, -260), ("Jorge", 1940, 40), ("Kelvin", 1980, 330)):
+        D.figure(name, (x, y, 0), 180.0, AIM, start=RNG.uniform(0, 2),
+                 shirt=M["olive_top"], trousers=M["olive_legs"], shaved=True, head_mesh=steel, head_offset=D.HELMET_OFFSET, rifle=rifle)
+    D.figure("Ada", (-400, 780, 14), 200.0, IDLE, start=0.7, shirt=shirt_variant(2))
+    D.figure("Mateo", (150, 820, 14), 250.0, IDLE, start=1.9, shirt=shirt_variant(3))
+    D.figure("Asha", (900, -800, 14), 120.0, IDLE, start=0.3, shirt=shirt_variant(2))
+    D.figure("Orlando", (-900, -760, 14), 80.0, IDLE, start=2.6, shirt=shirt_variant(3))
 
 
 def main():
     greybox_lib.fresh_level(LEVEL)
     M = D.materials()
-    M["olive"] = D.plain("M_ClothOlive", (0.07, 0.075, 0.05), 0.95, 0.25, skinned=True)
     log("materials ok")
     ground(M)
     street_fronts(M)

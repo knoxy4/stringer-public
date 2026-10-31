@@ -4,7 +4,7 @@
 #include "StringerGameMode.generated.h"
 
 // Dispatches the command-line modes (-StringerSelfTest, -StringerLookShots, -StringerLookClip, -StringerSimView,
-// -StringerPlay [-StringerPlayBot]). Play swaps in the Lens controller/HUD and the World photographer pawn.
+// -StringerPerfAudit, -StringerPlay [-StringerPlayBot]). Play swaps in the Lens controller/HUD and the World photographer pawn.
 UCLASS()
 class STRINGERCORE_API AStringerGameMode : public AGameModeBase
 {

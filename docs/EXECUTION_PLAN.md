@@ -1,7 +1,7 @@
 # STRINGER — EXECUTION PLAN
 
-**v0.3.2 · 2026-10-29 · KNX/SPC**
-Companion to BUILD_PLAN v0.1.1 (the *what*). This is the *how*: repo, boundary, lanes, tickets, gates. v0.3 rebuilds v0.2 after a blind full-spec audit of the plan against THOR (read-only, 2026-10-23). Where this doc and BUILD_PLAN disagree, this doc wins.
+**v0.3.10 · 2026-10-30 · KNX/SPC**
+Companion to BUILD_PLAN v0.1.3 (the *what*). This is the *how*: repo, boundary, lanes, tickets, gates. v0.3 rebuilds v0.2 after a blind full-spec audit of the plan against THOR (read-only, 2026-10-23). Where this doc and BUILD_PLAN disagree, this doc wins.
 
 Standing facts from the audit (verified on the box):
 - UE 5.8.3 at `X:\Epic Games\UE_5.8`. X: = 980 PRO NVMe, ~424 GB free.
@@ -126,7 +126,7 @@ Three UE modules so a compile break is at least attributable. They still share o
 | Look captures, clips, contact sheets, botrun (`-game`) | **gpu** (cop kills uncovered `-game` at 45 s) | **no**: `submit -NoQuiet` | any time the lease frees, usually overnight |
 | perfaudit (timing) | gpu + quiet | **yes** | **Window B: 06:00–07:00**, L2 cargo paused by rule |
 
-`tools/run_stringer.ps1` (L3) is Stringer's launcher. Every agent `-game` mode goes through `thor_lease.ps1 submit` with the gpu lease, `-By stringer-L<n>`. Modes today: `selftest`, `lookshots`, `lookclip`, `simview`, `playbot`, `greybox` (the dressed G0 street, D33), `retarget`, `block01`, and `play`. **`play` is the one exception (D21):** it's Knox's own launch, started directly with no lease and no agent markers, so the cop treats it as his; agents never run it. Still to build: `uishot`, and `perfaudit` before W5.
+`tools/run_stringer.ps1` (L3) is Stringer's launcher. Every agent `-game` mode goes through `thor_lease.ps1 submit` with the gpu lease, `-By stringer-L<n>`. Modes today: `selftest`, `lookshots`, `lookclip`, `simview`, `playbot`, `greybox` (the dressed G0 street, D33), `retarget`, `block01`, `cast`, `casttest`, `perfcrowd`, `perfaudit`, and `play`. **`play` is the one exception (D21):** it's Knox's own launch, started directly with no lease and no agent markers, so the cop treats it as his; agents never run it. Still to build: `uishot`.
 
 **Agent capacity:** max **2 Stringer lanes live at once**, 3 only overnight. The Claude account is shared with CAGED/SwingShift/OUTLAW lanes. [VERIFY current plan usage limits before running three overnight] [VERIFY that headless Claude Code lanes are an accepted exception to the "background jobs → LiteLLM/Ollama" rule. CAGED's lanes suggest yes.]
 
@@ -172,9 +172,28 @@ A "RETHINK review" is 30 minutes: answer "is the delay design or plumbing?" in G
 - **L1 ticket G4-F: implied faces.** Capture writes a hidden face-proxy mask pass (head-position discs from sim poses). Burn/dodge over the mask resolves grain into a face-*suggestion* texture. It's the thesis feature, so it gets a ticket. If it isn't working by 11-29 it gets cut to PARKED, logged, not quietly dropped.
 - **Feature freeze 11-29.** After that, new ideas go to PARKED.
 
+### H tickets: what M1 took from the SHUTTER SPEED handoff (D35)
+
+The audit (`docs/AUDIT_SHUTTER_SPEED.md`) found the primary axis isn't in the scorer. These close that, on the existing boundary: everything is sim data in integers, and replay still proves it. No signed gate criterion changes and no amendment is needed. Everything else from the handoff is parked in `docs/BANK_SHUTTER_SPEED.md`.
+
+**Start: after the g0d verdict.** If g0d passes, go. If it fails, GATES says RETHINK: no H ticket starts until that review, and the audit and bank are inputs to it. Nothing here touches `L_LookTest` or the look path of `develop.py`.
+
+| ID | Task | Lane | Accept | By |
+|---|---|---|---|---|
+| H7 | **ABI v4, once.** `ShotResult` gains scene EV, proximity, composition, pairs and suppression terms; `StepOut` gains meter error and suppression; `STRINGER_POSTURE_BRACE`; an apex agent flag. `InputFrame` keeps its layout, so input logs stay readable. Update `abi_layout.rs`, the static_asserts, `replay_check.py` fields and the bench digest | L3 | CI green, `build_ue.ps1` green, playbot replays to its new hash | 11-06 |
+| H0 | **The picture shows the exposure.** `develop_play` applies the stops between the shot's settings and its scene EV, on top of the meter. Look and clip paths unchanged | L1 | Test on a synthetic PFM: +3 stops of error develops measurably brighter than 0, -3 darker. Look-path output byte-identical before and after | 11-08 |
+| H1 | **Light by place.** `scene_ev_milli` becomes a sun EV plus a shade offset: `sun_az_md`, `sun_el_md` matching the level's directional light, using the world's 2.5D line toward the sun. Read at the primary subject, else the aim point. HUD gets a ± stops meter from the sim | L2, L1 for the HUD | Test: same settings on a sunlit and a shaded subject differ in `exposure_pm` by the offset. A subagent checks shade against rendered shadows at 5 spots on `L_Block01` and reports in words. Goldens regenerated and said so | 11-08 |
+| H2 | **Distance counts.** New `mix.proximity` with a ramp on distance to the primary subject, added to the score, not multiplied. Lens change takes `lens_swap_s`, shutter blocked | L1, L2 for the swap | Test: same framing, 28 mm at 5 m beats 85 mm at 21.25 m. Starting numbers marked `[PH]` in `_doc` for Knox | 11-15 |
+| H5 | **Hiding the roll costs something.** D8's odds don't change. The roll stays in the camera at `bag` odds until stashed. Stashing to boot or decoy is timed, shutter blocked, starting 12 s and 20 s [Probably]. It rewinds the roll, so frames left are forfeit. Detained mid-stash = `bag` | L2 | Test: decoy at tick 0 leaves nothing to shoot. Detained mid-stash rolls at `bag` odds. Playbot replays. PLAY.md updated | 11-15 |
+| H3 | **The instant counts.** The sim marks a visible state change (seized, hands up, first burst, flinch, per `data/factions`) as apex for `apex_ticks`, starting at 12 (0.4 s). `timing_pm` pays `apex_moment_pm` when the primary subject is in apex, the stage's value otherwise, and the window's base drops below 1000. Each apex state needs a lead-in the player can read | L2, L1 | Test: same frame 1 s apart scores different timing. A bot shooting on apex beats a bot on a fixed cadence over seeds 1-10 | 11-22 |
+| H4 | **Fire shakes the camera; a wall steadies it.** Bursts with line of sight in range raise an integer suppression that decays and multiplies shake, up to 4×. D27 carries it into the picture; the viewfinder sway reads it from `StepOut`. Brace within reach of a wall or parapet cancels it and blocks movement. No new RNG draw | L2, L1 for the key and sway | Test: same shot under fire has larger `shake_um`. Braced under fire equals calm. Other RNG streams unperturbed | 11-22 |
+| H6 | **Composition and pairs.** From capsules only, no raycasts: thirds placement of the primary, a nearer out-of-focus layer, armed or vehicle context behind. A capped table of pairs in frame from sim flags (armed + detainee, medic + casualty). Knox's numbers, no props | L1 | One test per term; the cap holds | 11-29 or cut, logged |
+
+**Cut order:** H6, then H2's lens swap, H4's brace, H3. H0, H1, H2 and H5 aren't optional: they're holes in M1 with or without the handoff. For L2, `L_Block01` and `StringerPuppetSync` outrank every H ticket. Max 2 lanes live still holds.
+
 ### Weeks 5–6: Mon 11-30 → Sun 12-13
 
-Tune only. Knox: `weights.json` meaning, desk voice and lean, consequence copy, detention-window feel. Lanes: bugs; perf to **60 fps @1440p, VRAM ≤ 7 GB, Lumen/Nanite off** (perfaudit, Window B); sim-time compression if a run tops 30 min.
+Tune only. Knox: `weights.json` meaning (now including proximity, apex and pairs), desk voice and lean, consequence copy, detention-window feel. Bait authoring, data only: early events worth shooting and worth nothing, so a careless player reaches the detention with an empty roll. Lanes: bugs; perf to **60 fps @1440p, VRAM ≤ 7 GB, Lumen/Nanite off** (perfaudit, Window B); sim-time compression if a run tops 30 min.
 
 ---
 
@@ -215,6 +234,9 @@ Pass G6 → un-park campaign. Fail → RETHINK. The witness sim + scorer + viewf
 | Lease tool lives in CAGED repo | Accepted dependency |
 | Implied-faces thesis feature | Ticketed G4-F, explicit cut path |
 | Scorer "meaning" | Still crude on purpose until W5 |
+| Handoff scope (D35) | Mitigated: six small tickets with a cut order, the rest parked with triggers. L2 is the tight lane |
+| M1 dull at G6 | Open. Set-pieces are the first thing out of Parked (bank §6). The audit's weakest call is rejecting them for M1 |
+| Real names in copy | Open: fictional setting holds only if nobody writes an analogue of a specific atrocity. Knox's eye, and a lawyer before release |
 
 ---
 
@@ -224,12 +246,13 @@ Pass G6 → un-park campaign. Fail → RETHINK. The witness sim + scorer + viewf
 |---|---|---|
 | by 10-25 | Read + sign GATES.md (W0.6) | 15 min |
 | by 11-01 | G0: judge on the gate desk | 45 min |
+| 10-30 | Setting: stays fictional (D36) | done |
 | by 11-15 | G2: 5 hidden seeds | 1.5 h |
 | by 11-29 | G4: 2 runs + logs | 1.5 h |
-| 11-30 → 12-13 | Weights, desk voice, consequence copy | 4–6 h |
+| 11-30 → 12-13 | Weights (with the H terms), desk voice, consequence copy, bait | 5–7 h |
 | by 12-13 | G6: 3 runs on 3 days + logs | 1.5 h |
 
-Mandatory total ≈ 10.5 h over seven weeks (the Mixamo download left the queue with D19).
+Mandatory total ≈ 11.5 h over seven weeks (the Mixamo download left the queue with D19).
 
 ---
 
@@ -273,9 +296,17 @@ Full-spec audit (Project doc "claude/audit 2026-10-29"). Fixes land on branch `f
 
 Knox runs every gate from `tools\gate_desk.cmd` (GATES A4, D30; pending his seal). Hidden seeds now cover G4, G6 and the G2 retune cycles (S8).
 
-**Known gaps:** `perfaudit`/`uishot` modes (W5), implied faces G4-F (empty stub; also needs brush burn/dodge), SimView vantages are debug cameras, CC0 anims not retargeted yet.
+**Known gaps:** `uishot` mode (W5), implied faces G4-F (empty stub; also needs brush burn/dodge), SimView vantages are debug cameras, CC0 anims not retargeted yet.
+
+### Handoff audit, 2026-10-30
+
+The SHUTTER SPEED handoff is audited (`docs/AUDIT_SHUTTER_SPEED.md`) and D35 is logged. H0-H7 are planned, none started. Knox kept the setting fictional (D36). Stale canon the audit listed and this pass left alone: §2 "ABI (v1)", §3 "UMG" for the darkroom (it's an AHUD canvas), BUILD_PLAN §3 "Greybox geometry" and "Faceless UE5 Manny/Quinn", BUILD_PLAN §8 "the Mixamo download".
 
 ## Changelog
+- **v0.3.10, 2026-10-30.** CONTROL, the build board (D37): https://claude.ai/artifact/Facni4sx3427rHYbVpTcBu. Card status lives there; ticket text and criteria stay here and in GATES, and the repo wins.
+- **v0.3.9, 2026-10-30.** Knox's setting call: fictional stays (D36). §8, §9.
+- **v0.3.8, 2026-10-30.** H tickets from the SHUTTER SPEED audit (D35): §5 new block and W5 bait, §7, §8, §9. Header version corrected.
+- **v0.3.7, 2026-10-30.** The cast is Epic's presets and Merrick is the player (D34); g0d recaptured at 19:11. `perfaudit` built: `/Game/World/Perf/L_PerfCrowd` is the street with the crowd of 32, and each setting runs in its own process off the desktop (S13). Timings need Window B.
 - **v0.3.6, 2026-10-30.** Out of greybox (D33): `L_LookTest` dressed with owned Megascans and MetaHumans for the g0d retry. Next, before any of this ships: a `perfaudit` of the crowd in Window B, then `L_Block01` and `StringerPuppetSync`.
 - **v0.3.5, 2026-10-30.** §G0: G0.c on 19 foils (GATES A6, made after G0.a and G0.b were logged, on Knox's order).
 - **v0.3.4, 2026-10-30.** §G0: judged on screen (GATES A5), foil grader wording from A1.

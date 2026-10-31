@@ -1,5 +1,4 @@
 #include "StringerLookWalker.h"
-#include "AnimationRuntime.h"
 #include "Components/LODSyncComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -86,7 +85,6 @@ void AStringerLookWalker::DriveAttachedBodies()
 {
 	TArray<AActor*> Kids;
 	GetAttachedActors(Kids);
-	UStaticMesh* Boot = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/World/Dressed/SM_BootDark.SM_BootDark"));
 	for (AActor* Kid : Kids)
 	{
 		TArray<USkeletalMeshComponent*> Skels;
@@ -117,9 +115,10 @@ void AStringerLookWalker::DriveAttachedBodies()
 			// figure freezes between shots, ghosts across sub-frames and shows its low-poly LOD.
 			S->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 			S->SetForcedLOD(1);
-			// The FabBoth outfit is two meshes, every slot on one material: SkeletalMesh the jeans, SkeletalMesh1 the shirt.
-			UMaterialInterface* Cloth = S->GetFName() == TEXT("SkeletalMesh1") ? ShirtMaterial.Get()
-				: S->GetFName() == TEXT("SkeletalMesh") ? TrousersMaterial.Get() : nullptr;
+			// A built outfit is one mesh per garment with every slot on one material, and only the material names the garment.
+			const UMaterialInterface* Built = S->GetNumMaterials() > 0 ? S->GetMaterial(0) : nullptr;
+			const FString Garment = Built ? Built->GetName() : FString();
+			UMaterialInterface* Cloth = Garment.Contains(TEXT("Shirt")) ? ShirtMaterial.Get() : Garment.Contains(TEXT("jeans")) ? TrousersMaterial.Get() : nullptr;
 			for (int32 i = 0; Cloth && i < S->GetNumMaterials(); ++i)
 			{
 				S->SetMaterial(i, Cloth);
@@ -129,36 +128,17 @@ void AStringerLookWalker::DriveAttachedBodies()
 		{
 			Sync->ForcedLOD = 0;
 		}
-		if (bShaved)
+		TArray<UMeshComponent*> Meshes;
+		Kid->GetComponents<UMeshComponent>(Meshes);
+		for (UMeshComponent* M : Meshes)
 		{
-			TArray<UMeshComponent*> Meshes;
-			Kid->GetComponents<UMeshComponent>(Meshes);
-			for (UMeshComponent* M : Meshes)
+			const FName Name = M->GetFName();
+			// The head gear is a plain shell: hair would come straight through it.
+			if ((bShaved && (Name == TEXT("Beard") || Name == TEXT("Mustache"))) || (HelmetMesh && Name == TEXT("Hair")))
 			{
-				if (M->GetFName() == TEXT("Beard") || M->GetFName() == TEXT("Mustache"))
-				{
-					M->SetVisibility(false);
-					M->SetHiddenInGame(true);
-				}
+				M->SetVisibility(false);
+				M->SetHiddenInGame(true);
 			}
-		}
-		const FReferenceSkeleton& Ref = Body->GetSkeletalMeshAsset()->GetRefSkeleton();
-		for (const TCHAR* Side : { TEXT("l"), TEXT("r") })
-		{
-			// CAGED's boot fit, worked out on the reference pose and kept as the foot bone's offset.
-			const FName Foot(*FString::Printf(TEXT("foot_%s"), Side)), Ball(*FString::Printf(TEXT("ball_%s"), Side));
-			if (!Boot || Ref.FindBoneIndex(Foot) == INDEX_NONE || Ref.FindBoneIndex(Ball) == INDEX_NONE)
-			{
-				continue;
-			}
-			const FTransform FootCS = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Ref.FindBoneIndex(Foot));
-			const FTransform BallCS = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Ref.FindBoneIndex(Ball));
-			const FVector F = FootCS.GetLocation(), B = BallCS.GetLocation();
-			const FVector Fw = FVector(B.X - F.X, B.Y - F.Y, 0.f).GetSafeNormal();
-			const float Sy = FCString::Strcmp(Side, TEXT("l")) == 0 ? 1.f : -1.f;
-			const FTransform BootCS(FRotator(0.f, Fw.Rotation().Yaw, 0.f), F + Fw + FVector(0.f, 0.f, 1.6f), FVector(1.26f, Sy * 1.22f, 1.36f));
-			AddGear(Kid, Body, Boot, Foot, BootCS.GetRelativeTransform(FootCS));
-			Body->HideBoneByName(Foot, EPhysBodyOp::PBO_None);    // the skin inside the boot pokes through otherwise
 		}
 		if (HelmetMesh)
 		{

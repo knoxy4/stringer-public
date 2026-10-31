@@ -10,8 +10,8 @@ War photographer game, UE 5.8 shell + Rust deterministic sim. Read `docs/EXECUTI
 ## Paths
 - Repo: `X:\STRINGER`. Engine: `X:\Epic Games\UE_5.8`. Project: `ue\Stringer.uproject`.
 - cargo: `%USERPROFILE%\.cargo\bin\cargo.exe` (not on PATH in every shell).
-- `ue\Content` is NOT in git. Run `tools\snap_content.ps1 -Lane <lane>` before any asset edit. It holds about 3 GB of assets copied from CAGED and the engine templates (D33), under `/Game/CAGED`, `/Game/Fab`, `/Game/Cine`, `/Game/Weapons`.
-- Images you open with Read show in Knox's transcript. Before he judges a gate, frames from its level go to a subagent that reports in words (S10).
+- `ue\Content` is NOT in git. Run `tools\snap_content.ps1 -Lane <lane>` before any asset edit. It holds about 8 GB: assets copied from CAGED and the engine templates (D33) under `/Game/CAGED`, `/Game/Fab`, `/Game/Cine`, `/Game/Weapons`, and the cast's builds under `/Game/Cast` (D34), which `tools\run_stringer.ps1 -Mode cast` remakes.
+- Images you open with Read show in Knox's transcript. Before he judges a gate, frames from its level go to a subagent that reports in words (S10). A window you open is on his screen too: nothing that shows a gate's level goes on the desktop (S13).
 - Run evidence: `runs\<gate>\<stamp>\` (tracked) holds each play run's logs (`tools\keep_run.ps1`, automatic after `run_stringer.ps1 -Mode play`). `_shots` and `_scratch` are local only and not backed up.
 - Gates: Knox runs them from the desk, `tools\gate_desk.cmd`. Answers go to `docs\gate_ledger.jsonl`, verdicts to the GATES.md results log.
 - G0 packs: `tools\g0_pack.ps1 -Capture <name>` (throws on any missing piece). Hidden seeds: `tools\g2_seal.py` (never open any `runs\*\seeds.json`).
@@ -21,8 +21,8 @@ War photographer game, UE 5.8 shell + Rust deterministic sim. Read `docs/EXECUTI
 | Lane | Owns |
 |---|---|
 | L1 Lens | `sim/stringer_score`, `ue/Source/StringerLens`, `ue/Content/Lens`, `tools/develop.py`, `tools/contact_sheet.py`, `data/scoring`, `data/schema/l1` |
-| L2 World | `sim/stringer_sim`, `ue/Source/StringerWorld`, `ue/Content/{World,Audio,Anims,Characters,CAGED,Fab,Cine,Weapons}`, `ue/Scripts/build_greybox.py`, `ue/Scripts/dressed_lib.py`, `ue/Scripts/retarget_mh_anims.py`, `ue/Scripts/export_grid.py`, `data/{map,events,factions,cues,anims}`, `data/schema/l2` |
-| L3 Pipe | `sim/stringer_ffi`, `sim/stringer_bench`, `sim/include`, `ue/Source/StringerCore`, `ue/Config`, `ue/Stringer.uproject`, `tools/*.ps1`, `tools/check_data.py`, `tools/g2_seal.py`, `tools/gate_desk.*`, `tools/test_gate_desk.py`, `CLAUDE.md` |
+| L2 World | `sim/stringer_sim`, `ue/Source/StringerWorld`, `ue/Content/{World,Audio,Anims,Characters,Cast,CAGED,Fab,Cine,Weapons}`, `ue/Scripts/build_greybox.py`, `ue/Scripts/dressed_lib.py`, `ue/Scripts/build_cast*.py`, `ue/Scripts/build_perf_crowd.py`, `ue/Scripts/retarget_mh_anims.py`, `ue/Scripts/export_grid.py`, `data/{map,events,factions,cues,anims}`, `data/schema/l2` |
+| L3 Pipe | `sim/stringer_ffi`, `sim/stringer_bench`, `sim/include`, `ue/Source/StringerCore`, `ue/Config`, `ue/Stringer.uproject`, `tools/*.ps1`, `tools/perf_report.py`, `tools/check_data.py`, `tools/g2_seal.py`, `tools/gate_desk.*`, `tools/test_gate_desk.py`, `CLAUDE.md` |
 | Knox | meaning of `data/scoring/weights.json`, `data/editor/*`, all copy, gate verdicts and gate inputs, `docs/gate_ledger.jsonl`, `runs/` (gate evidence: lanes never edit or delete it) |
 
 A lane that breaks the UE build fixes it before any other work. A red build blocks merges from every lane.
@@ -35,6 +35,9 @@ A lane that breaks the UE build fixes it before any other work. A red build bloc
 - cargo needs no lease but breaks quiet GPU: heavy cargo in Window A (02:00–06:00) or when no timing run is queued. Timing runs (perfaudit) only in Window B (06:00–07:00).
 - A tool call lives ~60 s. Long work = background process + poll the log.
 - Editor MCP for this project is on port **8001** (CAGED holds 8000).
+
+## Control board
+Status lives on CONTROL, https://claude.ai/artifact/Facni4sx3427rHYbVpTcBu (D37): cards, queries to Knox, the log. Read and write it with ArtifactData, pinned with `if_version`. Ticket text stays in EXECUTION_PLAN and criteria in GATES; if the board and the repo disagree, the repo wins. Verdicts never go on the board, and no gate frame ever does. Source: `tools/control/control.html`. First state and the book copy: `tools/control/gen_seed.py`.
 
 ## Model routing
 Headless Claude Code lanes on Knox's subscription are an accepted exception to the background-jobs-to-LiteLLM/Ollama rule (Knox, 2026-10-23). Max 2 Stringer lanes overnight; log usage on night one before night two.

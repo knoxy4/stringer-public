@@ -1,6 +1,6 @@
 # STRINGER (working title) — BUILD PLAN
 
-**v0.1.2 · 2026-10-30 · KNX/SPC**
+**v0.1.3 · 2026-10-30 · KNX/SPC**
 Status: M1 specced. Execution lives in EXECUTION_PLAN v0.3; where they disagree, the execution plan wins.
 
 A war photographer game. The world has to pass as real through the lens: real surfaces and clothed people, black and white, under grain and blur. The original bet, shipping at greybox on purpose, failed G0 on 2026-10-30 (§7, D33).
@@ -11,7 +11,7 @@ A war photographer game. The world has to pass as real through the lens: real su
 
 - **Who / cadence:** solo (Knox) + Claude Code lanes running headless against UE on THOR. Knox is the sole tester and judge. Nights-and-weekends human time. Machine time is cheap but not free: THOR has 5+ tenants under the lease system, and lane capacity shares one Claude account.
 - **Platform / budget / deadline:** Windows, Steam eventually. Budget ≈ $0 beyond Fab/Quixel/Mixamo freebies and maybe one $100–300 asset pack if the slice proves out. M1 is calendar-capped: verdict **2026-12-13**. Past that unproven, it's a RETHINK, not a push.
-- **Hardware:** RTX 3080 Ti 12GB. Lumen/Nanite off in M1. Editor and local models never share the GPU (thor_lease rules bind).
+- **Hardware:** RTX 3080 12GB. Lumen/Nanite off in M1. Editor and local models never share the GPU (thor_lease rules bind).
 - **Known failure pattern:** projects stall at greybox when systems work and art doesn't exist. Greybox-as-style was meant to remove that wall and failed G0. The wall is now kept low with assets already owned (§7): nothing is bought or modelled for M1. If it stalls anyway, the problem is something else and we stop.
 - **Core fantasy (one sentence):** *The player feels the weight of being three meters from something terrible, with the only choice being where to stand and when to press the shutter.*
 
@@ -25,7 +25,7 @@ A war photographer game. The world has to pass as real through the lens: real su
   - **Viewfinder capture + scoring.** UE renders the picture (post chain, capture to disk). The *score* is computed in Rust (`stringer_score`) from sim state + logged camera parameters (subject, faces, action, light, horizon, decisive-moment window). The score never reads a pixel.
   - **Editorial/selection layer.** Contact sheet → pick → caption → wire → consequence. Generic enough to power any "observe and report" game (the sheriff TFO sim shares this skeleton).
   - **Legibility/prediction layer.** Everything the sim does telegraphs 30–90 seconds ahead (radio chatter, vehicle noise, crowd flow). Stealth-game readability inverted: you want to be close.
-- **Content (skin):** a fictional country, one city district, one five-day siege, four sides (government army, insurgents, a militia that answers to neither, civilians), one desk editor, the photographer. Flat-shaded faceless world; period-ish camera (manual-everything 35mm). Fictional so the game cuts without becoming a reenactment.
+- **Content (skin):** a fictional country in the early 1990s, a civil war after a federation broke up (D35, D36). One city district, one five-day siege, four sides (government army, insurgents, a militia that answers to neither, civilians), one desk editor, the photographer. Period manual-everything 35mm, film on the body, pictures wired by satellite; period vocabulary in `docs/BANK_SHUTTER_SPEED.md` §1. Fictional so the game cuts without becoming a reenactment: no real place, person, unit or brand.
 - **Determinism:** yes, hard. Seeded sim, fixed 30 Hz tick, integer state, replayable from seed + input log. Reasons: Claude lanes can bot-drive runs for regression; scoring tuning is reproducible; "the same day replayed" is a design hook later. Same discipline as DRILL, and the same Rust→DLL-in-UE pattern CAGED runs (its loader is reused; its protocol isn't).
 
 ---
@@ -52,14 +52,14 @@ A war photographer game. The world has to pass as real through the lens: real su
 - **The complete run:** brief (text, 30 s) → spawn at the safe house → read the street → position → shoot across the event chain → survive → extraction trigger at 18:00 or when you choose to leave → darkroom: contact sheet of 36, pick three, crop, burn/dodge, caption → wire → one published frame + score + one line of consequence ("Your detention photo ran on page 1. The militia knows your face.").
 - **Fail states (M1 rules):**
   - **Hit:** the day ends and the film is lost.
-  - **Detained:** you're searched. Confiscation odds depend on where you hid the film (data: bag 0.8 / boot 0.3 / decoy-roll swap 0.1). Survive the search and the day continues.
+  - **Detained:** you're searched. Confiscation odds depend on where you hid the film (data: bag 0.8 / boot 0.3 / decoy-roll swap 0.1). Survive the search and the day continues. Hiding costs something: the roll stays in the camera at bag odds until you rewind and stash it, which takes seconds and ends your shooting (H5).
 - **Core mechanic, playable:** proximity-vs-survival is front and center via the detention window; editorial is front and center via the pick-three.
 - **Run time-box:** 20 minutes. If a full run exceeds 30, cut sim time, not features.
 - **In scope:**
   1. Seeded clock-driven event chain with four faction behaviors (Rust state machines from data) + per-seed variation.
   2. Legibility cues: radio chatter lines, vehicle audio, crowd flow — enough to predict the detention 60 s out.
-  3. Viewfinder: exposure triangle, focus, film grain post chain, sub-frame shutter blur, 36-frame roll, no preview.
-  4. Scoring (Rust, from sim state): subject-in-frame, face-or-action visibility, timing-to-window, horizon, light direction, blur penalty/bonus by context.
+  3. Viewfinder: exposure triangle with a meter, light that changes by place (sun and shade), focus, film grain post chain, sub-frame shutter blur, 36-frame roll, no preview. The negative shows your exposure error. Fire near you shakes the camera; a wall steadies it.
+  4. Scoring (Rust, from sim state): subject-in-frame, face-or-action visibility, distance to the subject, timing to the window and to the instant, exposure against the light, horizon, blur penalty/bonus by context, composition and subject pairs if they make the freeze (H6).
   5. Two fail states as above.
   6. Darkroom: contact sheet, pick three, crop, burn/dodge slider, caption field, **implied faces** (burn/dodge over a hidden face-proxy mask; the thesis feature, ticketed, with an explicit cut path).
   7. Wire: score, published frame, one consequence line.
@@ -79,7 +79,12 @@ Rule: adding here is cheap; pulling anything out is a decision gated on M1 provi
 | Embed vs unilateral | Choose access with restrictions vs freedom with risk | Second strategic layer | Campaign green-lit |
 | Fixer NPC | Local who gets you places, can be burned | Narrative + sim coupling | Faction memory exists |
 | Editor taste model | Learnable desk preferences across days | Needs ≥3 days of data | Campaign |
-| Multiple film stocks / lenses | Palette and reach as loadout | Variety, not proof | Scoring feels right |
+| Multiple film stocks / lenses | Palette and reach as loadout: three bodies, stocks, filters (`docs/BANK_SHUTTER_SPEED.md` §2-3) | Variety, not proof | Scoring feels right |
+| Motor drive | Hold to burn frames at about 6 fps | The capture path blocks per shot; needs render-by-replay (bank §2) | Scoring feels right + capture cost measured |
+| Set-pieces | Riding a sim-owned mover through scripted chaos: boulevard run, light collapse (bank §6) | Rails remove "where to stand" and void G2. Sequencer can't own truth | G6 logs "replay now = n" with a low tense count, or a RETHINK points at pacing. First out |
+| Hotel, scan, uplink | Develop, scan and wire from an exposed roof against a deadline (bank §4) | Needs days and nights | Campaign green-lit |
+| Barter and checkpoints | Goods and hard currency buy passage (bank §5) | Needs days | Campaign green-lit |
+| Staging | Player acts on subjects; the frame is marked and the desk may find out (bank §7) | Reverses §1 and §2 | Campaign green-lit + Knox reverses §1 and §2 |
 | Lumen / Nanite | The expensive renderer | VRAM | Only if a publisher pays for it |
 | Voice acting | Spoken radio chatter | Cost | Local TTS only, post-M1 |
 | Digital-era variant | Chimping, burst, instant upload, social media | Different game | Separate project |
@@ -93,7 +98,7 @@ Rule: adding here is cheap; pulling anything out is a decision gated on M1 provi
 ## 5. Feasibility verdict
 
 - **Call: SHIP** (as M1), conditional on G0. The first call rested on greybox-as-style and said a photoreal target was a RETHINK. G0 failed that bet (grader 0 of 12, every note naming mannequins and box buildings), and Knox moved the target (D33). The timeline stays honest only because the assets are already owned and placed by script, and the sim and scorer run in cargo with no lease.
-- **Riskiest unknown:** whether a street of real surfaces and MetaHumans holds at 60 fps inside 7 GB with a crowd of 32. Unmeasured: the G0 street has 8 figures at full detail. If it doesn't hold, G0 approved a look the game can't render.
+- **Riskiest unknown:** whether a street of real surfaces and MetaHumans holds at 60 fps inside 7 GB with a crowd of 32. Being measured (`perfaudit`): the G0 street has 8 figures at full detail. If it doesn't hold, G0 approved a look the game can't render.
 - **First de-risking prototype (G0, by 2026-11-01):** the full post chain through the shipping SceneCapture path (grain, contrast curve, vignette, halation, handheld shake, sub-frame shutter blur), 12 frames + a 10 s clip, 24 h after capture, against pre-registered criteria, with a blind second grader. Greybox g0c failed; the retry is g0d on the dressed street.
 - **Second-riskiest:** the detention window being readable 60 s out. G2: 5 hidden seeds, position marker at T-60 s, scored by the bench.
 
@@ -113,11 +118,12 @@ Rule: adding here is cheap; pulling anything out is a decision gated on M1 provi
 Greybox-as-the-look was the first direction. It failed G0 on 2026-10-30, and Knox moved the game out of it: "can we go out of greybox so they look like real stufdf?", "Yes, go real" (D33). The test is what a stranger makes of the photograph, so the world has to hold up under it.
 
 - **The world:** Megascans surfaces projected in world space on script-built geometry (`ue/Scripts/dressed_lib.py`), with cut-in windows, shutters, balconies, rubble heaps, weeds and wires. Black and white means only luminance has to hold, which is why owned assets are enough. Lumen and Nanite stay off; a ground fill stands in for bounce.
-- **People:** MetaHumans in premade clothes (the `*_FabBoth` builds from CAGED: the Fab shirt and jeans, fitted by the MetaHuman tool), with CAGED's Manny-to-MetaHuman retargeter for anims. Knox: "lets just used premade clothes". Stitched outfits tore on other bodies.
+- **People:** Epic's preset MetaHumans in premade clothes (`/Game/Cast/Built`: the Fab shirt, jeans and boots, fitted by the MetaHuman tool, D34); Merrick is the player, not the crowd. Anims go through CAGED's Manny-to-MetaHuman retargeter. Knox: "lets just used premade clothes". Stitched outfits tore on other bodies.
+- **Wounds and gore (D35):** the horrors of war, mature rated; Knox's reference is the opening of *Saving Private Ryan*. Hit location and severity come from the sim; wounded people crawl, go into shock and die on a clock; blood on skin, cloth, ground and walls; limb loss. All of it made from scratch. Starts after the G0 verdict.
 - **Faces:** the street now has rendered faces, because a mannequin's blank head was the first thing the grader named. The darkroom's implied face (L1 ticket G4-F) needs rethinking against this.
 - **The photograph:** the viewfinder still does the rest. Tri-X-style grain scaled by ISO, contrast curve, halation on highlights, lens vignette, handheld shake scaled by shutter, motion blur from sub-frame accumulation that is a *feature* at 1/30. Black and white only in M1.
 - **Open:** `L_Block01` and the sim-driven puppets are still flat Manny, and the crowd's cost is unmeasured. A G0 pass isn't shipped until they follow.
-- **Reference points (feel, not copy):** Umurangi's camera feel; Capa's blurred D-Day frames; the look of a contact sheet under a loupe.
+- **Reference points (feel, not copy):** Umurangi's camera feel; Capa's blurred D-Day frames; the look of a contact sheet under a loupe. Corrected list of war photographs in `docs/BANK_SHUTTER_SPEED.md` §8: reference only, never recreated in the game.
 
 ---
 
@@ -147,6 +153,7 @@ Taste work that is Knox-only and cannot be delegated: the editor's voice and lea
 ---
 
 ## Changelog
+- **v0.1.3, 2026-10-30.** SHUTTER SPEED handoff audited and integrated (D35): §1 period lock, §3 scoring, viewfinder and hide cost (tickets in EXECUTION_PLAN §5), §4 new parked rows. Hardware line corrected to the card `nvidia-smi` reports. Removed the "light direction" promise: the scorer never had one, and H1's sun and shade replace it.
 - **v0.1.2, 2026-10-30.** Out of greybox after the G0 fail, on Knox's call (D33): §0, §4, §5, §7 rewritten; rendered faces moved out of Parked; the riskiest unknown is now the crowd's cost.
 - **v0.1.1, 2026-10-23.** Aligned with EXECUTION_PLAN v0.3 after the blind audit: CAGED primary donor; sim + scorer in Rust; Manny/Quinn + Mixamo; fail rules fixed (hit loses the film; detention odds from the hide spot); implied faces in scope with a cut path; per-seed variation; calendar gates; Knox as sole tester/judge.
 - **v0.1.0, 2026-10-22.** Initial build plan. M1 specced, greybox-as-style thesis, three Claude lanes, day-1 kill test.

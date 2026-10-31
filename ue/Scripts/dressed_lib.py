@@ -1,8 +1,11 @@
 """Shared helpers for the dressed street (editor Python): Megascans surfaces projected in world space, facades with cut-in
 windows, rubble, wires. Coordinates here run along X; the wall's outward normal is on Y. See BUILD_PLAN section 7."""
 import math
+import os
 import random
+import struct
 import unreal
+import zlib
 
 DIR = "/Game/World/Dressed"
 EAL = unreal.EditorAssetLibrary
@@ -16,6 +19,15 @@ MS = "/Game/Fab/Megascans/"
 GRASS = [unreal.load_asset(f"{MS}Plants/Dry_Grass_tbbqejqr/Medium/tbbqejqr_tier_2/StaticMeshes/SM_tbbqejqr_Var{v}") for v in "ABCDE"]
 SHRUB = [unreal.load_asset(f"{MS}Plants/Dead_Shrubs_vdknafgha/Raw/vdknafgha_tier_0/StaticMeshes/SM_vdknafgha_Var{v}") for v in "ABCD"]
 RNG = random.Random(1968)
+WALKER = unreal.load_class(None, "/Script/StringerWorld.StringerLookWalker")
+# Offsets on the head bone: X runs up the skull, -Y toward the nape. The sphere's widest line sits at the brow.
+HELMET_OFFSET = unreal.Transform(unreal.Vector(19.0, -1.5, 0.0), unreal.Rotator(0, 0, 0), unreal.Vector(0.25, 0.29, 0.27))
+# A shirt's bow over the jeans: heights and widths in the reference pose, feet at 0, the arms out past HEM_ARM_CM.
+HEM_TOP_CM, HEM_RAMP_CM, HEM_PUSH_CM = 125.0, 25.0, 2.0
+HEM_ARM_CM, HEM_ARM_RAMP_CM = 30.0, 8.0
+JEANS_COLOR_PARAM = "Diffuse"
+# The rifle's muzzle is along its +Y and its pivot at the grip; yaw -90 turns that onto the frame's X (hand to hand).
+RIFLE_OFFSET = unreal.Transform(unreal.Vector(0.0, 0.0, -2.0), unreal.Rotator(0, 0, -90), unreal.Vector(1, 1, 1))
 SURF = {    # name: (folder, id, resolution, cm per tile, tint)
     "rough": ("Rough_Concrete_Wall_ugtmdgvew/High/ugtmdgvew_tier_1", "ugtmdgvew", "4K", 400, 0.85),
     "paint": ("Painted_Concrete_Wall_ugkkedvlw/Medium/ugkkedvlw_tier_2", "ugkkedvlw", "2K", 320, 0.5),
@@ -119,6 +131,63 @@ def plain(name, rgb, rough, spec, skinned=False):
     return m
 
 
+def loose_hem(m):
+    """Bows a shirt's torso out, from the chest down. Garments are fitted to the body one at a time, never to each other, so
+    without this the jeans' waist comes up through the hem. Straight out from the body's axis, never along the normals: that
+    inflates a collapsed piece of the mesh into a chrome ball beside the figure and opens the cuffs (S16). The sleeves stay put.
+    An offset already on the material is this function's own, so it is replaced when the dials change."""
+    prop = unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET
+    code = (f"return float3(normalize(P.xy), 0) * {HEM_PUSH_CM} * saturate(({HEM_TOP_CM} - P.z) / {HEM_RAMP_CM})"
+            f" * saturate(({HEM_ARM_CM} - abs(P.x)) / {HEM_ARM_RAMP_CM});")
+    old = MEL.get_material_property_input_node(m, prop)
+    if old:
+        bow = MEL.get_inputs_for_material_expression(m, old)[0]
+        if bow.get_editor_property("code") == code:
+            return m
+        for node in MEL.get_inputs_for_material_expression(m, bow) + [bow, old]:
+            MEL.delete_material_expression(m, node)
+    pos = expr(m, unreal.MaterialExpressionPreSkinnedPosition, -900, 1200)
+    bow = custom(m, -600, 1200, code, unreal.CustomMaterialOutputType.CMOT_FLOAT3, [("P", pos)])
+    world = expr(m, unreal.MaterialExpressionTransform, -300, 1200, transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL,
+                 transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+    MEL.connect_material_expressions(bow, "", world, "")
+    MEL.connect_material_property(world, "", prop)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+    return m
+
+
+def flat_texture(name, rgb):
+    """A small texture of one sRGB colour."""
+    path = f"{DIR}/{name}"
+    if EAL.does_asset_exist(path):
+        return EAL.load_asset(path)
+
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+    png = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), name + ".png")
+    with open(png, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 8, 8, 8, 2, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress((b"\0" + bytes(rgb) * 8) * 8)) + chunk(b"IEND", b""))
+    task = unreal.AssetImportTask()
+    task.filename, task.destination_path, task.destination_name = png, DIR, name
+    task.automated, task.save, task.replace_existing = True, True, True
+    tools.import_asset_tasks([task])
+    return EAL.load_asset(path)
+
+
+def garment_in(name, parent, param, tex):
+    """A premade garment in another colour. It keeps its fabric normals: a plain material on it reads as a smooth egg."""
+    path = f"{DIR}/{name}"
+    mi = EAL.load_asset(path) if EAL.does_asset_exist(path) else tools.create_asset(name, DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    MEL.set_material_instance_parent(mi, unreal.load_asset(parent))
+    MEL.set_material_instance_texture_parameter_value(mi, param, tex)     # always returns False, whatever happened
+    if MEL.get_material_instance_texture_parameter_value(mi, param) != tex:
+        raise RuntimeError(f"{parent} has no texture parameter {param}")
+    EAL.save_loaded_asset(mi)
+    return mi
+
+
 def materials():
     if not EAL.does_directory_exist(DIR):
         EAL.make_directory(DIR)
@@ -145,6 +214,10 @@ def materials():
     out["board"] = plain("M_Board", (0.05, 0.05, 0.05), 0.7, 0.3)
     out["wire"] = plain("M_Wire", (0.015, 0.015, 0.015), 0.6, 0.3)
     out["steel"] = plain("M_Helmet", (0.05, 0.052, 0.045), 0.55, 0.4)
+    loose_hem(unreal.load_asset("/Game/Fab/MetaHuman/Shirt_04/Materials/M_Shirt_04"))
+    olive = flat_texture("T_Olive", (74, 77, 63))
+    out["olive_top"] = garment_in("MI_OliveTop", "/Game/Fab/MetaHuman/Shirt_04/Materials/MI_Shirt_04", "BaseColor", olive)
+    out["olive_legs"] = garment_in("MI_OliveLegs", "/Game/Fab/MetaHuman/Jeans/Materials/Jeans/M_btm_jeans_nrm", JEANS_COLOR_PARAM, olive)
     return out
 
 
@@ -279,13 +352,17 @@ def rubble_pile(M, x, y, r, n=14):
     """Broken slabs and loose brick, some rebar left sticking out."""
     def spot():
         return x + RNG.uniform(-r, r), y + RNG.uniform(-r, r)
+
+    def rest(px, py, z):
+        # Only the middle of a pile stands tall, so nothing hangs in the air at its edge.
+        return max(3.0, z * (1.0 - min(1.0, math.hypot(px - x, py - y) / r)))
     for _ in range(n):
         px, py = spot()
-        box(M["broken"], (px, py, RNG.uniform(4, 30)), (RNG.uniform(18, 85), RNG.uniform(12, 55), RNG.uniform(6, 22)),
+        box(M["broken"], (px, py, rest(px, py, RNG.uniform(4, 30))), (RNG.uniform(18, 85), RNG.uniform(12, 55), RNG.uniform(6, 22)),
             pitch=RNG.uniform(-35, 35), yaw=RNG.uniform(0, 180), roll=RNG.uniform(-35, 35))
     for _ in range(n * 2):
         px, py = spot()
-        box(M["block"], (px, py, RNG.uniform(3, 34)), (22, 10, 7), pitch=RNG.uniform(-50, 50), yaw=RNG.uniform(0, 180), roll=RNG.uniform(-50, 50))
+        box(M["block"], (px, py, rest(px, py, RNG.uniform(3, 34))), (22, 10, 7), pitch=RNG.uniform(-50, 50), yaw=RNG.uniform(0, 180), roll=RNG.uniform(-50, 50))
     for _ in range(n // 4):
         px, py = spot()
         rod(M["rust"], (px, py, 8), (px + RNG.uniform(-40, 40), py + RNG.uniform(-40, 40), RNG.uniform(30, 70)), 1.4)
@@ -354,3 +431,29 @@ def lights(sun_pitch, sun_yaw, sun_lux=4.8, sky=3.4):
     fc.set_editor_property("fog_density", 0.012)
     fc.set_editor_property("fog_height_falloff", 0.3)
     fc.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(0.55, 0.52, 0.48, 1))
+
+
+def figure(build, loc, heading, seq, speed=0.0, start=0.0, tags=(), shirt=None, trousers=None, shaved=False, head_mesh=None, head_offset=None, rifle=None):
+    """A walker carrying a MetaHuman blueprint; the walker drives and dresses it on its first tick."""
+    w = eas.spawn_actor_from_class(WALKER, unreal.Vector(*loc), unreal.Rotator(0, 0, heading))
+    w.set_editor_property("speed", speed)
+    w.set_editor_property("anim", seq)
+    w.set_editor_property("start_time", start)
+    w.set_editor_property("shaved", shaved)
+    if shirt:
+        w.set_editor_property("shirt_material", shirt)
+    if trousers:
+        w.set_editor_property("trousers_material", trousers)
+    if head_mesh:
+        w.set_editor_property("helmet_mesh", head_mesh)
+        w.set_editor_property("helmet_offset", head_offset)
+    if rifle:
+        w.set_editor_property("rifle_mesh", rifle)
+        w.set_editor_property("rifle_offset", RIFLE_OFFSET)
+    if tags:
+        w.set_editor_property("tags", [unreal.Name(t) for t in tags])
+    cls = unreal.load_class(None, f"/Game/Cast/Built/{build}/BP_{build}.BP_{build}_C")
+    a = eas.spawn_actor_from_class(cls, unreal.Vector(*loc), unreal.Rotator(0, 0, heading - 90))    # the blueprint faces its +Y
+    kw = unreal.AttachmentRule.KEEP_WORLD
+    a.attach_to_actor(w, "", kw, kw, kw, False)
+    return w
