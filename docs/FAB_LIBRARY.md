@@ -1,27 +1,50 @@
 # Knox's Fab library, mapped to STRINGER
 
-2026-10-30, D41. Read from each listing's description, tags and flags in Knox's library at fab.com: 140 of the 144 items showing at the time (he was still adding). **Nothing is downloaded or opened yet**, so every line below is what the seller says, not what I've seen. Engine versions were checked only for Slice SkeletalMesh.
+2026-10-30, D41. Read from each listing's description, tags and flags in Knox's library at fab.com: 140 of the 144 items showing at the time (he was still adding). "In the project so far" is what the assets themselves hold. Everything after it is what the seller says, corrected where an asset has since disagreed. Engine versions were checked only for Slice SkeletalMesh.
 
 **Terms, from fab.com/eula.** Most items offer a free Personal tier, open while you've made under $100,000 in the last 12 months in the digital content industry. "NoAI" means no use in datasets for generative AI, in developing it, or as training input. The EULA says tools that only arrange existing content without creating new content aren't generative AI programs, so my reading is that importing, retargeting and placing these is fine, and that sending frames to the grader isn't training. That's my reading of the text, not legal advice. Three items are flagged AI-generated and are skipped.
 
-## In the project so far (2026-10-30, 21:30)
+## In the project so far (2026-10-31, 05:40)
 
-All of it loaded in a commandlet (a sample of each type per folder), and the selftest and bench still pass. Nothing is used yet.
+All of it loaded in a commandlet (a sample of each type per folder), and the selftest and bench still pass. Nothing is used yet. No clip has been retargeted, no outfit has been tried on a preset, and nobody has watched a clip.
+
+**Second batch, 2026-10-31 05:27 to 05:31:**
+
+| Folder | What's in it | What that means |
+|---|---|---|
+| `DramaticDeath` | 11 takes of 5.5 to 37.3 s, 158 s in all, on the UE5 `SK_Mannequin`, named only by number (`SK_DramaticDeath_00` to `_10`) | They have to be watched to learn which take is which, then cut. Needs the CC-BY credit line |
+| `Realistic_Starter_VFX_Pack_Vol2` | 56 Cascade particle systems, not Niagara: 1 blood (`P_Blood_Splat_Cone`), 11 surface hits (asphalt, brick, concrete, wood and others, none flesh), 8 destruction, 6 explosions including a molotov, 4 fire, 6 smoke, 8 sparks | Good for the street. The gore system still has to make its own blood |
+| `FPS_Weapon_Bundle` | 16 rigged meshes for 7 weapons with alternate skins: AR4, **Ka47 (AK-type, 6,813 tris)**, KA74U, KA Val, SMG11 with and without stock, G67 grenade, M9 knife. Shell cases including 7.62x39, scopes, suppressors. No clips | Settles the AK. Nothing here replaces the soldiers' rifle until someone looks at it |
+| `M1911` | Rigged pistol, 12,080 tris, plus an unrigged version | Too many tris for a figure at a distance |
+| `Fab/MetaHuman/SurvivorOutfit` | `WI_OA_SurvivorOutfit`: T-shirt, coat, pants, boots | Has the wardrobe item `build_cast.py` needs. Ships one body shape (`Bof2`) where Epic's Boots ship four, so fit on our other bodies is unproven |
+| `Fab/MetaHuman/PoormanOutfit` | `WI_PoormanOutfit`: clothes 20,450 tris, head cover 7,980 tris, shoes | Same as above |
+| `MaleCharVocLITE` | 121 sounds. 24 suit the hurt or afraid: hit 4, death 4, injured 4, coughing 2, gasping 3, moaning 3, scared 4 | A start on screams, not a crowd of them. Male only |
+| `FreeAnimsMixPack` | 10 clips on Manny. Useful: `AS_DyingFromWounds` 8.9 s, `AS_TakeOutGunShoot` 14.4 s, `AS_ReachingForward` 13 s. The rest are disco, fencing, swords and serving food | One more wounded clip. The `Manny_*_anim` and `Quinn_*_anim` files are pose helpers, not clips |
+| `FreeAnimationsPack2` | 12 clips on Manny. Useful: `AS_TakeDown` 3.3 s, `AS_GraspLying` 1.5 s, `AS_TakesOutGun` 3 s, `AS_FightingIdle`. Also `AS_Crucifixion` 15.8 s, and eating, drinking, a bench conversation, rowing and a levitating fireball | Small but worth keeping |
+| `RamsterZ_FreeAnims_Volume1` | 44 clips on the **UE4** skeleton, with both sides of each pair as separate `_Att` and `_Vic` clips: push and shove 1.3 s, standing hug, shaking hug, knife from behind, choke (start, loop, end), neck break, throw, kick, punch | The only paired clips we have. Needs the UE4 IK rig, like `AnimStarterPack` |
+| `DynamicFalling` | 8 rolls of 1.2 s and 2 running rolls of 2 s, root motion, on Manny | Rolls only: no falls, despite the name |
+| `Free_Crawl_Animation` | 10 clips on Manny: prone idle, start, loop, stop, stand to prone and back | Same set by name as the prone clips in `FreeAnimationLibrary` |
+| `Insurgent_2` | Own skeleton, 33,203 tris as one figure, 6 locomotion clips. Parts: chest rig, backpack, pakol, scarf, tracksuit pants, long shirt, boots | Not low-poly. The pakol reads as one real region. Whether the chest rig can follow a MetaHuman is untested, and it's the nearest thing to the webbing we lack |
+| `Modern_Insurgent_7` | Own skeleton, 40,373 tris as one figure, 6 locomotion clips. Parts: body armor, balaclava, beret, holster, military pants, sweater, shoes | Same test for the armor and holster |
+
+`DramaticDeath`'s demo `ABP_Manny_PostProcess` logs 14 compile errors whenever its mesh loads, so a commandlet that touches it exits 1 even when its work succeeded. Don't load the packs' demo mannequins: retarget from the clips.
+
+**First batch, 2026-10-30, 20:44 to 20:56:**
 
 - **On the first list:** Blood Decals (`BloodDecals`: splatter, trail and pool-footprint sets), Military Hat (`Military_Hat`), Debris Large 01 E (`NeonGrid`, with an `_L` non-Nanite mesh).
 - **Useful, from further down:** Modular Courtyard (`ModularCourtyard`: 104 meshes including concrete panels, arches, cornices, wires, dumpsters, 1.9 GB), Industry Props 6 (barrels, crates, carton garbage), Traffic Sign Pack (cones and drums for checkpoints), M5 VFX Vol 2 (110 Niagara fires, plus burning building, car and oil-tank meshes), Starter Content (explosion, collapse and fire sounds), Stylized Rocks, Horror Skins, Half T-Shirt Outfit, the Seo and Hannah presets, Auto Step Detection.
 - **No use here, harmless unless opened:** Commercial Plane, Item Destruction FX (stylized), Ground Fire (2.5 GB for one volume texture).
 
-The rest of the first list isn't in yet, including Dramatic Death, the outfits, the guns, the trench sample and Slice SkeletalMesh.
+**Not in yet from "Get these first":** Tactical Soldier Outfit, Military Trench Sample, Free Animation Pack (Gamma Studio), Slice SkeletalMesh, Human Skeleton, Epic's Cargo Pants and both T Shirt sets, Cap, Buzzcut groom, AR70, Unfinished Building, Debris 14 A, Realistic Fire & Explosion Vol.1, Perfect Fire, MetaHuman Crowd Sample, 50 Free Game Sounds.
 
 ## Get these first
 
 | Fills | Item | What it is | Watch for |
 |---|---|---|---|
-| Wounded and dying | **FREE Dramatic Death** (Darkania Works) | Mocap performances of 8-45 s: scared idle, pleading for life, shot, crawling wounded, gasping on the ground, slowly dying, multiple wounds. Long takes to cut into many clips | CC-BY: needs a credit line. Skeleton not stated |
+| Wounded and dying | **FREE Dramatic Death** (Darkania Works) | Mocap performances of 5.5-37 s: scared idle, pleading for life, shot, crawling wounded, gasping on the ground, slowly dying, multiple wounds. Long takes to cut into many clips | CC-BY: needs a credit line. On UE5 Manny |
 | Blood | **Blood Decals, 3 free** (Weasel Whistle) | 4K arterial splatter, drips and a pool, generated from bloodstain physics | Personal tier |
-| Blood, fire, smoke | **Realistic Starter VFX Pack Vol 2** (FX Cat UA) | 56 Niagara effects: blood, hits, explosions, fire, molotov, smoke, sparks. Rated 4.7 from 149 reviews | Personal tier |
-| Screams | **Male Character Vocalizations LITE** (Hove Audio) | Combat, emotional, health and physical voice sounds | Male voices only; the set's length isn't stated |
+| Blood, fire, smoke | **Realistic Starter VFX Pack Vol 2** (FX Cat UA) | 56 Cascade effects: one blood, surface hits, explosions, fire, molotov, smoke, sparks. Rated 4.7 from 149 reviews | Personal tier |
+| Screams | **Male Character Vocalizations LITE** (Hove Audio) | Combat, emotional, health and physical voice sounds | Male voices only; 121 sounds |
 | Limb loss | **Slice SkeletalMesh** (SHINGEUNSU) | Runtime plugin: cuts a skeletal mesh into two fully skinned meshes with sealed caps, each able to animate or ragdoll, callable from Blueprint | **Lists UE 5.6 only, and we're on 5.8.** It has to compile here. A MetaHuman is many meshes (body, face, each garment), so a cut means slicing each one. Test first |
 | Exposed bone | **Human Skeleton** | Modular, rigged human skeleton | Added while I was reading; one-line listing seen. Possible stump and wound inserts |
 | Militia | **Survivor Outfit for MetaHuman** (polycornStudio) | Parametric T-shirt, coat, pants and boots | Check it looks 1990 |
@@ -30,7 +53,7 @@ The rest of the first list isn't in yet, including Dramatic Death, the outfits, 
 | Soldiers, fallback | Epic's **Cargo Pants**, **Tucked T Shirt Variants**, **T Shirt Variants**, **Boots** | Parametric garments that resize to any body | Period-neutral. We already use Epic's Boots |
 | Headgear | **Military Hat** (DTry), **Cap** (Manuel Vargas) | Real meshes to replace my sphere. The hat is 21,700 tris, heavy for a hat. Cap is FBX only | Static, so they ride on the head bone. No military helmet in the library |
 | Soldiers' hair | **FREE MetaHuman Groom: Buzzcut Skin Fade** | Strand groom | |
-| Guns | **FPS Weapon Bundle** (Deadghost) | 7 rigged weapons, 4 attachments, alternate textures. Rated 4.7 from 511 reviews | **The listing doesn't name the guns**, so check for an AK-type after download. UE Marketplace licence. Built for first person |
+| Guns | **FPS Weapon Bundle** (Deadghost) | 7 rigged weapons, 4 attachments, alternate textures. Rated 4.7 from 511 reviews | The Ka47 is the AK-type. UE Marketplace licence. Built for first person |
 | Guns | **AR70** (DzenGame), **M1911 FREE** (Xeradev) | A 1970s Italian rifle at 4K, and a pistol with a round | AR70 is static as far as the listing says |
 | Sandbags, wire | **Military Trench Megascans Sample** (Quixel) | Sample project: sandbags, barbed wire, logs, planks, earthworks | Very large. Copy only what we use. Replaces my ellipsoid sandbags |
 | War damage | **Unfinished Building** (Quixel) | 78 assets: skeletal frames, weathered walls, broken windows, debris. Scene file 5.4-5.6 | Rated 4.1 from 49 reviews |
@@ -48,7 +71,7 @@ The rest of the first list isn't in yet, including Dramatic Death, the outfits, 
 - **Modular Building Set** (PurePolygons): well-rated modular buildings, 4.7 from 275 reviews. **Modular Old Power Plant** (Nimikko): 65 abandoned industrial assets. **Warehouse**, **Derelict Corridor Sample**, **African Slate Quarry**, **Bazaar** (Quixel): environments. Bazaar's market stalls would read as a specific region.
 - **Wasteland Props Free** (Meshingun), **Industry Props Pack 6**, **Construction Site Vol 1 and 2** (Dekogon), **Old Furniture Pack**, **Apartment Tech Props**: street and interior clutter.
 - **KCISA T-34-85**, **KCISA M4A3E8 Sherman**: historical tanks. A T-34-85 could plausibly sit in an old federal army's reserves. **Military Radio** (DTry): a prop.
-- **Modular Insurgent 2** and **Modern Insurgent 7** (Janxo3D), **Survivalist** (Slayver), **Quantum Modular Character**: low-poly soldiers on the UE4 or Epic skeleton, with chest rigs, scarves, balaclavas, a pakol. They won't fit a MetaHuman, but far-off figures could use them to save budget. Their weapons aren't included.
+- **Modular Insurgent 2** and **Modern Insurgent 7** (Janxo3D), **Survivalist** (Slayver), **Quantum Modular Character**: soldiers on the UE4 or Epic skeleton, with chest rigs, scarves, balaclavas, a pakol. They won't fit a MetaHuman as they are, and the two now in the project are 33,000 and 40,000 tris, so they'd only save budget with their own LODs. Their weapons aren't included.
 - **MetaHuman presets:** **Seo**, **Hannah**, **Mason**, and **Ultimate Metahuman Body**, for more faces and bodies. **Half T-Shirt Outfit**, **Hoodie**, **T Shirt Variants**, **Slim Jeans**, **Casual Sneakers**, **Flats**, **Hightops**, **Running Shoes**, **Basic Sweatpants**, **Sleeveless Shirt**, **MetaOutfits Casual**, **Tactical Boots**: civilian variety; check each for period. Grooms: **Medium Layered**, **Male 11**, **Parted Mustache**.
 - **Horror Skins** (Weasel Whistle: sutured flesh, claw-ravaged, rotting skin) and **Organic Surface Material**: possible reference or layers for wounds.
 - **Camouflage Texture Pack** (100+ patterns): for uniforms, picking something period. **Advanced Glass Material Pack**: dirty and cracked glass. **Fog Area**: local fog and shafts. **Free Anims Mix**: one death scene and one shooting clip among dance and capoeira. **Modern Pistols SFX**. **M5 VFX Vol2 Fire** and **Cinematic Ground Fire**: more fire; the second uses heavy volume textures. **Rock Environment Pack**, **Stylized Rocks**: rubble at a push. **Auto Step Detection**: an editor tool that finds footsteps in clips. **Handy Action Base**: a character-action plugin, more framework than we need. **First Person Rifle Animation**: 16 first-person clips on UE5 Manny with a rigged rifle, useful for the rifle if nothing else.
@@ -63,4 +86,4 @@ The rest of the first list isn't in yet, including Dramatic Death, the outfits, 
 
 ## Still missing after all of this
 
-Hands-up, kneeling, fleeing, cowering and body drag or carry clips, beyond Dramatic Death's scared idle and pleading; a military helmet; webbing and vests that fit a MetaHuman; wrecked period vehicles; a confirmed AK. Women's pain voices.
+Hands-up, kneeling, fleeing, cowering and body drag or carry clips, beyond Dramatic Death's scared idle and pleading; a military helmet; webbing and vests that fit a MetaHuman; wrecked period vehicles. Women's pain voices.
