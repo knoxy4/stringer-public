@@ -2,6 +2,8 @@
 
 L2, 2026-10-23 (overnight lane B). Desk research only: nothing was downloaded. Every claim below comes from the linked page. Anything marked *unverified* has to be checked in the asset before we rely on it.
 
+**2026-10-30 (D40): see "Owned packs and shortlist" at the end of this file. It's newer than the research below.**
+
 **What we need.** D10 says the engine's Manny/Quinn template covers walk, idle, jog, deaths, hit reacts and rifle. Five clips are still missing. Each maps to a `data/anims/manifest.json` entry:
 
 | Need | Manifest anim | Sim use |
@@ -91,3 +93,29 @@ L2, 2026-10-23 (overnight lane B). Desk research only: nothing was downloaded. E
 - https://community.adobe.com/questions-696/mixamo-faq-licensing-royalties-ownership-eula-and-tos-589400
 - https://www.rokoko.com/resources/download-263-rokoko-motion-capture-assets · https://www.cgchannel.com/2020/03/get-150-free-mocap-moves-from-rokokos-motion-library
 - https://store.godotengine.org/asset/motion-cast/various-attitudes-animations-motion-cast-free01/
+
+## Owned packs and shortlist (D40, 2026-10-30)
+
+**In `ue/Content`, none retargeted yet.** `FreeAnimationLibrary` and `DeadBodies_Poses_nikoff` use a private UE5 `SK_Mannequin`; `AnimStarterPack` uses the UE4 skeleton and needs its own IK rig for the retargeter. Elsewhere and not copied: CC0 radio, siren, boots and body-hit sounds in `C:\Users\KNX\CAGED\audio\sfx_src` (`provenance.csv`); intact vehicles in SwingShift's `VehicleVarietyPack` (1.4 GB, possible wreck bases); SwingShift's `Roll\Sfx` gunfire, whose origin is undetermined.
+
+**To get, Knox's call.** Fab blocked page fetches, so Fab prices and terms come from search snippets and may be stale. MoCap Online's were read on its pages on 2026-10-30.
+
+| Item | Price | Fills | Licence and notes |
+|---|---|---|---|
+| [Scared](https://mocaponline.com/products/scared), MoCap Online | $24.99 to 10-31, then $54.99 | Hands up at gunpoint, kneeling, begging, running away, hiding. 60 clips, no clip named as a cower | See the warning below. UE4 skeleton |
+| [Death](https://mocaponline.com/products/death), MoCap Online | $9.99 to 10-31, then $19.99 | 16 deaths including gut spills, crawling and bleedouts | See the warning below. UE4 skeleton. [On Fab](https://www.fab.com/listings/2b00697b-9ec7-4962-a996-8f097d4a5898) at about $19.99 |
+| [Rifle Pro](https://mocaponline.com/products/rifle), MoCap Online | $74.99 to 10-31, then $149.99 | 390 rifle clips | See the warning below. UE4 skeleton |
+| [DBNO Set](https://www.fab.com/listings/558ddaf4-13c5-4c29-bd1a-f122ce15c201), Fab | Unseen | 96 clips on UE5 Manny: injury styles, eight-way crawl, knockdown, death, revive | Unread |
+| [MC Danger](https://www.fab.com/listings/f067ffa2-30f2-491e-9a8a-10faf313b373), Fab | About $79.99 | 250+ clips on UE5 Manny: surrender, cower, brace, grief, captivity, hiding | Unread |
+| [Weapon Pack Vol.1](https://www.fab.com/listings/1b96954d-e214-48c5-86cb-5ffab060841c), Fab | About $99.99 | 18 modular guns: AK-47, AKMS, AK-74s, SVD, Mosin, pistols, with rigs and animations | Unread |
+| [Makarov Pistol](https://www.fab.com/listings/105a1def-da56-49da-ac93-49fced6a229a), Fab | Free | Period sidearm, rigged | Unread |
+| [PKM Machinegun](https://www.fab.com/listings/34aad9b0-e053-41bb-b763-8cc40292a7d8), Fab | About $19.99 | Separated parts, six animations, 41k tris | Unread |
+| [Military Outfit for MetaHuman](https://www.fab.com/listings/414ec628-5d6b-45d6-b73c-25eb9bbc2676), Fab | About $20.99 | Parametric uniform for the soldiers. Skip its multicam, which is anachronistic. No helmet | Unread |
+| [Military Props](https://www.fab.com/listings/78fdd794-99c2-41fc-8ca9-0987161be5cc), Fab | About $14.99 | 52 meshes: sandbags, barbed wire, barriers | LODs unconfirmed |
+| [War Background Ambience](https://www.fab.com/listings/b0f673d5-b992-486c-aeba-b6157a4f934a), Fab | About $24.99 | 47 sounds: distant artillery, mortars, firefights | Unread |
+| [Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) | Free, CC0 | Base gunfire layer | Weapon list unconfirmed |
+| [Sonniss GDC archive](https://sonniss.com/gameaudiogdc/) | Free | 200 GB+ royalty-free sound; no AI training, no resale | War and crowd content unconfirmed |
+
+**Warning on MoCap Online's licence.** Its [licence](https://mocaponline.com/pages/license) section 3 says any use of its assets "in connection with" AI applications needs prior written permission, whether commercial or personal, and doesn't say whether an AI coding assistant importing or retargeting the files counts. Get an answer from mocap@motusdigital.com before an agent handles these files. It also caps the standard licence at 1M end users or $1M revenue.
+
+**Not found:** a G3 or FAL on Fab, a body drag or carry pack, battlefield medic clips, wrecked period vehicles, and period webbing.

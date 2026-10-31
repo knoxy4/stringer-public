@@ -21,7 +21,7 @@ War photographer game, UE 5.8 shell + Rust deterministic sim. Read `docs/EXECUTI
 | Lane | Owns |
 |---|---|
 | L1 Lens | `sim/stringer_score`, `ue/Source/StringerLens`, `ue/Content/Lens`, `tools/develop.py`, `tools/contact_sheet.py`, `data/scoring`, `data/schema/l1` |
-| L2 World | `sim/stringer_sim`, `ue/Source/StringerWorld`, `ue/Content/{World,Audio,Anims,Characters,Cast,CAGED,Fab,Cine,Weapons}`, `ue/Scripts/build_greybox.py`, `ue/Scripts/dressed_lib.py`, `ue/Scripts/build_cast*.py`, `ue/Scripts/build_perf_crowd.py`, `ue/Scripts/retarget_mh_anims.py`, `ue/Scripts/export_grid.py`, `data/{map,events,factions,cues,anims}`, `data/schema/l2` |
+| L2 World | `sim/stringer_sim`, `ue/Source/StringerWorld`, `ue/Content/{World,Audio,Anims,Characters,Cast,CAGED,Fab,Cine,Weapons,FreeAnimationLibrary,DeadBodies_Poses_nikoff,AnimStarterPack}`, `ue/Scripts/build_greybox.py`, `ue/Scripts/dressed_lib.py`, `ue/Scripts/build_cast*.py`, `ue/Scripts/build_perf_crowd.py`, `ue/Scripts/retarget_mh_anims.py`, `ue/Scripts/export_grid.py`, `data/{map,events,factions,cues,anims}`, `data/schema/l2` |
 | L3 Pipe | `sim/stringer_ffi`, `sim/stringer_bench`, `sim/include`, `ue/Source/StringerCore`, `ue/Config`, `ue/Stringer.uproject`, `tools/*.ps1`, `tools/perf_report.py`, `tools/check_data.py`, `tools/g2_seal.py`, `tools/gate_desk.*`, `tools/test_gate_desk.py`, `CLAUDE.md` |
 | Knox | meaning of `data/scoring/weights.json`, `data/editor/*`, all copy, gate verdicts and gate inputs, `docs/gate_ledger.jsonl`, `runs/` (gate evidence: lanes never edit or delete it) |
 
