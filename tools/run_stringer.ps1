@@ -19,10 +19,11 @@
 #              press M. Evidence -> runs\g2\run<i>-<stamp>\. Score all five: stringer_bench g2 --log <each input.jsonl>.
 #              -SeedSet g2r1|g2r2: a G2 retune cycle's fresh seeds. -Gate g4|g6 -Slot <i>: a G4/G6 run on sealed seed i
 #              (tools\g2_seal.py --gate <gate>), never shown. Evidence -> runs\<gate>\run<i>-<stamp>\. tools\gate_desk.py
-#              launches all of these.
+#              launches all of these. -Darkroom (free play only): open the darkroom before G0 has its verdict (S18).
+#              tools\play.cmd is this mode on a double-click. From the Claude app's terminal the cop counts it as an agent run.
 #              Controls: WASD move, mouse look, C crouch, Z prone, wheel focus, Q/E aperture, R/F shutter,
 #              T/G ISO, [ ] focal, LMB shutter, hold Alt + mouse X roll, V/B floor link up/down, Enter extract
-#              (at the safehouse), H cycle film hide spot, Esc quit.
+#              (at the safehouse), H cycle film hide spot, hold Tab map and keys, Esc quit.
 #   greybox    commandlet: Scripts\build_greybox.py builds /Game/World/L_LookTest (the dressed G0 street, D33)
 #   retarget   commandlet: Scripts\retarget_mh_anims.py writes /Game/Anims/MH (run before greybox on a fresh Content)
 #   block01    commandlet: Scripts\build_block01.py builds /Game/World/L_Block01 from data\map\block01.grid.json
@@ -47,6 +48,7 @@ param(
     [ValidateSet('g2', 'g2r1', 'g2r2')][string]$SeedSet = 'g2',   # play -G2: which sealed set (retune cycles get fresh seeds)
     [int]$Slot = 0,                # play -Gate g4|g6: sealed seed i of that gate (never printed)
     [switch]$G2Prompt,             # playbot: turn the G2 prompt on (agent test of the prompt and marker path)
+    [switch]$Tour,                 # playbot: burn the roll, door, roof and back, home, Enter, with a vf_t screenshot at each prompt
     [switch]$Smoke,                # perfaudit: outside Window B, and not a timing
     [string[]]$Only = @()          # perfaudit: just these settings. cast: these presets
 )
@@ -80,6 +82,7 @@ if ($Mode -eq 'play') {
         if ($LASTEXITCODE -ne 0) { throw "play: no sealed $Gate seed $Slot (tools\g2_seal.py seal --gate $Gate, then commit its commitment.txt)" }
         $Keep = @{ Gate = $Gate; Name = "run$Slot-$Stamp" }
     }
+    if ($Darkroom -and $Keep.Gate -eq 'play') { $Extra += ' -StringerDarkroom' }
     $A = "`"$Proj`" $Block -game -windowed -StringerPlay -StringerSimSeed=$Seed$T$Extra -StringerOut=`"$Dir`""
     $proc = Start-Process "$Bin\UnrealEditor.exe" -ArgumentList $A -WorkingDirectory $Repo -PassThru
     $what = if ($G2 -gt 0) { "G2 run $G2 (seed sealed)" } elseif ($Gate -ne 'play') { "$Gate run $Slot (seed sealed)" } else { "seed $Seed" }
@@ -109,7 +112,7 @@ switch ($Mode) {
                   if ($Ticks -le 0) { $Ticks = 5400 }
                   $Dir = "$Repo\_scratch\playbot\$Stamp"
                   $Args_ = ($Game -replace [regex]::Escape($Map), $Block) -replace '-fps=240', '-fps=30'
-                  $Args_ = "$Args_ -StringerPlay -StringerPlayBot -StringerSimSeed=$Seed -StringerSimTicks=$($Ticks + 30) -StringerOut=`"$Dir`"" + $(if ($Darkroom) { ' -StringerDarkroom' } else { '' }) + $(if ($G2Prompt) { ' -StringerG2' } else { '' }) }
+                  $Args_ = "$Args_ -StringerPlay -StringerPlayBot -StringerSimSeed=$Seed -StringerSimTicks=$($Ticks + 30) -StringerOut=`"$Dir`"" + $(if ($Darkroom) { ' -StringerDarkroom' } else { '' }) + $(if ($G2Prompt) { ' -StringerG2' } else { '' }) + $(if ($Tour) { ' -StringerBotTour' } else { '' }) }
     'block01'   { $Exe = "$Bin\UnrealEditor-Cmd.exe"; $Kind = 'editor'; $Est = 6
                   $Args_ = "`"$Proj`" -run=pythonscript -script=`"$Repo/ue/Scripts/build_block01.py`" -unattended -nosplash -nullrhi -abslog=`"$Log`"" }
     'greybox'   { $Exe = "$Bin\UnrealEditor-Cmd.exe"; $Kind = 'editor'; $Est = 6

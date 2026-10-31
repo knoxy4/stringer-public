@@ -21,8 +21,30 @@ public:
 	void StayUntil(uint32 T) { QuitAt = FMath::Max(QuitAt, T); }
 	// Ticks at which the runner records a viewfinder check (screenshot + camera vs sim pose).
 	const TArray<uint32>& CheckTicks() const { return Checks; }
+	// -StringerBotTour instead of the script: burn the roll, walk to the tall building's door, up to the roof and back
+	// down, home to the safehouse, Enter. Proves the keys and prompts a player finishes a day with. A wrong level is an error in the log.
+	void StartTour();
+	// True once per tour stop: the runner takes a viewfinder check there.
+	bool TakeSnap() { const bool b = bSnap; bSnap = false; return b; }
 
 private:
+	struct FTourStop
+	{
+		FVector2D To;
+		FKey Key;            // tapped on arrival, if any
+		int32 WantLevel;     // where that key must land, -1 = don't check
+		bool bSnap;
+	};
+	TArray<FTourStop> Tour;
+	bool bTour = false;
+	bool bSnap = false;
+	bool bStopSnapped = false;
+	int32 TourStop = 0;
+	int32 ExpectLevel = -1;
+	uint32 WaitUntil = 0;
+	uint32 StopDeadline = 0;
+	void DriveTour(uint32 Tick, const StepOut& Out, const FStringerViewfinder& Vf, AStringerPlayerController& Pc);
+
 	struct FShot
 	{
 		uint32 Tick;

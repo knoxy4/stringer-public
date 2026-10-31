@@ -32,15 +32,17 @@ public:
 		int32 Faction = -1;    // STRINGER_FACTION_* of S.primary_agent at the shot tick, -1 = none
 	};
 
-	// Unlocked = -StringerDarkroom or a G0 verdict in docs/GATES.md (see GateUnlocked).
+	// Unlocked = -StringerDarkroom or no G0 judging left to protect (see GateUnlocked).
 	void Begin(const FString& InRunDir, const FStringerDesk* InDesk, const TArray<FShot>& InShots, bool bInRollLost,
 		bool bInUnlocked, bool bInBot);
 	// One frame of input; true once the player (or the bot) is done and the run may end.
 	bool Step(const FStringerKbm& K, const FVector2D& Mouse);
 	void Draw(AHUD& Hud, float ClipX, float ClipY);
 	FString Outcome() const { return OutcomeText; }
+	// How the day ended, for the locked screen.
+	void SetEnding(const FString& Line) { Ending = Line; }
 
-	// docs/GATES.md "Results log" has a G0 row with a Knox verdict.
+	// docs/GATES.md "Results log": G0 has a PASS, or a second FAIL (RETHINK). One FAIL leaves a judging ahead, so it stays shut (S18).
 	static bool GateUnlocked(FString& OutWhy);
 
 private:
@@ -71,6 +73,7 @@ private:
 	bool bFinished = false;
 	int32 BotFrames = 0;
 	FString OutcomeText = TEXT("locked");
+	FString Ending;
 
 	FProcHandle Proc;
 	double DevStart = 0.0;

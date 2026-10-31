@@ -1,4 +1,5 @@
 #include "StringerPlayBot.h"
+#include "StringerCore.h"
 #include "StringerPlayerController.h"
 #include "StringerPlayerPawn.h"
 #include "StringerViewfinder.h"
@@ -25,6 +26,84 @@ FStringerPlayBot::FStringerPlayBot()
 		{ 170 * Hz, STRINGER_POSTURE_STAND,  1, 6, 1, 0, 0.0, true },     // 1/15 f/11 ISO 200 28mm, panning
 	};
 	Checks = { 10 * Hz, 40 * Hz, 95 * Hz, 135 * Hz };
+}
+
+void FStringerPlayBot::StartTour()
+{
+	const FKey None;
+	const FVector2D Stairs(14100, 14100);    // data/map links
+	Tour = {
+		{ FVector2D(6000, 10000), None, -1, true },        // out of film, on the way
+		{ FVector2D(13000, 11300), EKeys::V, 1, true },    // the door from the street
+		{ Stairs, EKeys::V, 2, true },
+		{ Stairs, EKeys::V, 3, false },
+		{ Stairs, EKeys::V, 4, false },
+		{ Stairs, EKeys::V, 5, true },                     // the ladder
+		{ Stairs, EKeys::B, 4, true },                     // the roof
+		{ Stairs, EKeys::B, 3, false },
+		{ Stairs, EKeys::B, 2, false },
+		{ Stairs, EKeys::B, 1, false },
+		{ FVector2D(13000, 11700), EKeys::B, 0, true },    // the door from inside
+		{ FVector2D(1500, 10600), EKeys::Enter, -1, true },    // data/map zones.safehouse
+	};
+	bTour = true;
+}
+
+void FStringerPlayBot::DriveTour(uint32 Tick, const StepOut& Out, const FStringerViewfinder& Vf, AStringerPlayerController& Pc)
+{
+	if (Tick < WaitUntil)
+	{
+		return;
+	}
+	if (ExpectLevel >= 0)
+	{
+		if (Out.player_level != ExpectLevel)
+		{
+			UE_LOG(LogStringer, Error, TEXT("STRINGER playbot tour: stop %d wanted level %d, on %d"), TourStop - 1, ExpectLevel, Out.player_level);
+		}
+		ExpectLevel = -1;
+	}
+	if (Out.frames_left > 0)
+	{
+		Hold(Pc, EKeys::LeftMouseButton, !Held.Contains(EKeys::LeftMouseButton));
+		StopDeadline = Tick + 60 * Hz;
+		return;
+	}
+	Hold(Pc, EKeys::LeftMouseButton, false);
+	if (TourStop >= Tour.Num())
+	{
+		return;
+	}
+	const FTourStop& S = Tour[TourStop];
+	const FVector2D D = S.To - FVector2D(Out.player_x, Out.player_y);
+	if (D.Size() >= 80.0 && Tick < StopDeadline)
+	{
+		const double E = FMath::UnwindDegrees(FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)) - Vf.AimYaw);
+		Pc.Inject(EKeys::MouseX, IE_Axis, float(FMath::RoundToDouble(FMath::Clamp(E * 0.3 / Vf.Sens, -150.0, 150.0))));
+		Hold(Pc, EKeys::W, FMath::Abs(E) < 30.0);
+		return;
+	}
+	Hold(Pc, EKeys::W, false);
+	if (D.Size() >= 80.0)
+	{
+		UE_LOG(LogStringer, Error, TEXT("STRINGER playbot tour: stop %d never reached, %.0f cm short"), TourStop, D.Size());
+	}
+	if (S.bSnap && !bStopSnapped)
+	{
+		bSnap = true;
+		bStopSnapped = true;
+		WaitUntil = Tick + 10;
+		return;
+	}
+	if (S.Key.IsValid())
+	{
+		Tap(Pc, S.Key);
+		ExpectLevel = S.WantLevel;
+	}
+	++TourStop;
+	bStopSnapped = false;
+	WaitUntil = Tick + 10;
+	StopDeadline = Tick + 60 * Hz;
 }
 
 void FStringerPlayBot::Hold(AStringerPlayerController& Pc, const FKey& K, bool bDown)
@@ -103,6 +182,13 @@ void FStringerPlayBot::Drive(uint32 Tick, const StepOut& Out, bool bHaveOut, con
 	{
 		return;
 	}
+	if (bTour)
+	{
+		DriveTour(Tick, Out, Vf, Pc);
+		return;
+	}
+	// Holds the map across the 40 s check, so its vf_t screenshot shows it. Tab never reaches the InputFrame.
+	Hold(Pc, EKeys::Tab, Tick + 5 >= 40 * Hz && Tick <= 40 * Hz + 5);
 	if (Tick >= QuitAt)
 	{
 		Hold(Pc, EKeys::LeftMouseButton, false);

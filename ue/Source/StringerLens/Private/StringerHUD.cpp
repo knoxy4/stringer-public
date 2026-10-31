@@ -26,7 +26,7 @@ void AStringerHUD::DrawHUD()
 	}
 	const FLinearColor Ink(0.92f, 0.90f, 0.84f, 0.9f);
 	const float Y = Canvas->ClipY - 46.f;
-	DrawText(Frames, Ink, 24.f, Y, UEngine::GetMediumFont(), 1.f);
-	DrawText(Settings, Ink, 84.f, Y + 4.f, UEngine::GetSmallFont(), 1.25f);
+	DrawText(Frames, Ink, 24.f, Y, UEngine::GetMediumFont(), 1.5f);
+	DrawText(Settings, Ink, 112.f, Y + 4.f, UEngine::GetSmallFont(), 1.25f);
 	Runner->DrawStreet(*this, Canvas->ClipX, Canvas->ClipY);
 }

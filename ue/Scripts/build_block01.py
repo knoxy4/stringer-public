@@ -61,6 +61,40 @@ def parapet(mats, r, h, ph):
     rect_box(mats, "concrete_dk", (x1 - WALL_T, y0 + WALL_T, x1, y1 - WALL_T), z0, z1)
 
 
+def pad(mats, p, half, z, label=None):
+    G.box(mats, "accent", (p[0], p[1], z + 2), (half * 2, half * 2, 4), label=label)
+
+
+def markers(mats, m):
+    """Where the sim's keys work: each pad is that key's radius (sim.rs EXTRACT_RADIUS_CM, LINK_RADIUS_CM)."""
+    z_of = {l["id"]: l["z_cm"] for l in m["levels"]}
+    x, y = m["zones"]["safehouse"]
+    pad(mats, (x, y), 300, 0, label="safehouse_pad")
+    # A gantry on the pad's west edge, facing the walk home, tall enough to read from the crossing.
+    for dy in (-300, 300):
+        G.box(mats, "accent", (x - 300, y + dy, 400), (30, 30, 800))
+    G.box(mats, "accent", (x - 300, y, 800), (30, 630, 30), label="safehouse_gantry")
+    for l in m["links"]:
+        pad(mats, l["a_pos"], 150, z_of[l["a"]], label=f"link_{l['kind']}")
+        pad(mats, l["b_pos"], 150, z_of[l["b"]], label=f"link_{l['kind']}")
+        if l["kind"] == "door":
+            bx, by = l["a_pos"]
+            face = next(b for b in m["buildings"] if b["id"] == next(v["building"] for v in m["levels"] if v["id"] == l["b"]))["rect_cm"][1]
+            for dx in (-110, 110):
+                G.box(mats, "accent", (bx + dx, face - 6, 130), (20, 12, 260))
+            G.box(mats, "accent", (bx, face - 6, 270), (240, 12, 20), label="door_frame")
+
+
+def floors(mats, m):
+    """Slabs for the floors a player can stand on. Inset from the walls, which they'd z-fight; hidden from outside."""
+    by_id = {b["id"]: b for b in m["buildings"]}
+    for l in m["levels"]:
+        b = by_id.get(l["building"])
+        if b and 0 < l["z_cm"] < b["height_cm"]:
+            x0, y0, x1, y1 = b["rect_cm"]
+            rect_box(mats, "concrete_dk", (x0 + 10, y0 + 10, x1 - 10, y1 - 10), l["z_cm"] - 6, l["z_cm"], label=l["name"])
+
+
 def main():
     m = json.load(open(MAP, encoding="utf-8"))
     size = m["size_cells"][0] * m["cell_cm"] if isinstance(m["size_cells"], list) else m["size_cells"] * m["cell_cm"]
@@ -78,9 +112,8 @@ def main():
         rect_box(mats, tone, b["rect_cm"], 0, b["height_cm"], label=b["name"])
         parapet(mats, b["rect_cm"], b["height_cm"], m["parapet_cm"])
         facade_windows(mats, b["rect_cm"], b["height_cm"], b.get("floors", 1))
-    for l in m.get("links", []):
-        for p in (l["a_pos"], l["b_pos"]):
-            G.box(mats, "concrete_dk", (p[0], p[1], 5), (60, 60, 10), label=f"link_{l['kind']}")
+    floors(mats, m)
+    markers(mats, m)
     for name, p in m.get("zones", {}).items():
         tp = G.eas.spawn_actor_from_class(unreal.TargetPoint, unreal.Vector(p[0], p[1], 0))
         tp.set_actor_label(f"zone_{name}")

@@ -81,6 +81,7 @@ bool UStringerDarkroom::GateUnlocked(FString& OutWhy)
 		return false;
 	}
 	bool bInLog = false;
+	int32 Fails = 0;
 	for (const FString& L : Lines)
 	{
 		if (L.StartsWith(TEXT("## ")))
@@ -101,13 +102,22 @@ bool UStringerDarkroom::GateUnlocked(FString& OutWhy)
 		}
 		const FString Gate = Cells[1].TrimStartAndEnd();
 		const FString Verdict = Cells[3].TrimStartAndEnd();
-		if (Gate.StartsWith(TEXT("G0")) && !Verdict.IsEmpty() && !Verdict.StartsWith(TEXT("-")) && Verdict != TEXT("\u2014"))
+		if (Gate.StartsWith(TEXT("G0")) && Verdict.StartsWith(TEXT("PASS")))
 		{
 			OutWhy = FString::Printf(TEXT("gates_g0=%s"), *Verdict.Replace(TEXT(" "), TEXT("_")));
 			return true;
 		}
+		if (Gate.StartsWith(TEXT("G0")) && Verdict.StartsWith(TEXT("FAIL")))
+		{
+			++Fails;
+		}
 	}
-	OutWhy = TEXT("g0_not_judged");
+	if (Fails >= 2)
+	{
+		OutWhy = TEXT("gates_g0=RETHINK");
+		return true;
+	}
+	OutWhy = Fails > 0 ? TEXT("g0_retry_open") : TEXT("g0_not_judged");
 	return false;
 }
 
@@ -237,6 +247,10 @@ bool UStringerDarkroom::Step(const FStringerKbm& K, const FVector2D& Mouse)
 	switch (Phase)
 	{
 	case EPhase::Locked:
+		if (bBot && BotFrames == 8)
+		{
+			FScreenshotRequest::RequestScreenshot(RunDir / TEXT("ui_locked.png"), true, false);
+		}
 		if ((bBot && BotFrames > 15) || (!bBot && K.Pressed.Num() > 0))
 		{
 			bFinished = true;
@@ -756,6 +770,7 @@ void UStringerDarkroom::Draw(AHUD& Hud, float ClipX, float ClipY)
 	switch (Phase)
 	{
 	case EPhase::Locked:
+		DrawCentered(Hud, Ending, H * 0.42f - 44.f, Dim, Medium, 1.f);
 		DrawCentered(Hud, TEXT("Roll sent to the darkroom."), H * 0.42f, Ink, Large, 1.f);
 		DrawCentered(Hud, TEXT("The darkroom opens after G0 is judged."), H * 0.42f + 44.f, Dim, Medium, 1.f);
 		DrawCentered(Hud, TEXT("Press any key to close the day."), H - 60.f, Dim, Small, 1.2f);

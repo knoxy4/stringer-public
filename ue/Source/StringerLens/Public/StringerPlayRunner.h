@@ -14,6 +14,7 @@ class AStringerPlayerController;
 class AStringerPlayerPawn;
 class AHUD;
 class UStringerDarkroom;
+class USoundWaveProcedural;
 
 // -StringerPlay: the photographer on foot. One sim tick per engine frame at 30 Hz: KBM -> FStringerViewfinder ->
 // InputFrame -> sim; the pawn camera sits on the sim's player pose, puppets on AgentPose. When the sim reports a shot,
@@ -22,7 +23,7 @@ class UStringerDarkroom;
 // in the footer, so tools/replay_check.ps1 can prove the run headless. -StringerPlayBot drives it from FStringerPlayBot.
 // The M1 loop around it: BRIEF (data/editor/desk01.json, before tick 0) -> play -> day end (day over, extract, hit,
 // Esc): the input log, shots and result are written first, then UStringerDarkroom runs post-sim (develop, contact
-// sheet, wire). N4: the darkroom stays locked unless -StringerDarkroom or docs/GATES.md has a G0 verdict.
+// sheet, wire). N4: the darkroom stays locked unless -StringerDarkroom or docs/GATES.md has no G0 judging left to protect (S18).
 UCLASS()
 class STRINGERLENS_API AStringerPlayRunner : public AActor
 {
@@ -51,6 +52,11 @@ private:
 	UPROPERTY()
 	TObjectPtr<UStringerDarkroom> Darkroom;
 
+	UPROPERTY()
+	TArray<TObjectPtr<USoundWaveProcedural>> ShutterWaves;
+
+	TArray<uint8> ShutterPcm;
+	TSet<FKey> BriefHeld;    // keys still down when the brief closed, ignored until they come up
 	FStringerViewfinder Vf;
 	FStringerPlayBot Bot;
 	bool bBot = false;
@@ -80,6 +86,7 @@ private:
 
 	AStringerPlayerController* Controller() const;
 	AStringerPlayerPawn* Photographer();
+	void PlayShutter();
 	void CaptureShot(uint32 ShotId, const InputFrame& In, const AgentPose* Poses, int32 Count);
 	void TickBrief(AStringerPlayerController& Pc);
 	void TickPost(AStringerPlayerController& Pc);

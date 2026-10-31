@@ -12,10 +12,13 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "Math/RandomStream.h"
 #include "Misc/App.h"
 #include "Misc/DateTime.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Sound/SoundWaveProcedural.h"
 #include "UnrealClient.h"
 
 namespace
@@ -85,6 +88,10 @@ void AStringerPlayRunner::BeginPlay()
 	{
 		Bot.StayUntil(MaxTicks - 30);
 	}
+	if (bBot && Stringer::Flag(TEXT("StringerBotTour")))
+	{
+		Bot.StartTour();
+	}
 	Vf.Sens = FCString::Atod(*Stringer::Arg(TEXT("StringerMouseSens"), TEXT("0.07")));
 	OutDir = FPaths::ConvertRelativePathToFull(Stringer::Arg(TEXT("StringerOut"),
 		FPaths::ProjectSavedDir() / TEXT("Play") / FDateTime::Now().ToString(TEXT("%Y%m%d-%H%M%S"))));
@@ -112,6 +119,11 @@ void AStringerPlayRunner::BeginPlay()
 	if (!Street.LoadLines(TEXT("day01"), LinesErr))
 	{
 		UE_LOG(LogStringer, Warning, TEXT("STRINGER %s: %s (cue captions show line ids)"), *Mode, *LinesErr);
+	}
+	FString FieldErr;
+	if (!Street.LoadField(TEXT("day01"), FieldErr))
+	{
+		UE_LOG(LogStringer, Warning, TEXT("STRINGER %s: %s (no map, clock or prompts)"), *Mode, *FieldErr);
 	}
 	FString DeskErr;
 	bDeskOk = Desk.Load(DeskErr);
@@ -151,7 +163,7 @@ bool AStringerPlayRunner::HudLines(FString& Frames, FString& Settings) const
 	{
 		return false;
 	}
-	Frames = FString::Printf(TEXT("%u"), LastOut.frames_left);
+	Frames = FString::Printf(TEXT("%u left"), LastOut.frames_left);
 	const int32 Focus = Vf.Focus();
 	const FString FocusText = Focus >= 100000 ? FString(TEXT("inf")) : Focus < 100 ? FString::Printf(TEXT("%d cm"), Focus)
 		: FString::Printf(TEXT("%.1f m"), Focus / 100.0);
@@ -185,7 +197,21 @@ void AStringerPlayRunner::Tick(float DeltaSeconds)
 	{
 		Bot.Drive(Tick30, LastOut, bHaveOut, Vf, *Pc);
 	}
-	const FStringerKbm K = Pc->TakeTick();
+	FStringerKbm K = Pc->TakeTick();
+	// A key still down from closing the brief belongs to the brief: a click there isn't frame 1, Enter there isn't extract.
+	for (auto It = BriefHeld.CreateIterator(); It; ++It)
+	{
+		if (K.Down.Contains(*It))
+		{
+			K.Down.Remove(*It);
+			K.Pressed.Remove(*It);
+		}
+		else
+		{
+			It.RemoveCurrent();
+		}
+	}
+	Street.SetMapHeld(K.Held(EKeys::Tab));
 	if (K.Pressed.Contains(EKeys::Escape))
 	{
 		EnterPost(TEXT("why=escape"));
@@ -214,9 +240,10 @@ void AStringerPlayRunner::Tick(float DeltaSeconds)
 
 	if (Out.flags & STRINGER_OUT_SHOT_TAKEN)
 	{
+		PlayShutter();
 		CaptureShot(Out.last_shot_id, In, Poses, Count);
 	}
-	if (bBot && Bot.CheckTicks().Contains(Tick30))
+	if (bBot && (Bot.TakeSnap() || Bot.CheckTicks().Contains(Tick30)))
 	{
 		ViewfinderCheck(In);
 	}
@@ -225,6 +252,42 @@ void AStringerPlayRunner::Tick(float DeltaSeconds)
 		EnterPost(Rc != STRINGER_DAY_OVER ? FString(TEXT("why=max_ticks")) : (Out.flags & STRINGER_OUT_HIT) ? FString(TEXT("why=hit"))
 			: (Out.flags & STRINGER_OUT_EXTRACTED) ? FString(TEXT("why=extracted")) : FString(TEXT("why=day_over")));
 	}
+}
+
+void AStringerPlayRunner::PlayShutter()
+{
+	// A made-up click until there's a recorded one: mirror up, shutter, mirror down. Nothing here reaches the sim.
+	constexpr int32 Rate = 44100;
+	if (ShutterPcm.Num() == 0)
+	{
+		const double HitAt[] = { 0.0, 0.032, 0.078 };
+		const double HitGain[] = { 0.55, 0.8, 0.45 };
+		const int32 Samples = Rate / 6;
+		ShutterPcm.SetNumZeroed(Samples * 2);
+		FRandomStream Noise(1968);
+		for (int32 i = 0; i < Samples; ++i)
+		{
+			const double T = i / double(Rate);
+			double V = 0.0;
+			for (int32 Hit = 0; Hit < UE_ARRAY_COUNT(HitAt); ++Hit)
+			{
+				if (T >= HitAt[Hit])
+				{
+					V += HitGain[Hit] * FMath::Exp(-(T - HitAt[Hit]) * 260.0) * (Noise.FRand() * 2.0 - 1.0);
+				}
+			}
+			const int16 Pcm = int16(FMath::Clamp(V, -1.0, 1.0) * 32767.0 * 0.7);
+			FMemory::Memcpy(&ShutterPcm[i * 2], &Pcm, sizeof(Pcm));
+		}
+	}
+	USoundWaveProcedural* Wave = NewObject<USoundWaveProcedural>(this);
+	Wave->SetSampleRate(Rate);
+	Wave->NumChannels = 1;
+	Wave->Duration = ShutterPcm.Num() / (2.f * Rate);
+	Wave->bLooping = false;
+	Wave->QueueAudio(ShutterPcm.GetData(), ShutterPcm.Num());
+	UGameplayStatics::PlaySound2D(this, Wave);
+	ShutterWaves.Add(Wave);
 }
 
 void AStringerPlayRunner::CaptureShot(uint32 ShotId, const InputFrame& In, const AgentPose* Poses, int32 Count)
@@ -354,6 +417,10 @@ void AStringerPlayRunner::TickBrief(AStringerPlayerController& Pc)
 		BriefStart = Now;
 		UE_LOG(LogStringer, Display, TEXT("STRINGER %s: brief \"%s\" (%s)"), *Mode, *Desk.Brief, *Desk.LeanId);
 	}
+	if (bBot && BriefFrames == 1)
+	{
+		FScreenshotRequest::RequestScreenshot(OutDir / TEXT("ui_brief.png"), true, false);
+	}
 	if (bBot && ++BriefFrames == 3)
 	{
 		Pc.Inject(EKeys::SpaceBar, IE_Pressed);
@@ -363,6 +430,7 @@ void AStringerPlayRunner::TickBrief(AStringerPlayerController& Pc)
 	if (K.Pressed.Num() > 0 || bTimeout)
 	{
 		UE_LOG(LogStringer, Display, TEXT("STRINGER %s: brief dismissed (%s) after %.1f s"), *Mode, bTimeout ? TEXT("timeout") : TEXT("key"), Now - BriefStart);
+		BriefHeld = K.Down;
 		Phase = EPhase::Play;
 	}
 }
@@ -389,6 +457,9 @@ void AStringerPlayRunner::EnterPost(const FString& Why)
 	}
 	const bool bRollLost = (LastOut.flags & STRINGER_OUT_FILM_LOST) != 0;
 	Darkroom = NewObject<UStringerDarkroom>(this);
+	const FString Ending = Why.Contains(TEXT("extracted")) ? TEXT("You got back to the safehouse.") : Why.Contains(TEXT("hit")) ? TEXT("You were hit.")
+		: Why.Contains(TEXT("escape")) ? TEXT("You left the street early.") : TEXT("The day is over.");
+	Darkroom->SetEnding(Ending + (bRollLost ? FString(TEXT(" The film is gone.")) : FString::Printf(TEXT(" %d frames on the roll."), Roll.Num())));
 	Darkroom->Begin(OutDir, bDeskOk ? &Desk : nullptr, Roll, bRollLost, bUnlocked, bBot);
 	if (!bUnlocked)
 	{
@@ -448,6 +519,12 @@ bool AStringerPlayRunner::DrawScreens(AHUD& Hud, float W, float H)
 	if (bDeskOk)
 	{
 		Center(Desk.LeanText, H * 0.30f + 120.f, Dim, UEngine::GetSmallFont(), 1.3f);
+	}
+	float KeyY = H * 0.30f + 170.f;
+	for (const FString& Line : FStringerStreetHud::KeyLines())
+	{
+		Center(Line, KeyY, Dim, UEngine::GetSmallFont(), 1.15f);
+		KeyY += 22.f;
 	}
 	const double Left = (bDeskOk ? Desk.BriefSeconds : 30.0) - (BriefStart < 0.0 ? 0.0 : FPlatformTime::Seconds() - BriefStart);
 	Center(FString::Printf(TEXT("Any key to go out.   %d"), FMath::Max(0, FMath::CeilToInt(Left))), H - 60.f, Dim, UEngine::GetSmallFont(), 1.2f);

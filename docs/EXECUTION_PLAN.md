@@ -272,7 +272,7 @@ Mandatory total ≈ 11.5 h over seven weeks (the Mixamo download left the queue 
 | UE ↔ DLL | **done** | in-engine selftest reproduces the cargo hash. SimView: the DLL drives 33 puppets through all 5 stages in `L_Block01`; the full day = cargo hash, identical across two runs |
 | W1 sim gaps | **done** | weights in `data/scoring/weights.json`; ABI v2 (camera roll); blur in context; agent avoidance; `oracle` + honest `cuebot` |
 | Play + replay (G4 mechanism) | **done** | `-StringerPlay` on L_Block01: KBM viewfinder, photographer pawn on the sim pose, sub-frame shutter capture, input logged in bench format. Playbot run replays headless to the exact hash (`243cb80b28e63cc8`, also on Linux 10-29). Fixture replayed in CI. Knox launches `run_stringer.ps1 -Mode play` himself |
-| M1 loop (brief → play → darkroom → wire) | **done, locked** | brief, developing, darkroom (pick 3, crop, global burn/dodge, captions), wire with desk rule; locked until G0 has a verdict |
+| M1 loop (brief → play → darkroom → wire) | **done, locked** | brief, developing, darkroom (pick 3, crop, global burn/dodge, captions), wire with desk rule; locked until G0 passes or fails twice (S18) |
 | Courtyard (D15) | **done** | earlier site radio + crowd drift for courtyard seeds: cuebot radio 20/20 (1–20), 40/40 (21–60); no-radio 11/20, 24/40 |
 | Offsite | **done** | private GitHub `knoxy4/stringer` + `gdrive:STRINGER_offsite` (ue\Content only) |
 
