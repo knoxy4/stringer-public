@@ -44,6 +44,7 @@ void FStringerPlayBot::StartTour()
 		{ Stairs, EKeys::B, 2, false },
 		{ Stairs, EKeys::B, 1, false },
 		{ FVector2D(13000, 11700), EKeys::B, 0, true },    // the door from inside
+		{ FVector2D(3500, 10600), None, -1, true },        // the gantry ahead
 		{ FVector2D(1500, 10600), EKeys::Enter, -1, true },    // data/map zones.safehouse
 	};
 	bTour = true;
