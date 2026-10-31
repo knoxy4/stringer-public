@@ -98,6 +98,8 @@ L2, 2026-10-23 (overnight lane B). Desk research only: nothing was downloaded. E
 
 **In `ue/Content`, none retargeted yet.** `FreeAnimationLibrary` and `DeadBodies_Poses_nikoff` use a private UE5 `SK_Mannequin`; `AnimStarterPack` uses the UE4 skeleton and needs its own IK rig for the retargeter. Elsewhere and not copied: CC0 radio, siren, boots and body-hit sounds in `C:\Users\KNX\CAGED\audio\sfx_src` (`provenance.csv`); intact vehicles in SwingShift's `VehicleVarietyPack` (1.4 GB, possible wreck bases); SwingShift's `Roll\Sfx` gunfire, whose origin is undetermined.
 
+**Closed: Knox isn't buying (D41). `docs/FAB_LIBRARY.md` maps what he already has. Kept for reference only.**
+
 **To get, Knox's call.** Fab blocked page fetches, so Fab prices and terms come from search snippets and may be stale. MoCap Online's were read on its pages on 2026-10-30.
 
 | Item | Price | Fills | Licence and notes |
