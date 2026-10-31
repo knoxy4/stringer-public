@@ -27,6 +27,24 @@ All of it loaded in a commandlet (a sample of each type per folder), and the sel
 | `Insurgent_2` | Own skeleton, 33,203 tris as one figure, 6 locomotion clips. Parts: chest rig, backpack, pakol, scarf, tracksuit pants, long shirt, boots | Not low-poly. The pakol reads as one real region. Whether the chest rig can follow a MetaHuman is untested, and it's the nearest thing to the webbing we lack |
 | `Modern_Insurgent_7` | Own skeleton, 40,373 tris as one figure, 6 locomotion clips. Parts: body armor, balaclava, beret, holster, military pants, sweater, shoes | Same test for the armor and holster |
 
+**Dramatic Death, take by take.** Read from bone motion (head height, hands, pelvis travel, one stick figure per second), not watched on a body, so what each take means is my reading. No take has both hands above the head, so `hands_up` stays open. None really crawls: the most any of them ends up from its start is 79 cm.
+
+| Take | Length | What happens | Use |
+|---|---|---|---|
+| `_00` | 8.1 s | Staggers with arms out, one knee at 4 s, on the back and still by 6 s | Death |
+| `_01` | 6.5 s | Arms out, sways, collapses at 5 s, on the back by 6 s | Death |
+| `_02` | 15.4 s | Hunched over the belly from 1 s, folds at 4 s, sinks at 7 s, sits propped on one arm 10-14 s, lies back at 15 s | Gut wound, slow |
+| `_03` | 20.9 s | Jerks at 2 s with hands to the chest, one knee at 6 s holding the chest to 12 s, reaches out 13-17 s, collapses at 20 s | Chest wound, slow |
+| `_04` | 13.6 s | Never falls: hunched, arms out front, shifting feet, ends 1 cm from its start | Standing fear or pleading. May loop |
+| `_05` | 37.3 s | Hunched and holding the body 3-16 s, down at 17 s, half-lying propped on one arm 20-29 s, struggles up to the knees 30-35 s, collapses at 37 s | The long one: cut it into several |
+| `_06` | 10.2 s | Stands with arms out for 6 s, arms fly wide at 7 s, drops at 8 s, on the back at 9 s | Pleading, then shot |
+| `_07` | 5.5 s | Stands relaxed, hit at 2 s, on the back by 4 s | Fast death |
+| `_08` | 7.5 s | On one knee with arms out for 4 s, rocks back at 5 s, crumples at 6 s | Kneeling and pleading, then shot. The first 4 s might serve as the `kneel` hold (head at 103-109 cm, manifest 120) |
+| `_09` | 7.1 s | Stands relaxed to 2 s, hit at 3 s, on the back by 5 s | Fast death |
+| `_10` | 26.8 s | Arms out to 6 s, hand to the chest at 7 s, one knee at 9 s, on hands and knees 14-21 s, down with one arm raised 22-26 s | Wounded on the ground |
+
+By head height alone, `AS_DyingFromWounds` goes from standing to the ground in 8.9 s, `AS_TakeDown` ends standing, so it's the attacker's side, and `AS_GraspLying` is a 1.5 s hold on the ground.
+
 `DramaticDeath`'s demo `ABP_Manny_PostProcess` logs 14 compile errors whenever its mesh loads, so a commandlet that touches it exits 1 even when its work succeeded. Don't load the packs' demo mannequins: retarget from the clips.
 
 **First batch, 2026-10-30, 20:44 to 20:56:**
@@ -35,7 +53,7 @@ All of it loaded in a commandlet (a sample of each type per folder), and the sel
 - **Useful, from further down:** Modular Courtyard (`ModularCourtyard`: 104 meshes including concrete panels, arches, cornices, wires, dumpsters, 1.9 GB), Industry Props 6 (barrels, crates, carton garbage), Traffic Sign Pack (cones and drums for checkpoints), M5 VFX Vol 2 (110 Niagara fires, plus burning building, car and oil-tank meshes), Starter Content (explosion, collapse and fire sounds), Stylized Rocks, Horror Skins, Half T-Shirt Outfit, the Seo and Hannah presets, Auto Step Detection.
 - **No use here, harmless unless opened:** Commercial Plane, Item Destruction FX (stylized), Ground Fire (2.5 GB for one volume texture).
 
-**Not in yet from "Get these first":** Tactical Soldier Outfit, Military Trench Sample, Free Animation Pack (Gamma Studio), Slice SkeletalMesh, Human Skeleton, Epic's Cargo Pants and both T Shirt sets, Cap, Buzzcut groom, AR70, Unfinished Building, Debris 14 A, Realistic Fire & Explosion Vol.1, Perfect Fire, MetaHuman Crowd Sample, 50 Free Game Sounds.
+**Intake closed (D42). Left out of "Get these first":** Tactical Soldier Outfit, Military Trench Sample, Free Animation Pack (Gamma Studio), Slice SkeletalMesh, Human Skeleton, Epic's Cargo Pants and both T Shirt sets, Cap, Buzzcut groom, AR70, Unfinished Building, Debris 14 A, Realistic Fire & Explosion Vol.1, Perfect Fire, MetaHuman Crowd Sample, 50 Free Game Sounds.
 
 ## Get these first
 
@@ -86,4 +104,4 @@ All of it loaded in a commandlet (a sample of each type per folder), and the sel
 
 ## Still missing after all of this
 
-Hands-up, kneeling, fleeing, cowering and body drag or carry clips, beyond Dramatic Death's scared idle and pleading; a military helmet; webbing and vests that fit a MetaHuman; wrecked period vehicles. Women's pain voices.
+Hands-up, kneeling, fleeing, cowering and body drag or carry clips, beyond Dramatic Death's scared idle and pleading; a military helmet; webbing and vests that fit a MetaHuman; wrecked period vehicles. Women's pain voices. With the intake closed (D42), also real sandbags and barbed wire, a way to cut a limb, exposed bone, and a male injured idle or walk.
