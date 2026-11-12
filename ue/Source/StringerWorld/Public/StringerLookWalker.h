@@ -74,8 +74,9 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
-	// Sim puppets: change the clip on the attached bodies while it runs. bHoldEnd parks a one-shot on its last pose.
-	void SetClip(UAnimSequence* Clip, bool bLooping, float Rate = 1.f, bool bHoldEnd = false);
+	// Sim puppets: change the clip on the attached bodies while it runs. bHoldEnd parks a one-shot on its last pose;
+	// StartSec enters a long take partway in; HoldAtSec >= 0 freezes on the pose at that time (a kneel cut out of a death).
+	void SetClip(UAnimSequence* Clip, bool bLooping, float Rate = 1.f, bool bHoldEnd = false, float StartSec = 0.f, float HoldAtSec = -1.f);
 	// Hide or show the walker together with whatever is attached to it.
 	void SetShown(bool bShown);
 

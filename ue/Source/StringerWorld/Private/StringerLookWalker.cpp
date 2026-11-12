@@ -173,25 +173,26 @@ void AStringerLookWalker::Tick(float DeltaSeconds)
 	}
 }
 
-void AStringerLookWalker::SetClip(UAnimSequence* Clip, bool bLooping, float Rate, bool bHoldEnd)
+void AStringerLookWalker::SetClip(UAnimSequence* Clip, bool bLooping, float Rate, bool bHoldEnd, float StartSec, float HoldAtSec)
 {
 	if (!Clip)
 	{
 		return;
 	}
+	const bool bFreeze = HoldAtSec >= 0.f;
 	Anim = Clip;
-	bLoop = bLooping;
-	ClipRate = Rate;
-	StartTime = bHoldEnd ? Clip->GetPlayLength() : 0.f;
+	bLoop = bLooping && !bFreeze;
+	ClipRate = bFreeze ? 0.f : Rate;
+	StartTime = FMath::Min(bHoldEnd ? Clip->GetPlayLength() : bFreeze ? HoldAtSec : StartSec, Clip->GetPlayLength());
 	for (const TWeakObjectPtr<USkeletalMeshComponent>& B : DrivenBodies)    // empty before the first tick, which plays Anim itself
 	{
 		if (USkeletalMeshComponent* Body = B.Get())
 		{
-			Body->PlayAnimation(Clip, bLooping);
-			Body->SetPlayRate(Rate);
-			if (bHoldEnd)
+			Body->PlayAnimation(Clip, bLoop);
+			Body->SetPlayRate(ClipRate);
+			if (StartTime > 0.f)
 			{
-				Body->SetPosition(Clip->GetPlayLength(), false);
+				Body->SetPosition(StartTime, false);
 			}
 		}
 	}

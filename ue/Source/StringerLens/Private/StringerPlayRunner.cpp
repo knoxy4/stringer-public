@@ -362,6 +362,35 @@ void AStringerPlayRunner::StreetSound(const StepOut& Out)
 			return Fade * (0.28 * Wob * V + 0.05 * (N.FRand() * 2.0 - 1.0));
 		});
 	}
+	// Your own feet: a step every stride, shorter and quieter crouched, none crawling.
+	const FVector2D Here(Out.player_x, Out.player_y);
+	if (StepRun < 0.0)
+	{
+		for (int32 i = 1; i <= 30; ++i)
+		{
+			const FString Name = FString::Printf(TEXT("Foley_fs_1p_sneaker_concrete_walk_%02d"), i);
+			if (USoundBase* Step = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Audio/Foley/SoundWaves/Sneaker/Concrete/%s.%s"), *Name, *Name)))
+			{
+				StepWaves.Add(Step);
+			}
+		}
+		StepRun = 0.0;
+	}
+	else
+	{
+		StepRun += FVector2D::Distance(Here, LastStepAt);
+	}
+	LastStepAt = Here;
+	const double Stride = Out.player_posture == STRINGER_POSTURE_STAND ? 125.0 : 70.0;
+	if (StepRun >= Stride)
+	{
+		StepRun = 0.0;
+		if (StepWaves.Num() > 0 && Out.player_posture != STRINGER_POSTURE_PRONE)
+		{
+			UGameplayStatics::PlaySound2D(this, StepWaves[FMath::RandHelper(StepWaves.Num())],
+				Out.player_posture == STRINGER_POSTURE_STAND ? 0.45f : 0.25f, FMath::FRandRange(0.94f, 1.06f));
+		}
+	}
 	FString Kind, Line;
 	if (Out.cue_id != 0 && FStringerSimBridge::Get().CueLine(Sim, Out.cue_id, Out.cue_arg, Kind, Line))
 	{

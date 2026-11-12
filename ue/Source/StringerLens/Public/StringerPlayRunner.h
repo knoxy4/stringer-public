@@ -15,6 +15,7 @@ class AStringerPlayerPawn;
 class AHUD;
 class UStringerDarkroom;
 class USoundWaveProcedural;
+class USoundBase;
 
 // -StringerPlay: the photographer on foot. One sim tick per engine frame at 30 Hz: KBM -> FStringerViewfinder ->
 // InputFrame -> sim; the pawn camera sits on the sim's player pose, puppets on AgentPose. When the sim reports a shot,
@@ -57,6 +58,11 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<USoundWaveProcedural>> ShutterWaves;
 
+	UPROPERTY()
+	TArray<TObjectPtr<USoundBase>> StepWaves;    // the photographer's own footsteps on concrete (Epic's sample foley, D49)
+
+	FVector2D LastStepAt = FVector2D::ZeroVector;
+	double StepRun = -1.0;        // cm walked since the last footstep; negative until the first tick
 	TArray<uint8> ShutterPcm;
 	TArray<uint8> StreetPcm[3];    // synthesized stand-ins: gunfire, radio squelch, truck (indexed by EStreetSound)
 	uint32 LastGunTick = 0;

@@ -20,9 +20,9 @@ namespace
 	const TCHAR* const Men[] = { TEXT("Bruce"), TEXT("Jorge"), TEXT("Kelvin"), TEXT("Mateo"), TEXT("Orlando"), TEXT("Victor") };
 	const TCHAR* const Women[] = { TEXT("Ada"), TEXT("Asha"), TEXT("Grace"), TEXT("Jelena") };
 
-	// Sim anim names (data/anims/manifest.json) -> clips on the MetaHuman skeleton. Walk and idle are CAGED's; the rest
-	// are the mannequin's, retargeted (ue/Scripts/retarget_mh_anims.py). Cower, hands up, kneel, carry and treat have
-	// no clip yet and stand idle (docs/ANIMS.md).
+	// Sim anim names (data/anims/manifest.json) -> clips on the MetaHuman skeleton. Walk and idle are CAGED's; the rifle
+	// clips and the jog are the mannequin's, retargeted (ue/Scripts/retarget_mh_anims.py). Cower, hands up, kneel, the
+	// fall and the body are cut from clips CAGED retargeted (/Game/Fab/Retargeted, D49). Carrying has no clip and walks.
 	FString AnimAssetFor(const FString& Name)
 	{
 		static const TMap<FString, FString> Map = {
@@ -33,8 +33,13 @@ namespace
 			{ TEXT("rifle_aim"), TEXT("/Game/Anims/MH/MH_MF_Rifle_Idle_ADS") },
 			{ TEXT("rifle_walk"), TEXT("/Game/Anims/MH/MH_MF_Rifle_Walk_Fwd") },
 			{ TEXT("rifle_fire"), TEXT("/Game/Anims/MH/MH_MF_Rifle_Idle_ADS") },    // MM_Rifle_Fire is additive: not playable single-node
-			{ TEXT("fall"), TEXT("/Game/Anims/MH/MH_MM_Death_Front_01") },
-			{ TEXT("dead"), TEXT("/Game/Anims/MH/MH_MM_Death_Front_01") },
+			{ TEXT("crouch_cower"), TEXT("/Game/Fab/Retargeted/Animcast/FreeLib/RT_anim_Crouch_Idle") },
+			{ TEXT("treat"), TEXT("/Game/Fab/Retargeted/Animcast/FreeLib/RT_anim_Crouch_Idle") },
+			{ TEXT("hands_up"), TEXT("/Game/Fab/Retargeted/DramaticDeath/RT_SK_DramaticDeath_06") },    // stands with arms out, pleading
+			{ TEXT("kneel"), TEXT("/Game/Fab/Retargeted/DramaticDeath/RT_SK_DramaticDeath_08") },       // opens on one knee
+			{ TEXT("fall"), TEXT("/Game/Fab/Retargeted/DramaticDeath/RT_SK_DramaticDeath_07") },        // hit at 2 s, down by 4 s
+			{ TEXT("dead"), TEXT("/Game/Fab/Retargeted/DramaticDeath/RT_SK_DramaticDeath_07") },
+			{ TEXT("drag_carry"), TEXT("/Game/CAGED/Act/Anims/Act_MF_Unarmed_Walk_Fwd") },
 		};
 		const FString* Found = Map.Find(Name);
 		const FString Path = Found ? *Found : FString(TEXT("/Game/CAGED/Act/Anims/Act_MM_Idle"));
@@ -69,6 +74,9 @@ bool UStringerPuppetSync::Init()
 		FClip Clip;
 		Clip.bLoop = Name != TEXT("fall") && Name != TEXT("dead");
 		Clip.bHoldEnd = Name == TEXT("dead");
+		// Seconds into Dramatic Death's takes, from docs/FAB_LIBRARY.md's take table.
+		Clip.StartSec = Name == TEXT("fall") ? 1.8f : 0.f;
+		Clip.HoldAtSec = Name == TEXT("hands_up") ? 3.f : Name == TEXT("kneel") ? 2.f : -1.f;
 		ClipByIndex.Add(Clip);
 		if (!AnimByIndex.Last())
 		{
@@ -88,7 +96,9 @@ AStringerLookWalker* UStringerPuppetSync::SpawnPerson(const AgentPose& P)
 	const FString Name = bWoman ? Women[P.id % UE_ARRAY_COUNT(Women)] : Men[(P.id * 7 + P.faction) % UE_ARRAY_COUNT(Men)];
 	static const TCHAR* const Shirts[] = { TEXT("MI_Shirt_var2"), TEXT("MI_Shirt_var3"), TEXT("MI_Shirt_var4"), TEXT("MI_Shirt_var1"), TEXT("MI_Shirt_var5") };
 	const bool bArmy = P.faction == STRINGER_FACTION_ARMY, bMilitia = P.faction == STRINGER_FACTION_MILITIA;
-	W->Anim = AnimByIndex.IsValidIndex(P.anim) && AnimByIndex[P.anim] ? AnimByIndex[P.anim] : AnimByIndex[0];
+	const int32 First = AnimByIndex.IsValidIndex(P.anim) && AnimByIndex[P.anim] ? int32(P.anim) : 0;
+	W->SetClip(AnimByIndex[First], ClipByIndex[First].bLoop, ClipByIndex[First].Rate, ClipByIndex[First].bHoldEnd, ClipByIndex[First].StartSec,
+		ClipByIndex[First].HoldAtSec);
 	W->ShirtMaterial = bArmy ? Asset<UMaterialInterface>(TEXT("MI_OliveTop")) : Asset<UMaterialInterface>(Shirts[P.id % UE_ARRAY_COUNT(Shirts)]);
 	W->TrousersMaterial = (bArmy || bMilitia || P.faction == STRINGER_FACTION_MEDICS) ? Asset<UMaterialInterface>(TEXT("MI_OliveLegs")) : nullptr;
 	W->bShaved = bArmy || (P.id % 3) != 0;
@@ -164,7 +174,7 @@ void UStringerPuppetSync::Sync(const AgentPose* Poses, int32 Count)
 		if (PuppetAnim[i] != P.anim && AnimByIndex.IsValidIndex(P.anim) && AnimByIndex[P.anim])
 		{
 			const FClip& Clip = ClipByIndex[P.anim];
-			W->SetClip(AnimByIndex[P.anim], Clip.bLoop, Clip.Rate, Clip.bHoldEnd);
+			W->SetClip(AnimByIndex[P.anim], Clip.bLoop, Clip.Rate, Clip.bHoldEnd, Clip.StartSec, Clip.HoldAtSec);
 			PuppetAnim[i] = P.anim;
 		}
 	}

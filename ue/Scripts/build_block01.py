@@ -146,6 +146,24 @@ def litter(M, m):
     D.wires(M, poles)
 
 
+def checkpoint(m):
+    """Roadblocks, a barrier, cones and a barrel where the checkpoint forms (Construction_VOL1, copied from CAGED, D49).
+    Visual only, and kept off the street's centre lines so nobody walks through one more than they must."""
+    def prop(name, x, y, yaw):
+        mesh = unreal.load_asset(f"/Game/Construction_VOL1/Meshes/{name}")
+        if mesh:
+            D.place(mesh, None, (x, y, 2), (1, 1, 1), yaw=yaw).set_actor_label(f"checkpoint_{name}")
+    cx, cy = m["zones"]["checkpoint"]
+    prop("SM_Roadblock_01a", cx - 620, cy - 420, 90)
+    prop("SM_Roadblock_02a", cx - 620, cy + 440, 90)
+    prop("SM_Roadblock_03a", cx + 640, cy + 420, 90)
+    prop("SM_Trafficbarrier_01", cx + 640, cy - 440, 90)
+    for k, (dx, dy) in enumerate(((-760, -120), (-760, 140), (780, -100), (780, 160))):
+        prop("SM_ConstructionPylons_01" + "abcd"[k], cx + dx, cy + dy, DRESS.uniform(0, 360))
+    prop("SM_Barrel_01", cx - 700, cy - 700, 20)
+    prop("SM_woodenpalette_01", cx + 720, cy + 760, 35)
+
+
 def main():
     with open(MAP, encoding="utf-8") as f:
         m = json.load(f)
@@ -171,6 +189,7 @@ def main():
     floors(mats, m)
     markers(flat, m)
     litter(mats, m)
+    checkpoint(m)
     for name, p in m.get("zones", {}).items():
         tp = G.eas.spawn_actor_from_class(unreal.TargetPoint, unreal.Vector(p[0], p[1], 0))
         tp.set_actor_label(f"zone_{name}")

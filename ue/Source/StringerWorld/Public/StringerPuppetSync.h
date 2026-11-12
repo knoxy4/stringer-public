@@ -41,6 +41,8 @@ private:
 		bool bLoop = true;
 		float Rate = 1.f;
 		bool bHoldEnd = false;
+		float StartSec = 0.f;
+		float HoldAtSec = -1.f;
 	};
 	TArray<FClip> ClipByIndex;
 	AStringerLookWalker* SpawnPerson(const AgentPose& P);
