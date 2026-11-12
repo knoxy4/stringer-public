@@ -74,6 +74,11 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
+	// Sim puppets: change the clip on the attached bodies while it runs. bHoldEnd parks a one-shot on its last pose.
+	void SetClip(UAnimSequence* Clip, bool bLooping, float Rate = 1.f, bool bHoldEnd = false);
+	// Hide or show the walker together with whatever is attached to it.
+	void SetShown(bool bShown);
+
 	// Where this walker will be after Seconds of play (the look cameras aim ahead with it).
 	UFUNCTION(BlueprintCallable, Category = "Stringer")
 	FVector PredictLocation(float Seconds) const;
@@ -82,6 +87,9 @@ private:
 	FVector StartLocation = FVector::ZeroVector;
 	float Elapsed = 0.f;
 	bool bBodiesDriven = false;
+	bool bShownNow = true;
+	float ClipRate = 1.f;
+	TArray<TWeakObjectPtr<USkeletalMeshComponent>> DrivenBodies;
 	void ApplyAssets();
 	TArray<TWeakObjectPtr<UStaticMeshComponent>> Rifles;
 	TArray<TWeakObjectPtr<USkeletalMeshComponent>> RifleBodies;

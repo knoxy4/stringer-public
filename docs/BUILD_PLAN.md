@@ -122,7 +122,7 @@ Greybox-as-the-look was the first direction. It failed G0 on 2026-10-30, and Kno
 - **Wounds and gore (D38):** the horrors of war, mature rated; Knox's reference is the opening of *Saving Private Ryan*. Hit location and severity come from the sim; wounded people crawl, go into shock and die on a clock; blood on skin, cloth, ground and walls; limb loss. All of it made from scratch. Starts after the G0 verdict.
 - **Faces:** the street now has rendered faces, because a mannequin's blank head was the first thing the grader named. The darkroom's implied face (L1 ticket G4-F) needs rethinking against this.
 - **The photograph:** the viewfinder still does the rest. Tri-X-style grain scaled by ISO, contrast curve, halation on highlights, lens vignette, handheld shake scaled by shutter, motion blur from sub-frame accumulation that is a *feature* at 1/30. Black and white only in M1.
-- **Open:** `L_Block01` and the sim-driven puppets are still flat Manny, and the crowd's cost is unmeasured. A G0 pass isn't shipped until they follow.
+- **Done 2026-11-12 (D48):** `L_Block01` is dressed and the sim's people are the preset cast, all at full detail, at about 15 to 22 ms a frame in bot runs against the 33 ms the game needs. Knox dropped the wait for a G0 verdict to get there.
 - **Reference points (feel, not copy):** Umurangi's camera feel; Capa's blurred D-Day frames; the look of a contact sheet under a loupe. Corrected list of war photographs in `docs/BANK_SHUTTER_SPEED.md` §8: reference only, never recreated in the game.
 
 ---

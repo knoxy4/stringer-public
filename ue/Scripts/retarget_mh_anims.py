@@ -1,4 +1,4 @@
-"""The mannequin's rifle clip retargeted onto the MetaHuman skeleton, with CAGED's retargeter (RTG_ActMannyToMH).
+"""The mannequin's rifle, jog and rifle-walk clips retargeted onto the MetaHuman skeleton, with CAGED's retargeter (RTG_ActMannyToMH).
 Writes /Game/Anims/MH/MH_<clip>. Walk and idle already exist under /Game/CAGED/Act/Anims.
 
     UnrealEditor-Cmd.exe Stringer.uproject -run=pythonscript -script=".../retarget_mh_anims.py" -unattended -nullrhi
@@ -7,7 +7,13 @@ import unreal
 
 EAL = unreal.EditorAssetLibrary
 OUT = "/Game/Anims/MH"
-SOURCES = ["/Game/Characters/Mannequins/Anims/Rifle/MF_Rifle_Idle_ADS"]
+SOURCES = [
+    "/Game/Characters/Mannequins/Anims/Rifle/MF_Rifle_Idle_ADS",
+    "/Game/Characters/Mannequins/Anims/Rifle/Walk/MF_Rifle_Walk_Fwd",
+    "/Game/Characters/Mannequins/Anims/Rifle/Jog/MF_Rifle_Jog_Fwd",
+    "/Game/Characters/Mannequins/Anims/Unarmed/Jog/MF_Unarmed_Jog_Fwd",
+    "/Game/Characters/Mannequins/Anims/Death/MM_Death_Front_01",
+]
 
 if not EAL.does_directory_exist(OUT):
     EAL.make_directory(OUT)

@@ -68,7 +68,10 @@ Not judging, just logging. Spec tunes sway, inertia and cues from these. When th
 - The street HUD is new: layout, sizes and the detection bar are first guesses. Say what's off. Its key lines and prompts are Spec's placeholder copy.
 - Every press still stalls the game while the frame is captured (about 0.2 s at 1/250, longer at slow shutters; board Q6).
 - The shutter click and the street's sounds are synthesized or borrowed, and flat: no direction, no distance.
-- Inside the tall building the walls are see-through from within: greybox.
-- Mannequins only. Flee, cower, hands-up, kneel and drag use stand-in anims (docs\ANIMS.md).
+- Inside the tall building the walls are see-through from within: the buildings are still solid boxes with surfaces on them.
+- The people are Epic's preset MetaHumans in the Fab shirt, jeans and boots (D48). Soldiers wear olive, a low dome for a helmet and carry a rifle; militia carry a rifle in a civilian shirt. Walk, jog, rifle walk, aim and the fall are real clips. Cower, hands up, kneel, carry and treat have none: those people stand idle (docs\ANIMS.md).
+- The helmet is a squashed ball and reads as a beret. The truck is a dark box. The boots have blue laces in the colour proofs.
+- Rubble, weeds, poles and wires are for the eye only: people walk through a rubble pile.
+- You have no body: the camera floats.
 - Sway/inertia numbers are first guesses (DECISIONS D21).
 - Courtyard seeds now get an earlier radio call (D15). If the crowd drifting early gives it away, say so.

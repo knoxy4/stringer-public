@@ -418,6 +418,9 @@ def lights(sun_pitch, sun_yaw, sun_lux=4.8, sky=3.4):
     bc.set_editor_property("intensity", 0.55)
     bc.set_editor_property("cast_shadows", False)
     bc.set_editor_property("atmosphere_sun_light", False)
+    # Two directional lights: say which one forward shading and fog use, or the main view prints a warning over the game.
+    sc.set_editor_property("forward_shading_priority", 1)
+    bc.set_editor_property("forward_shading_priority", 0)
     eas.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0))
     skylight = eas.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 500))
     kc = skylight.get_component_by_class(unreal.SkyLightComponent)

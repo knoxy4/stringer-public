@@ -4,6 +4,9 @@ The sim owns the map. This script only turns its rects into boxes, in the same c
 map's SW corner), so a sim pose drops straight onto this level. Re-runnable: rebuilds the level from nothing.
 Facades get flush window panels per floor (not protruding boxes: G0 note N3); roofs get a parapet RING of the map's
 parapet_cm (the sim's LOS uses that height), not a slab. Zones are placed as labelled TargetPoints for debugging.
+Dressed (D48): every box keeps the sim's place and size and takes a Megascans surface from dressed_lib; windows get a
+dark pane, glass or a shutter, a sill and a lintel; buildings get pavements; walls get rubble, weeds, poles and wires.
+None of the dressing is in the sim: people walk through a rubble pile. The red pads and frames stay flat red.
 
     UnrealEditor-Cmd.exe Stringer.uproject -run=pythonscript -script=".../build_block01.py" -unattended -nullrhi
 (tools/run_stringer.ps1 block01 does this under the editor lease.)
@@ -18,23 +21,37 @@ import unreal
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import greybox_lib as G  # noqa: E402
+import dressed_lib as D  # noqa: E402
 importlib.reload(G)        # the editor's Python keeps modules between runs
+importlib.reload(D)
 
 LEVEL = "/Game/World/L_Block01"
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 MAP = os.path.join(REPO, "data", "map", "block01.grid.json")
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 RNG = random.Random(1968)
+DRESS = random.Random(1991)     # dressing draws from its own stream, so the windows stay where they were
 WIN_W, WIN_H, WIN_GAP = 140, 170, 300   # cm
 WALL_T = 30                             # parapet ring thickness, cm
 
 
-def rect_box(mats, tone, r, z0, z1, label=None):
+WALLS = ("paint", "rough", "block", "cinder")
+SURFACE = {"concrete_dk": "old", "asphalt": "asphalt", "dust": "dirt", "concrete": "pave"}    # greybox tone -> dressed surface
+
+
+def dbox(M, surf, center, size, label=None):
+    a = D.box(M[surf], center, size)
+    if label:
+        a.set_actor_label(label)
+    return a
+
+
+def rect_box(M, tone, r, z0, z1, label=None):
     x0, y0, x1, y1 = r
-    return G.box(mats, tone, ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (x1 - x0, y1 - y0, z1 - z0), label=label)
+    return dbox(M, SURFACE.get(tone, tone), ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (x1 - x0, y1 - y0, z1 - z0), label=label)
 
 
-def facade_windows(mats, r, h, floors):
+def facade_windows(mats, r, h, floors, wall):
     x0, y0, x1, y1 = r
     fh = h / max(floors, 1)
     # four faces: (axis along, fixed coord, outward sign)
@@ -46,9 +63,20 @@ def facade_windows(mats, r, h, floors):
             a = a0 + 150
             while a + WIN_W < a1 - 150:
                 if RNG.random() > 0.12:                    # a few bricked-up gaps
-                    c = (a + WIN_W / 2, fixed + out * 1, z) if along == "x" else (fixed + out * 1, a + WIN_W / 2, z)
-                    s = (WIN_W, 2, WIN_H) if along == "x" else (2, WIN_W, WIN_H)
-                    G.box(mats, "window", c, s)
+                    def part(surf, off, w, t, hgt, dz=0.0):
+                        # A piece of the window: off cm out from the wall face, w along it, t thick, hgt tall.
+                        c = (a + WIN_W / 2, fixed + out * off, z + dz) if along == "x" else (fixed + out * off, a + WIN_W / 2, z + dz)
+                        dbox(mats, surf, c, (w, t, hgt) if along == "x" else (t, w, hgt))
+                    kind = DRESS.random()
+                    part("dark", 1, WIN_W, 2, WIN_H)
+                    if kind < 0.16:                         # steel shutter pulled across
+                        part("rust", 3, WIN_W, 3, WIN_H)
+                    elif kind < 0.80:                       # glass, with a bar across it
+                        part("glass", 2.4, WIN_W, 1, WIN_H)
+                        part("frame", 4, WIN_W, 4, 5)
+                        part("frame", 4, 5, 4, WIN_H)
+                    part(wall, 5, WIN_W + 18, 12, 8, dz=-WIN_H / 2 - 4)       # sill
+                    part(wall, 3, WIN_W + 12, 6, 12, dz=WIN_H / 2 + 6)        # lintel
                 a += WIN_GAP + RNG.choice((-40, 0, 40))
 
 
@@ -95,11 +123,36 @@ def floors(mats, m):
             rect_box(mats, "concrete_dk", (x0 + 10, y0 + 10, x1 - 10, y1 - 10), l["z_cm"] - 6, l["z_cm"], label=l["name"])
 
 
+def litter(M, m):
+    """Rubble against the walls, weeds along their feet, poles and wires down the main street. Visual only."""
+    for b in m["buildings"]:
+        x0, y0, x1, y1 = b["rect_cm"]
+        for _ in range(2):
+            if DRESS.random() < 0.6:
+                side = DRESS.choice(("s", "n", "w", "e"))
+                r = DRESS.uniform(70, 120)
+                px = DRESS.uniform(x0 + 200, x1 - 200) if side in "sn" else (x0 - r * 0.6 if side == "w" else x1 + r * 0.6)
+                py = DRESS.uniform(y0 + 200, y1 - 200) if side in "we" else (y0 - r * 0.6 if side == "s" else y1 + r * 0.6)
+                D.rubble_pile(M, px, py, r, DRESS.randint(8, 14))
+        D.weeds(x0, x1, y0 - 45, y0 - 15, max(2, int((x1 - x0) / 900)))
+        D.weeds(x0, x1, y1 + 15, y1 + 45, max(2, int((x1 - x0) / 900)))
+    for c in m.get("courtyards", []):
+        x0, y0, x1, y1 = c["rect_cm"]
+        D.shrubs(x0 + 100, x1 - 100, y0 + 100, y1 - 100, 3)
+    main_st = next(s for s in m["streets"] if s["name"] == "main_st")["rect_cm"]
+    poles = [(x, main_st[3] + 180) for x in range(900, int(main_st[2]), 3200)]
+    for x, y in poles:
+        D.pole(M, x, y)
+    D.wires(M, poles)
+
+
 def main():
-    m = json.load(open(MAP, encoding="utf-8"))
+    with open(MAP, encoding="utf-8") as f:
+        m = json.load(f)
     size = m["size_cells"][0] * m["cell_cm"] if isinstance(m["size_cells"], list) else m["size_cells"] * m["cell_cm"]
     G.fresh_level(LEVEL)
-    mats = G.materials()
+    flat = G.materials()           # the red pads and frames stay flat: they're signs, not surfaces
+    mats = D.materials()
 
     rect_box(mats, "dust", (-2000, -2000, size + 2000, size + 2000), -100, 0, label="ground")
     for s in m["streets"]:
@@ -108,18 +161,22 @@ def main():
     for c in m.get("courtyards", []):
         rect_box(mats, "concrete", c["rect_cm"], -8, 1, label=c["name"])
     for b in m["buildings"]:
-        tone = "concrete" if b["id"] % 3 else "concrete_dk"
-        rect_box(mats, tone, b["rect_cm"], 0, b["height_cm"], label=b["name"])
+        wall = WALLS[b["id"] % len(WALLS)]
+        x0, y0, x1, y1 = b["rect_cm"]
+        rect_box(mats, "concrete", (x0 - 440, y0 - 440, x1 + 440, y1 + 440), -6, 3, label=b["name"] + "_pavement")
+        rect_box(mats, wall, b["rect_cm"], 0, b["height_cm"], label=b["name"])
+        rect_box(mats, "gravel", (x0 + WALL_T, y0 + WALL_T, x1 - WALL_T, y1 - WALL_T), b["height_cm"], b["height_cm"] + 3)
         parapet(mats, b["rect_cm"], b["height_cm"], m["parapet_cm"])
-        facade_windows(mats, b["rect_cm"], b["height_cm"], b.get("floors", 1))
+        facade_windows(mats, b["rect_cm"], b["height_cm"], b.get("floors", 1), wall)
     floors(mats, m)
-    markers(mats, m)
+    markers(flat, m)
+    litter(mats, m)
     for name, p in m.get("zones", {}).items():
         tp = G.eas.spawn_actor_from_class(unreal.TargetPoint, unreal.Vector(p[0], p[1], 0))
         tp.set_actor_label(f"zone_{name}")
     G.log(f"block01: {len(m['buildings'])} buildings, {len(m['streets'])} streets, size {size} cm")
 
-    G.lights(center=(size / 2, size / 2))
+    D.lights(-24.0, 215.0)
     les.save_current_level()
     unreal.EditorAssetLibrary.save_directory("/Game/World")
     G.log("saved " + LEVEL)

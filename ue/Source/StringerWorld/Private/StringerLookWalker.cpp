@@ -103,6 +103,8 @@ void AStringerLookWalker::DriveAttachedBodies()
 		}
 		Body->SetAnimationMode(EAnimationMode::AnimationSingleNode);
 		Body->PlayAnimation(Anim, bLoop);
+		Body->SetPlayRate(ClipRate);
+		DrivenBodies.Add(Body);
 		const float Length = Anim->GetPlayLength();
 		Body->SetPosition(bLoop ? FMath::Fmod(StartTime, FMath::Max(Length, KINDA_SMALL_NUMBER)) : FMath::Min(StartTime, Length), false);
 		for (USkeletalMeshComponent* S : Skels)
@@ -168,6 +170,46 @@ void AStringerLookWalker::Tick(float DeltaSeconds)
 	if (Speed != 0.f)
 	{
 		SetActorLocation(StartLocation + GetActorForwardVector() * Speed * Elapsed);
+	}
+}
+
+void AStringerLookWalker::SetClip(UAnimSequence* Clip, bool bLooping, float Rate, bool bHoldEnd)
+{
+	if (!Clip)
+	{
+		return;
+	}
+	Anim = Clip;
+	bLoop = bLooping;
+	ClipRate = Rate;
+	StartTime = bHoldEnd ? Clip->GetPlayLength() : 0.f;
+	for (const TWeakObjectPtr<USkeletalMeshComponent>& B : DrivenBodies)    // empty before the first tick, which plays Anim itself
+	{
+		if (USkeletalMeshComponent* Body = B.Get())
+		{
+			Body->PlayAnimation(Clip, bLooping);
+			Body->SetPlayRate(Rate);
+			if (bHoldEnd)
+			{
+				Body->SetPosition(Clip->GetPlayLength(), false);
+			}
+		}
+	}
+}
+
+void AStringerLookWalker::SetShown(bool bShown)
+{
+	if (bShown == bShownNow)
+	{
+		return;
+	}
+	bShownNow = bShown;
+	SetActorHiddenInGame(!bShown);
+	TArray<AActor*> Kids;
+	GetAttachedActors(Kids);
+	for (AActor* Kid : Kids)
+	{
+		Kid->SetActorHiddenInGame(!bShown);
 	}
 }
 
