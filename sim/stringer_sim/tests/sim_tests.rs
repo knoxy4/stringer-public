@@ -453,6 +453,34 @@ fn map_is_compact_and_sources_are_float_free() {
     }
 }
 
+/// H3: instants happen, they're short, and the detention and the dispersal each have one.
+#[test]
+fn the_day_has_instants_and_they_are_brief() {
+    for seed in [1u64, 2, 3] {
+        let mut sim = Sim::new(&bundle(), seed).unwrap();
+        let s = sim.schedule().clone();
+        let (mut ticks_with, mut near_window, mut at_dispersal) = (0u32, false, false);
+        while !sim.day_over() {
+            let t = sim.tick();
+            sim.step(&InputFrame::idle(t)).unwrap();
+            if sim.apex_count() > 0 {
+                ticks_with += 1;
+                near_window |= t + 1800 >= s.window.0 && t <= s.window.1 + 30;
+                at_dispersal |= t >= s.stage_ticks[3] && t < s.stage_ticks[3] + 60;
+            }
+        }
+        assert!(near_window, "seed {seed}: no instant around the detention");
+        assert!(
+            at_dispersal,
+            "seed {seed}: no instant when the firing starts"
+        );
+        assert!(
+            ticks_with < 900,
+            "seed {seed}: someone is at an instant for {ticks_with} ticks; it should be rare"
+        );
+    }
+}
+
 #[test]
 fn people_do_not_stack() {
     for seed in [1u64, 4, 7] {

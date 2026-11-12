@@ -57,6 +57,7 @@
     },
     "detained": {
      "do": "hold",
+     "apex": true,
      "anim": "hands_up",
      "face": "checkpoint",
      "weight_pm": 1000,
@@ -66,6 +67,7 @@
     },
     "kneeling": {
      "do": "hold",
+     "apex": true,
      "anim": "kneel",
      "face": "checkpoint",
      "weight_pm": 950,
@@ -224,6 +226,7 @@
     },
     "flee": {
      "do": "flee",
+     "apex": true,
      "anim": "run_flee",
      "exits": [
       "exit_w",
@@ -237,6 +240,7 @@
     },
     "freeze": {
      "do": "hold",
+     "apex": true,
      "anim": "crouch_cower",
      "weight_pm": 700,
      "on": {
@@ -245,6 +249,7 @@
     },
     "casualty": {
      "do": "hold",
+     "apex": true,
      "anim": "fall",
      "weight_pm": 900,
      "after_s": 2,
@@ -430,6 +435,7 @@
     },
     "flee": {
      "do": "flee",
+     "apex": true,
      "anim": "run_flee",
      "exits": [
       "exit_w",
@@ -443,6 +449,7 @@
     },
     "freeze": {
      "do": "hold",
+     "apex": true,
      "anim": "crouch_cower",
      "weight_pm": 700,
      "on": {
@@ -451,6 +458,7 @@
     },
     "casualty": {
      "do": "hold",
+     "apex": true,
      "anim": "fall",
      "weight_pm": 900,
      "after_s": 2,

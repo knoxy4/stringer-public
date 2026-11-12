@@ -86,6 +86,9 @@ pub enum Trans {
 pub struct StateData {
     #[serde(rename = "do")]
     pub act: Act,
+    /// Entering this state is an instant worth catching (H3).
+    #[serde(default)]
+    pub apex: bool,
     pub anim: String,
     #[serde(default)]
     pub zone: Option<String>,
@@ -260,6 +263,11 @@ pub struct EventsData {
     pub duration_s: u32,
     pub scene_ev_milli: i32,
     pub pre_moment_pm: i32,
+    /// Authoring note: accepted, never stored.
+    #[serde(default)]
+    pub apex_note: Option<IgnoredAny>,
+    pub apex_ticks: u32,
+    pub apex_moment_pm: i32,
     pub jitter_s: i32,
     pub stages: Vec<StageData>,
     pub detention: DetentionData,

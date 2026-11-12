@@ -41,7 +41,8 @@ Then the desk marks your roll (D45). You see every frame as a plain proof, its s
 - **Out of film:** how far the safehouse is and which way.
 - **Map:** streets, buildings, you and your heading, the safehouse, the checkpoint, the door and stairs of the tall building. It never shows where the detention will be.
 - **Radio and vehicles:** subtitles at the bottom ("RADIO …" for 4 s). Line text comes from `data\cues\lines_day01.json`; a line without text shows its id in brackets.
-- **Gunfire:** a short flash plus "[gunfire]".
+- **Gunfire:** a short flash plus "[gunfire]", and now a burst you can hear.
+- **Sound (D47):** bursts, the radio keying up, the truck, and people crying out when the firing starts. The first three are synthesized stand-ins and the cries are from an owned voice pack. None of it comes from a direction yet, and nobody has heard it: bot runs are silent.
 - **Detention:** the screen dims while they search you and says where the roll is hidden, then whether they found it.
 - **Being watched:** a thin bar along the top edge fills as the militia's attention on you builds. All day they mind anyone within 8 m in front of them: standing 4 m away gets you searched in about 7 seconds, crouching in about 13. Step back, break their line of sight or get behind them and it drains. During the detention itself they watch the whole street out to 50 m, much faster. A search holds you for 20 seconds and can cost you the roll, and it only happens once a day.
 - **Crowd:** no caption. You read it by watching people move.
@@ -55,6 +56,8 @@ The darkroom stays locked until G0 passes, or fails a second time (the look must
 
 Closeness is new (D46): a long lens from across the street fills the frame as well as a wide one up close, so size alone never paid for standing there. Closeness does: full marks at 4 m from your main subject, nothing at 25 m.
 
+The instant is paid too (D47). For 0.4 s after someone is seized, forced down, raises a rifle, fires the first burst, falls, cowers or breaks into a run, a frame with that person as its main subject gets full marks for the moment. A frame of the detention that misses the instant now gets 75, not 100.
+
 ## After each session, write 4 lines in docs\PLAYLOG.md
     YYYY-MM-DD seed N | read the site? y/n at ~T-60 | felt danger? 1-5 | camera fight: too loose / right / too stiff | one sentence, gut
 
@@ -64,7 +67,7 @@ Not judging, just logging. Spec tunes sway, inertia and cues from these. When th
 - The marks screen is new: its layout, the editor's remarks and the shot list's names are Spec's placeholders (`data\editor\marks01.json`). Your best scores live in `ue\Saved\album_day01.json`, which isn't in git; delete it to start over.
 - The street HUD is new: layout, sizes and the detection bar are first guesses. Say what's off. Its key lines and prompts are Spec's placeholder copy.
 - Every press still stalls the game while the frame is captured (about 0.2 s at 1/250, longer at slow shutters; board Q6).
-- The shutter click is synthesized, and the only sound in the game.
+- The shutter click and the street's sounds are synthesized or borrowed, and flat: no direction, no distance.
 - Inside the tall building the walls are see-through from within: greybox.
 - Mannequins only. Flee, cower, hands-up, kneel and drag use stand-in anims (docs\ANIMS.md).
 - Sway/inertia numbers are first guesses (DECISIONS D21).

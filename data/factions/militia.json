@@ -10,7 +10,7 @@
         "man_cp":    { "do": "hold", "anim": "rifle_idle", "face": "gather", "weight_pm": 300, "on": { "cue:escort": "escort" } },
         "escort":    { "do": "goto", "anim": "rifle_walk", "zone": "$site", "spread_cm": 350, "speed_cm_s": 180, "weight_pm": 700, "arrive": "detaining",
                        "on": { "stage:dispersal": "withdraw" } },
-        "detaining": { "do": "hold", "anim": "rifle_aim", "face": "$site", "weight_pm": 800, "on": { "stage:dispersal": "withdraw" } },
+        "detaining": { "do": "hold", "apex": true, "anim": "rifle_aim", "face": "$site", "weight_pm": 800, "on": { "stage:dispersal": "withdraw" } },
         "withdraw":  { "do": "goto", "anim": "rifle_walk", "zone": "exit_n", "spread_cm": 200, "speed_cm_s": 300, "weight_pm": 400, "arrive": "gone" },
         "gone":      { "do": "hidden", "anim": "idle" }
       } }

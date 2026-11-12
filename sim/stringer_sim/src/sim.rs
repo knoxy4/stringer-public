@@ -31,6 +31,7 @@ type TransRt = Vec<(u8, u32)>;
 #[derive(Clone, Debug)]
 struct StateRt {
     act: Act,
+    apex: bool,
     anim: u16,
     zone: Option<ZoneRef>,
     face: Option<ZoneRef>,
@@ -74,6 +75,8 @@ pub struct Agent {
     path_i: u16,
     timer: u32,
     wait: u32,
+    /// The tick this agent's instant ends (H3); in apex while the sim's tick is below it.
+    apex_until: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -293,6 +296,7 @@ impl Sim {
                     }
                     states.push(StateRt {
                         act: s.act,
+                        apex: s.apex,
                         anim,
                         zone: s.zone.as_deref().map(zone).transpose().map_err(ctx)?,
                         face: s.face.as_deref().map(zone).transpose().map_err(ctx)?,
@@ -503,6 +507,7 @@ impl Sim {
                     path_i: 0,
                     timer: 0,
                     wait: 0,
+                    apex_until: 0,
                 });
                 sim.enter(id as usize, initial);
             }
@@ -552,6 +557,9 @@ impl Sim {
             a.path_i = 0;
         }
         let st = self.st(i).clone();
+        if st.apex {
+            self.agents[i].apex_until = self.tick + self.ev.apex_ticks;
+        }
         if st.act == Act::Hidden {
             self.agents[i].flags &= !AGENT_ACTIVE;
         } else {
@@ -1024,6 +1032,7 @@ impl Sim {
                     yaw_md: a.yaw_md,
                     weight_pm: st.weight,
                     has_face: !veh,
+                    apex: a.apex_until > self.tick,
                 }
             })
             .collect();
@@ -1053,6 +1062,7 @@ impl Sim {
                 moment_pm: moment,
                 scene_ev_milli: self.ev.scene_ev_milli,
                 action: stage > 0 && self.action_stage[stage as usize - 1],
+                apex_moment_pm: self.ev.apex_moment_pm,
             },
             &self.weights,
             &los,
@@ -1339,6 +1349,14 @@ impl Sim {
     pub fn shot(&self, id: u32) -> Option<&ShotResult> {
         self.shots.get(id as usize)
     }
+    /// How many people are at their instant right now (H3). Bench and tests.
+    pub fn apex_count(&self) -> usize {
+        self.agents
+            .iter()
+            .filter(|a| a.flags & AGENT_ACTIVE != 0 && a.apex_until > self.tick)
+            .count()
+    }
+
     pub fn detection_pm(&self) -> u32 {
         self.detection / 1000
     }

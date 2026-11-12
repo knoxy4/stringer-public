@@ -58,6 +58,10 @@ private:
 	TArray<TObjectPtr<USoundWaveProcedural>> ShutterWaves;
 
 	TArray<uint8> ShutterPcm;
+	TArray<uint8> StreetPcm[3];    // synthesized stand-ins: gunfire, radio squelch, truck (indexed by EStreetSound)
+	uint32 LastGunTick = 0;
+	int32 ScreamsLeft = 0;
+	uint32 NextScreamTick = 0;
 	TSet<FKey> BriefHeld;    // keys still down when the brief closed, ignored until they come up
 	FStringerViewfinder Vf;
 	FStringerPlayBot Bot;
@@ -89,6 +93,8 @@ private:
 	AStringerPlayerController* Controller() const;
 	AStringerPlayerPawn* Photographer();
 	void PlayShutter();
+	void PlayPcm(const TArray<uint8>& Pcm, float Volume);
+	void StreetSound(const StepOut& Out);
 	void CaptureShot(uint32 ShotId, const InputFrame& In, const AgentPose* Poses, int32 Count);
 	void TickBrief(AStringerPlayerController& Pc);
 	void TickPost(AStringerPlayerController& Pc);

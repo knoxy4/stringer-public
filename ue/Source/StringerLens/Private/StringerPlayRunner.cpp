@@ -6,7 +6,6 @@
 #include "StringerPlayerController.h"
 #include "StringerPlayerPawn.h"
 #include "StringerDarkroom.h"
-#include "Kismet/GameplayStatics.h"
 #include "GameFramework/HUD.h"
 #include "HAL/PlatformTime.h"
 #include "Camera/CameraComponent.h"
@@ -19,6 +18,7 @@
 #include "Misc/DateTime.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Sound/SoundBase.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "UnrealClient.h"
 
@@ -238,6 +238,7 @@ void AStringerPlayRunner::Tick(float DeltaSeconds)
 	LastOut = Out;
 	bHaveOut = true;
 	Street.Update(Tick30, Out, Sim);
+	StreetSound(Out);
 
 	AgentPose Poses[STRINGER_MAX_AGENTS];
 	const int32 Count = FMath::Min(Api.Poses(Sim, Poses, STRINGER_MAX_AGENTS), STRINGER_MAX_AGENTS);
@@ -287,14 +288,118 @@ void AStringerPlayRunner::PlayShutter()
 			FMemory::Memcpy(&ShutterPcm[i * 2], &Pcm, sizeof(Pcm));
 		}
 	}
+	PlayPcm(ShutterPcm, 1.f);
+}
+
+void AStringerPlayRunner::PlayPcm(const TArray<uint8>& Pcm, float Volume)
+{
+	// 16-bit mono at 44.1 kHz, played once, not placed in the world.
+	constexpr int32 Rate = 44100;
 	USoundWaveProcedural* Wave = NewObject<USoundWaveProcedural>(this);
 	Wave->SetSampleRate(Rate);
 	Wave->NumChannels = 1;
-	Wave->Duration = ShutterPcm.Num() / (2.f * Rate);
+	Wave->Duration = Pcm.Num() / (2.f * Rate);
 	Wave->bLooping = false;
-	Wave->QueueAudio(ShutterPcm.GetData(), ShutterPcm.Num());
-	UGameplayStatics::PlaySound2D(this, Wave);
+	Wave->QueueAudio(Pcm.GetData(), Pcm.Num());
+	UGameplayStatics::PlaySound2D(this, Wave, Volume);
 	ShutterWaves.Add(Wave);
+}
+
+void AStringerPlayRunner::StreetSound(const StepOut& Out)
+{
+	// What the street sounds like, as far as the sim says: bursts, the radio, the truck, and people when the firing
+	// starts. All made up or borrowed until there are recordings (D47); none of it is placed in the world yet, so it
+	// doesn't tell you where. Nothing here reaches the sim.
+	enum EStreetSound { Gun, Radio, Truck };
+	constexpr int32 Rate = 44100;
+	auto Make = [](TArray<uint8>& Pcm, double Seconds, TFunctionRef<double(double, FRandomStream&)> Sample)
+	{
+		const int32 Samples = int32(Seconds * Rate);
+		Pcm.SetNumZeroed(Samples * 2);
+		FRandomStream Noise(1991);
+		for (int32 i = 0; i < Samples; ++i)
+		{
+			const int16 V = int16(FMath::Clamp(Sample(i / double(Rate), Noise), -1.0, 1.0) * 32767.0);
+			FMemory::Memcpy(&Pcm[i * 2], &V, sizeof(V));
+		}
+	};
+	if (StreetPcm[Gun].Num() == 0)
+	{
+		// Three rounds: a crack of noise over a low thump, each dying fast.
+		Make(StreetPcm[Gun], 0.7, [](double T, FRandomStream& N)
+		{
+			double V = 0.0;
+			for (const double At : { 0.0, 0.11, 0.23 })
+			{
+				if (T >= At)
+				{
+					const double D = T - At;
+					V += 0.8 * FMath::Exp(-D * 45.0) * (N.FRand() * 2.0 - 1.0) + 0.5 * FMath::Exp(-D * 18.0) * FMath::Sin(2.0 * UE_DOUBLE_PI * 85.0 * D);
+				}
+			}
+			return V * 0.8;
+		});
+		// A handset keying up: thin hiss with a click at each end.
+		double Last = 0.0;
+		Make(StreetPcm[Radio], 0.35, [&Last](double T, FRandomStream& N)
+		{
+			const double X = N.FRand() * 2.0 - 1.0;
+			const double Thin = X - Last;    // first difference: takes the low end out
+			Last = X;
+			const double Edge = FMath::Exp(-T * 120.0) + FMath::Exp(-FMath::Abs(T - 0.33) * 120.0);
+			return 0.22 * Thin + 0.5 * Edge * X;
+		});
+		// A diesel, heard not seen: low partials that wobble, fading in and out.
+		Make(StreetPcm[Truck], 3.0, [](double T, FRandomStream& N)
+		{
+			const double Fade = FMath::Min(1.0, FMath::Min(T / 0.8, (3.0 - T) / 1.0));
+			const double Wob = 1.0 + 0.25 * FMath::Sin(2.0 * UE_DOUBLE_PI * 7.0 * T);
+			double V = 0.0;
+			for (const double Hz : { 48.0, 72.0, 96.0, 144.0 })
+			{
+				V += FMath::Sin(2.0 * UE_DOUBLE_PI * Hz * T) / (Hz / 48.0);
+			}
+			return Fade * (0.28 * Wob * V + 0.05 * (N.FRand() * 2.0 - 1.0));
+		});
+	}
+	FString Kind, Line;
+	if (Out.cue_id != 0 && FStringerSimBridge::Get().CueLine(Sim, Out.cue_id, Out.cue_arg, Kind, Line))
+	{
+		if (Kind == TEXT("radio"))
+		{
+			PlayPcm(StreetPcm[Radio], 0.8f);
+		}
+		else if (Kind == TEXT("vehicle"))
+		{
+			PlayPcm(StreetPcm[Truck], 1.f);
+		}
+	}
+	if ((Out.flags & STRINGER_OUT_GUNFIRE) && (LastGunTick == 0 || Tick30 >= LastGunTick + 14))
+	{
+		if (LastGunTick == 0)
+		{
+			ScreamsLeft = 4;    // the first burst of the day: people cry out
+			NextScreamTick = Tick30 + 8;
+		}
+		LastGunTick = Tick30;
+		PlayPcm(StreetPcm[Gun], 1.f);
+	}
+	if (ScreamsLeft > 0 && Tick30 >= NextScreamTick)
+	{
+		static const TCHAR* const Cries[] = {
+			TEXT("/Game/MaleCharVocLITE/Cues/Emotional_States/Scared/VOXMale_Scared_HA_MaleCharVoc_06_Cue"),
+			TEXT("/Game/MaleCharVocLITE/Cues/Emotional_States/Scared/VOXMale_Scared_HA_MaleCharVoc_34_Cue"),
+			TEXT("/Game/MaleCharVocLITE/Cues/Emotional_States/Scared/VOXMale_Scared_HA_MaleCharVoc_38_Cue"),
+			TEXT("/Game/MaleCharVocLITE/Cues/Emotional_States/Scared/VOXMale_Scared_HA_MaleCharVoc_43_Cue"),
+		};
+		const FString Path = Cries[(4 - ScreamsLeft) % UE_ARRAY_COUNT(Cries)];
+		if (USoundBase* Cry = LoadObject<USoundBase>(nullptr, *(Path + TEXT(".") + FPaths::GetBaseFilename(Path))))
+		{
+			UGameplayStatics::PlaySound2D(this, Cry, 0.7f);
+		}
+		--ScreamsLeft;
+		NextScreamTick = Tick30 + 20;
+	}
 }
 
 void AStringerPlayRunner::CaptureShot(uint32 ShotId, const InputFrame& In, const AgentPose* Poses, int32 Count)

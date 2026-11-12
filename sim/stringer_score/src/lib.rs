@@ -41,6 +41,8 @@ pub struct Capsule {
     pub yaw_md: i32,
     pub weight_pm: i32,
     pub has_face: bool,
+    /// This person is at the instant of a visible change (H3): seized, hands up, falling, breaking into a run.
+    pub apex: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -49,6 +51,8 @@ pub struct Scene {
     pub scene_ev_milli: i32,
     /// The street is in chaos (weights blur.action_stages): subject blur reads as energy.
     pub action: bool,
+    /// Timing credit when the main subject is at its instant (Capsule.apex); never lowers the stage's own value.
+    pub apex_moment_pm: i32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -291,6 +295,9 @@ pub fn score_shot(
     if let Some((bv, i, p)) = best {
         let c = &caps[i];
         out.primary = Some(c.id);
+        if c.apex {
+            out.timing_pm = out.timing_pm.max(scene.apex_moment_pm.clamp(0, 1000));
+        }
         out.subject_pm =
             ((bv + (total_val - bv) * w.secondary_share_pm as i64 / 1000).min(1000)) as i32;
         let chest = [
@@ -403,6 +410,7 @@ mod tests {
             yaw_md: 180_000,
             weight_pm: 1000,
             has_face: true,
+            apex: false,
             ..Default::default()
         };
         let far = Capsule {
@@ -413,6 +421,7 @@ mod tests {
             moment_pm: 1000,
             scene_ev_milli: 15_000,
             action: false,
+            apex_moment_pm: 1000,
         };
         let w = Weights::embedded();
         let a = score_shot(&c, &[near], &sc, &w, &|_, _| true);
@@ -426,6 +435,34 @@ mod tests {
         assert!((settings_ev_milli(110, 250, 100) - 14_885).abs() < 20);
     }
 
+    #[test]
+    fn the_instant_pays_more_timing_than_the_stage() {
+        let w = Weights::embedded();
+        let cam = Camera {
+            pos: [0, 0, 165],
+            focal_mm: 35,
+            focus_cm: 500,
+            aperture_x10: 80,
+            shutter_denom: 250,
+            iso: 100,
+            shake_pm: 1000,
+            ..Default::default()
+        };
+        let sc = Scene {
+            moment_pm: 300,
+            ..scene(false)
+        };
+        let calm = Capsule {
+            base: [500, 0, 0],
+            ..subject()
+        };
+        let apex = Capsule { apex: true, ..calm };
+        let a = score_shot(&cam, &[calm], &sc, &w, &|_, _| true);
+        let b = score_shot(&cam, &[apex], &sc, &w, &|_, _| true);
+        assert_eq!((a.timing_pm, b.timing_pm), (300, 1000));
+        assert!(b.score > a.score, "{a:?} {b:?}");
+    }
+
     fn subject() -> Capsule {
         Capsule {
             id: 1,
@@ -435,6 +472,7 @@ mod tests {
             yaw_md: 180_000,
             weight_pm: 1000,
             has_face: true,
+            apex: false,
             ..Default::default()
         }
     }
@@ -444,6 +482,7 @@ mod tests {
             moment_pm: 1000,
             scene_ev_milli: 15_000,
             action,
+            apex_moment_pm: 1000,
         }
     }
 

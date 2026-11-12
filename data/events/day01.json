@@ -4,6 +4,9 @@
   "duration_s": 495,
   "scene_ev_milli": 15000,
   "pre_moment_pm": 50,
+  "apex_note": "H3: a state marked apex in data/factions is the instant (seized, hands up, the fall, the crowd breaking). For apex_ticks after someone enters it, a frame whose main subject is that person gets apex_moment_pm for timing instead of the stage's value. [PH] numbers.",
+  "apex_ticks": 12,
+  "apex_moment_pm": 1000,
   "jitter_s": 60,
   "stages": [
     { "id": "checkpoint", "t_s": 35,  "jitter_pm": 0,    "moment_pm": 200 },
@@ -15,7 +18,7 @@
   "detention": {
     "stage": "detention",
     "window_s": 10,
-    "window_moment_pm": 1000,
+    "window_moment_pm": 750,
     "good_frame_zone_cm": 1500,
     "good_frame_note": "G2 readability zone: a position (any level) within good_frame_zone_cm horizontally of the drawn site with a standing-eye line of sight to the site at 120 cm.",
     "sites": ["site_courtyard", "site_lane", "site_b1_front", "site_main_west"]
