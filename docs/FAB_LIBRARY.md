@@ -4,6 +4,36 @@
 
 **Terms, from fab.com/eula.** Most items offer a free Personal tier, open while you've made under $100,000 in the last 12 months in the digital content industry. "NoAI" means no use in datasets for generative AI, in developing it, or as training input. The EULA says tools that only arrange existing content without creating new content aren't generative AI programs, so my reading is that importing, retargeting and placing these is fine, and that sending frames to the grader isn't training. That's my reading of the text, not legal advice. Three items are flagged AI-generated and are skipped.
 
+## The live library, 2026-11-12: 333 items
+
+Read in Knox's Chrome with his say-so ("use chrome for live"), from the library page's own listing data: every title, type and format, and the description of each item named below. The library was 144 items when the map further down was made. It is 333 now: 61 added later on 10-30 that the first read missed, 49 between 11-03 and 11-08, and 79 on 11-12. Nothing here has been downloaded or opened. `~` marks an item with no Unreal format: it comes as FBX, OBJ, glTF or a Blender file and has to be imported by hand.
+
+**Worth adding to the project, by what the game lacks:**
+
+| The game lacks | Item | What the listing says | Catch |
+|---|---|---|---|
+| A truck, any vehicle | **City Sample Vehicles** (Epic) | 13 driveable vehicles: sedan, coupe, SUV, hatchback, sports car, pickup, semi, garbage truck, taxi, bus, delivery van | Present-day models in a 1990s war. The pickup, van and bus are the least wrong. Large |
+| Gunshot recordings | **Modern Pistols SFX**, **50 Free Game Sounds Pack** | Layered pistol shots; 50 sounds including guns and explosions, with WAVs | Pistols, not rifles. Both were in the library on 10-30 and never added |
+| A checkpoint that looks like one | **Railway Barrier Industrial Rigged Prop** ~, **Roadside Construction** | A boom barrier; 70 road signs, warning lights and construction pieces | The barrier needs importing by hand. Check the signs aren't American |
+| Sandbags and wire | **Military Trenches Sheet Metal Corrugated 01** ~ (Megascans) | One piece of the Military Trenches set, whose listing names logs, sandbags, planks and barbed wire | Only the sheet metal is in the library. The sandbag and wire pieces are separate free Megascans items he hasn't claimed |
+| Fences, skips, yard clutter | **Junkyard**, **Chain Link Fence** ~, **Dumpster** ~, **Rigged Cargo Container** ~, **Lowpoly Large Garbage Container** | Scrap, fencing, containers | Junkyard is Unreal format; the rest are by hand |
+| Roofs and facades that aren't bare | **ventilation and roof components - 165 items** ~, **Electrical Boxes** ~, **Electric meter** ~, **External Classic Light** ~ and the wall lights | Roof plant, meter boxes, lamps | By hand. The listing for the 165 items says nothing but its title |
+| A crowd that isn't ten people | **City Sample Crowds** (Epic) | Crowd characters adapted from MetaHumans: heads, bodies, and a wardrobe of tops, bottoms and shoes fitted to six body types, mixed by a Blueprint | The biggest lever on the list and the biggest job: a second character pipeline beside `/Game/Cast` |
+| Clothes beyond one shirt and jeans | **Shirt's pack for Metahuman/UE5 skel**, **Shirt with rolled sleeves**, **CUSTOM T-SHIRT**, **Henley TShirt**, **Crew Neck T-Shirt** ~, **men's caro flannel shirt** ~, **Jeans Denim Jacket** ~, **Free Women's Pleats Skirt** ~ | Five shirts rigged to the MetaHuman skeleton; a shirt as a MetaHuman package; the rest loose meshes | The shirts pack fits two body shapes only (tall, normal width, male and female) |
+| More faces | **Dean** preset | One more editable MetaHuman | |
+| People standing and talking | **MoCap Online Free Animation Pack** | A sampler: idles, talking, basic movement, a death. Loops | On their own skeleton; their retargeter to Manny is included. This is the vendor `docs/ANIMS.md` shortlisted |
+| Rifle movement | **Pistol and Rifle Locomotion Animations 1700** ~ | 1,700 clips with turns and pivots, on the UEFN mannequin | FBX only, with its own import guide ("do not add to project"). CAGED already has a UEFN-to-MetaHuman rig |
+| A militia fighter's kit | **Middle Eastern Armed Fighter** ~, **soldier uniform** ~ | A full fighter character; a low-poly uniform with a tactical vest and pouches | Neither is on the MetaHuman skeleton. The vest might ride a body as a static part; the fighter pins the war to one region, which the setting avoids |
+| Weapons | **MAC-10 (FREE)**, **Rifle Case Box** ~, **Weapon case** ~ | A submachine gun with a suppressor; cases | Period-correct, but the game has the AK already |
+| A ruined city to copy from | **Postwar City - Exterior Scene** ~ | A Blender scene inspired by The Last of Us | Blender file only. Reference, or a slow conversion |
+| Market stalls for Market Road | **Hollywood Movie Props VOL.3** | Dekogon props, Unreal format | Listing doesn't say what the props are |
+
+**Skipped, flagged AI-generated** (same rule as below): Neighborhood Market Kit, Motifect Combat Motion Pack. **AI Game Developer** is a tool and wasn't opened.
+
+**Not for this game, from the new 189:** the lamps, prison doors and stairs, panels, tools, trays, locks and bunks (CAGED's prison); Old West volumes 2 to 7 and the Saloon; cabins, foliage, the cow, Namaqualand; the automotive scenes; the FPV drone (wrong decade); the platformer bundle, the stats plugin, Advanced Locomotion System, Audio2Face, the sci-fi bull; Paragon's 5,300 hero-game clips; Free Animation Pack (Animaster: 15 medieval idles); swimsuit, underwear, school uniform and tie; the lab instruments; the syringe. The 20-odd Megascans surfaces repeat what `dressed_lib` already uses.
+
+**Still not in the library at all:** a military helmet, rifle gunshots, a crowd's murmur, women's voices, clips for carrying or treating a casualty.
+
 ## On disk and unused, by what the game lacks today (2026-11-12)
 
 Knox: "check my entire fab library and look for things we can import to this poroject". The live library at fab.com needs his Epic sign-in, which Spec can't do, so this pass is the disk: `ue\Content` here, CAGED's `ue\Content` (the source D33 already copies from), and the launcher's cache (22 listings, all MetaHuman clothes, grooms and presets already mapped below, plus Game Animation Sample and a stats plugin). Anything he added to the library after 10-30 and hasn't downloaded isn't in it. Names and counts are read from the files; no clip was watched and no sound was heard.
