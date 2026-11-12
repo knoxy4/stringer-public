@@ -90,7 +90,7 @@ private:
 	bool bProofs = false;
 	bool bAgain = false;
 	bool bBotAgain = false;
-	TArray<FMarkTerm> Terms;        // ShotResult breakdown order: subject, face, timing, focus, blur, exposure, horizon
+	TArray<FMarkTerm> Terms;        // subject, proximity, face, timing, focus, blur, exposure, horizon
 	FString MarksTitle;
 	FString EmptyLine;
 	FString LostLine;

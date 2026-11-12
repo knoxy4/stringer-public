@@ -1,6 +1,6 @@
 //! ABI v3 structs. Must match sim/include/stringer_abi.h byte for byte (see stringer_ffi/tests/abi_layout.rs).
 
-pub const ABI_VERSION: u32 = 3;
+pub const ABI_VERSION: u32 = 4;
 pub const MAX_AGENTS: usize = 64;
 pub const ROLL_FRAMES: u8 = 36;
 pub const TICK_HZ: u32 = 30;
@@ -153,4 +153,6 @@ pub struct ShotResult {
     pub shake_um: i32,
     /// v3: camera yaw rate the scorer used for pan blur, milli-deg/s (UE pans the exposure at this rate).
     pub yaw_rate_md_s: i32,
+    /// v4: closeness to the main subject by distance alone, per-mille (H2).
+    pub proximity_pm: i32,
 }

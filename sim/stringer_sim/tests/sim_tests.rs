@@ -235,21 +235,67 @@ fn detection_in_window_detains_and_confiscation_follows_hide_spot() {
     assert!(decoy * 10 <= cases * 3, "decoy {decoy}/{cases}");
 }
 
-#[test]
-fn no_detection_outside_window() {
-    let mut sim = Sim::new(&bundle(), 3).unwrap();
+/// Outside the window: `ahead_cm` in front of a militia gunman holding the checkpoint, for 20 s before the escort starts.
+fn outside_window_case(seed: u64, ahead_cm: i64) -> Option<(u32, bool)> {
+    let mut sim = Sim::new(&bundle(), seed).unwrap();
     let w0 = sim.schedule().window.0;
-    run_until(&mut sim, w0 - 600, InputFrame::idle);
+    run_until(&mut sim, w0 - 2700, InputFrame::idle);
     let m = sim
         .agents()
         .iter()
-        .find(|a| a.faction == 1)
-        .unwrap()
+        .find(|a| a.faction == 1 && a.flags & AGENT_ACTIVE != 0 && a.vx == 0 && a.vy == 0)?
         .clone();
-    sim.debug_place_player(0, m.x + 300, m.y);
-    run_until(&mut sim, w0 - 1, InputFrame::idle);
-    assert_eq!(sim.detection_pm(), 0);
-    assert!(!sim.player().detained);
+    let (s, c) = (
+        score::fx::sin_md(m.yaw_md) as i64,
+        score::fx::cos_md(m.yaw_md) as i64,
+    );
+    let p = [
+        m.x + (ahead_cm * c / 65536) as i32,
+        m.y + (ahead_cm * s / 65536) as i32,
+    ];
+    if !sim.world().walkable(0, p[0], p[1]) {
+        return None;
+    }
+    // A far case only counts when the rest of the cell isn't near that spot either.
+    let crowded = sim.agents().iter().any(|a| {
+        a.faction == 1 && a.id != m.id && len2((a.x - p[0]) as i64, (a.y - p[1]) as i64) < 1000
+    });
+    if ahead_cm > 1000 && crowded {
+        return None;
+    }
+    sim.debug_place_player(0, p[0], p[1]);
+    let mut peak = 0;
+    while sim.tick() < w0 - 2100 {
+        let t = sim.tick();
+        sim.step(&InputFrame::idle(t)).unwrap();
+        peak = peak.max(sim.detection_pm());
+    }
+    Some((peak, sim.player().detained))
+}
+
+#[test]
+fn outside_the_window_militia_only_mind_someone_close() {
+    let (mut near, mut far) = (0, 0);
+    for seed in 1..=20 {
+        if let Some((_, detained)) = outside_window_case(seed, 400) {
+            near += 1;
+            assert!(
+                detained,
+                "seed {seed}: 4 m in front of militia for 20 s must end in a search"
+            );
+        }
+        if let Some((peak, detained)) = outside_window_case(seed, 1500) {
+            far += 1;
+            assert!(
+                peak == 0 && !detained,
+                "seed {seed}: 15 m away is outside their range before the window"
+            );
+        }
+    }
+    assert!(
+        near >= 5 && far >= 5,
+        "only {near} near and {far} far cases"
+    );
 }
 
 /// Player stands in the line of fire 8 m from the squad through the dispersal.

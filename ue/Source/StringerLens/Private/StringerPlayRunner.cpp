@@ -46,10 +46,10 @@ namespace
 			TEXT("\"focal_mm\":%d,\"focus_cm\":%d,\"aperture_x10\":%d,\"shutter_denom\":%d,\"iso\":%d,\"score\":%d,\"subject_pm\":%d,")
 			TEXT("\"face_pm\":%d,\"timing_pm\":%d,\"focus_pm\":%d,\"blur_pm\":%d,\"exposure_pm\":%d,\"horizon_pm\":%d,")
 			TEXT("\"subjects_visible\":%u,\"primary_agent\":%u,\"stage\":%u,\"level\":%u,\"flags\":%u,\"posture\":%u,")
-			TEXT("\"shake_um\":%d,\"yaw_rate_md_s\":%d}"),
+			TEXT("\"shake_um\":%d,\"yaw_rate_md_s\":%d,\"proximity_pm\":%d}"),
 			S.shot_id, S.tick, S.cam_x, S.cam_y, S.cam_z, S.yaw_md, S.pitch_md, S.focal_mm, S.focus_cm, S.aperture_x10,
 			S.shutter_denom, S.iso, S.score, S.subject_pm, S.face_pm, S.timing_pm, S.focus_pm, S.blur_pm, S.exposure_pm,
-			S.horizon_pm, S.subjects_visible, S.primary_agent, S.stage, S.level, S.flags, S.posture, S.shake_um, S.yaw_rate_md_s);
+			S.horizon_pm, S.subjects_visible, S.primary_agent, S.stage, S.level, S.flags, S.posture, S.shake_um, S.yaw_rate_md_s, S.proximity_pm);
 	}
 
 	bool SaveText(const FString& Text, const FString& Path)

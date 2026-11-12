@@ -13,7 +13,7 @@ const SIZES: [(&str, usize, usize); 4] = [
     ("InputFrame", 48, 4),
     ("StepOut", 56, 8),
     ("AgentPose", 28, 4),
-    ("ShotResult", 96, 4),
+    ("ShotResult", 100, 4),
 ];
 
 macro_rules! fields {
@@ -29,7 +29,7 @@ fn rust_layouts() -> BTreeMap<&'static str, Layout> {
     m.insert("InputFrame", fields!(InputFrame; tick, move_x, move_y, yaw_md, pitch_md, focal_mm, focus_cm, aperture_x10, shutter_denom, iso, posture, shutter_press, floor_action, hide_spot, roll_md));
     m.insert("StepOut", fields!(StepOut; hash, tick, flags, player_x, player_y, player_z, player_yaw_md, player_pitch_md, detection_pm, last_shot_id, agent_count, cue_id, cue_arg, stage, player_level, player_posture, frames_left, hide_spot, reserved0));
     m.insert("AgentPose", fields!(AgentPose; id, faction, group, x, y, z, yaw_md, vx_cm_s, vy_cm_s, anim, state, flags));
-    m.insert("ShotResult", fields!(ShotResult; shot_id, tick, cam_x, cam_y, cam_z, yaw_md, pitch_md, focal_mm, focus_cm, aperture_x10, shutter_denom, iso, score, subject_pm, face_pm, timing_pm, focus_pm, blur_pm, exposure_pm, horizon_pm, subjects_visible, primary_agent, stage, level, flags, posture, shake_um, yaw_rate_md_s));
+    m.insert("ShotResult", fields!(ShotResult; shot_id, tick, cam_x, cam_y, cam_z, yaw_md, pitch_md, focal_mm, focus_cm, aperture_x10, shutter_denom, iso, score, subject_pm, face_pm, timing_pm, focus_pm, blur_pm, exposure_pm, horizon_pm, subjects_visible, primary_agent, stage, level, flags, posture, shake_um, yaw_rate_md_s, proximity_pm));
     m
 }
 

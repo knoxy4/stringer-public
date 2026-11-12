@@ -37,12 +37,13 @@ namespace
 		return FBox2D(FVector2D(X, Y), FVector2D(X + W, Y + H));
 	}
 
-	constexpr int32 MarkTerms = 7;
-	const TCHAR* const TermKeys[MarkTerms] = { TEXT("subject"), TEXT("face"), TEXT("timing"), TEXT("focus"), TEXT("blur"), TEXT("exposure"), TEXT("horizon") };
+	constexpr int32 MarkTerms = 8;
+	const TCHAR* const TermKeys[MarkTerms] = { TEXT("subject"), TEXT("proximity"), TEXT("face"), TEXT("timing"), TEXT("focus"), TEXT("blur"), TEXT("exposure"),
+		TEXT("horizon") };
 
 	int32 TermPm(const ShotResult& S, int32 Term)
 	{
-		const int32 V[MarkTerms] = { S.subject_pm, S.face_pm, S.timing_pm, S.focus_pm, S.blur_pm, S.exposure_pm, S.horizon_pm };
+		const int32 V[MarkTerms] = { S.subject_pm, S.proximity_pm, S.face_pm, S.timing_pm, S.focus_pm, S.blur_pm, S.exposure_pm, S.horizon_pm };
 		return V[Term];
 	}
 

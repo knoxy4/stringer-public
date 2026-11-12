@@ -41,7 +41,8 @@ SHOT_FIELDS = [("shot_id", C.c_uint32), ("tick", C.c_uint32), ("cam_x", C.c_int3
                ("timing_pm", C.c_int32), ("focus_pm", C.c_int32), ("blur_pm", C.c_int32),
                ("exposure_pm", C.c_int32), ("horizon_pm", C.c_int32), ("subjects_visible", C.c_uint16),
                ("primary_agent", C.c_uint16), ("stage", C.c_uint8), ("level", C.c_uint8), ("flags", C.c_uint8),
-               ("posture", C.c_uint8), ("shake_um", C.c_int32), ("yaw_rate_md_s", C.c_int32)]
+               ("posture", C.c_uint8), ("shake_um", C.c_int32), ("yaw_rate_md_s", C.c_int32),
+               ("proximity_pm", C.c_int32)]
 
 
 class ShotResult(C.Structure):
@@ -56,7 +57,7 @@ def header_abi() -> int:
     return int(re.search(r"#define STRINGER_ABI_VERSION\s+(\d+)u", h).group(1))
 
 
-assert C.sizeof(InputFrame) == 48 and C.sizeof(StepOut) == 56 and C.sizeof(ShotResult) == 96
+assert C.sizeof(InputFrame) == 48 and C.sizeof(StepOut) == 56 and C.sizeof(ShotResult) == 100
 
 
 def read_log(path):

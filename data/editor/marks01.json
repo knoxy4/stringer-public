@@ -10,7 +10,8 @@
     "focus":    { "label": "Focus",    "low": "Soft. Your subject isn't sharp." },
     "blur":     { "label": "Motion",   "low": "Smeared. Faster shutter, or hold still." },
     "exposure": { "label": "Exposure", "low": "The negative is too thin or too dense." },
-    "horizon":  { "label": "Level",    "low": "Crooked." }
+    "horizon":  { "label": "Level",    "low": "Crooked." },
+    "proximity": { "label": "Closeness", "low": "You shot it from across the street. Get in there." }
   },
   "empty": "Nobody is in it.",
   "lost": "Film lost.",

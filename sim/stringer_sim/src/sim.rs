@@ -916,7 +916,13 @@ impl Sim {
         let posture = self.player.posture;
         let det = self.ev.fail.detection.clone();
         let mut gain: u32 = 0;
-        if self.in_window() && self.player.search_ticks == 0 && !self.player.detained {
+        // In the window they watch the whole street. The rest of the day they only mind someone close.
+        let (range, scale) = if self.in_window() {
+            (det.range_cm as i64, 1000)
+        } else {
+            (det.near.range_cm as i64, det.near.gain_scale_pm as i64)
+        };
+        if self.player.search_ticks == 0 && !self.player.detained {
             for a in self
                 .agents
                 .iter()
@@ -928,15 +934,17 @@ impl Sim {
                     (pe.p[1] - ae.p[1]) as i64,
                     (pe.p[2] - ae.p[2]) as i64,
                 );
-                if d >= det.range_cm as i64 {
+                if d >= range {
                     continue;
                 }
                 let to = atan2_md((pe.p[1] - ae.p[1]) as i64, (pe.p[0] - ae.p[0]) as i64);
                 if norm_md(to - a.yaw_md).abs() > det.fov_md / 2 || !self.world.los(ae, pe) {
                     continue;
                 }
-                let falloff = 1000 - 750 * d / det.range_cm as i64;
-                gain += (det.gain_pm_per_s.get(posture) as i64 * falloff / TICK_HZ as i64) as u32;
+                let falloff = 1000 - 750 * d / range.max(1);
+                gain += (det.gain_pm_per_s.get(posture) as i64 * falloff * scale
+                    / 1000
+                    / TICK_HZ as i64) as u32;
             }
         }
         if gain > 0 {
@@ -1070,6 +1078,7 @@ impl Sim {
             blur_pm: sc.blur_pm,
             exposure_pm: sc.exposure_pm,
             horizon_pm: sc.horizon_pm,
+            proximity_pm: sc.proximity_pm,
             subjects_visible: sc.subjects_visible,
             primary_agent: sc.primary.unwrap_or(u16::MAX),
             stage,

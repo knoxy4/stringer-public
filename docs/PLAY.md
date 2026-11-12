@@ -11,7 +11,7 @@ If a CAGED -game run holds the GPU, wait: two games on the card ruin the feel.
 ## How a day goes
 You start on the red pad at the safehouse, with one roll and 8 minutes 15 seconds on the clock. The brief says what the desk wants. Hold Tab for the map. The radio opens the day, the checkpoint goes up 35 seconds in, and the worst comes between 3:45 and 5:45 depending on the seed (3:45 on seed 1), so a roll spent early is gone when it counts. Get back to the red pad and press Enter, or stay out until the clock runs out.
 
-Then the desk marks your roll (D45). You see every frame as a plain proof, its score out of 1000, what earned and cost it (size, facing, moment, focus, motion, exposure, level) and one remark from the editor. Under the sheet is the shot list: your best frame for each stage of the day, added up as the day's score, with your best ever beside it. Press R to go again at once on the same day, or Enter to close. The same seed is the same day every time, so you can learn it.
+Then the desk marks your roll (D45). You see every frame as a plain proof, its score out of 1000, what earned and cost it (size, closeness, facing, moment, focus, motion, exposure, level) and one remark from the editor. Under the sheet is the shot list: your best frame for each stage of the day, added up as the day's score, with your best ever beside it. Press R to go again at once on the same day, or Enter to close. The same seed is the same day every time, so you can learn it.
 
 ## Controls
 | Key | Does |
@@ -43,7 +43,7 @@ Then the desk marks your roll (D45). You see every frame as a plain proof, its s
 - **Radio and vehicles:** subtitles at the bottom ("RADIO …" for 4 s). Line text comes from `data\cues\lines_day01.json`; a line without text shows its id in brackets.
 - **Gunfire:** a short flash plus "[gunfire]".
 - **Detention:** the screen dims while they search you and says where the roll is hidden, then whether they found it.
-- **Being watched:** a thin bar along the top edge fills as the militia's attention on you builds.
+- **Being watched:** a thin bar along the top edge fills as the militia's attention on you builds. All day they mind anyone within 8 m in front of them: standing 4 m away gets you searched in about 7 seconds, crouching in about 13. Step back, break their line of sight or get behind them and it drains. During the detention itself they watch the whole street out to 50 m, much faster. A search holds you for 20 seconds and can cost you the roll, and it only happens once a day.
 - **Crowd:** no caption. You read it by watching people move.
 
 ## What a session is for (before G0 is judged)
@@ -52,6 +52,8 @@ The darkroom stays locked until G0 passes, or fails a second time (the look must
 2. Does getting close feel dangerous: militia eyeline, detention, stray fire?
 3. Does the camera fight you the right amount: 1/30 handheld should wander, 1/500 should hold?
 4. Does 36 frames with no preview make you hesitate before each shot?
+
+Closeness is new (D46): a long lens from across the street fills the frame as well as a wide one up close, so size alone never paid for standing there. Closeness does: full marks at 4 m from your main subject, nothing at 25 m.
 
 ## After each session, write 4 lines in docs\PLAYLOG.md
     YYYY-MM-DD seed N | read the site? y/n at ~T-60 | felt danger? 1-5 | camera fight: too loose / right / too stiff | one sentence, gut

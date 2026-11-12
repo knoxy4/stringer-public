@@ -181,6 +181,14 @@ impl PostureVals {
     }
 }
 
+/// Militia attention outside the detention window: a shorter range and a share of the gain.
+#[derive(Deserialize, Clone, Copy, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct NearData {
+    pub range_cm: i32,
+    pub gain_scale_pm: i32,
+}
+
 #[derive(Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct DetectionData {
@@ -188,6 +196,7 @@ pub struct DetectionData {
     #[serde(default)]
     pub note: Option<IgnoredAny>,
     pub range_cm: i32,
+    pub near: NearData,
     pub fov_md: i32,
     pub gain_pm_per_s: PostureVals,
     pub decay_pm_per_s: i32,

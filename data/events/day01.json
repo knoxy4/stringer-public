@@ -28,8 +28,9 @@
   },
   "fail": {
     "detection": {
-      "note": "Only militia, only inside the detention window. gain falls linearly to 25% at range_cm.",
+      "note": "Only militia. Inside the detention window they watch out to range_cm at full gain. The rest of the day they only mind someone close: out to near.range_cm, at near.gain_scale_pm of the gain (D46). gain falls linearly to 25% at the range in force.",
       "range_cm": 5000,
+      "near": { "range_cm": 800, "gain_scale_pm": 250 },
       "fov_md": 150000,
       "gain_pm_per_s": { "stand": 900, "crouch": 500, "prone": 200 },
       "decay_pm_per_s": 250,

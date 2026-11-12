@@ -22,6 +22,16 @@ struct Mix {
     blur: V<i32>,
     exposure: V<i32>,
     horizon: V<i32>,
+    proximity: V<i32>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Prox {
+    #[serde(default)]
+    _doc: Option<serde::de::IgnoredAny>,
+    near_cm: V<i32>,
+    far_cm: V<i32>,
 }
 
 #[derive(Deserialize)]
@@ -105,6 +115,7 @@ struct File {
     _note: Option<serde::de::IgnoredAny>,
     version: u32,
     mix: Mix,
+    proximity: Prox,
     gate: Gate,
     subject: Subj,
     focus: Focus,
@@ -141,6 +152,10 @@ pub struct Weights {
     pub blur: i32,
     pub exposure: i32,
     pub horizon: i32,
+    pub proximity: i32,
+    /// Distance to the main subject, cm: full closeness credit at `near` or closer, none at `far` or further.
+    pub prox_near_cm: i32,
+    pub prox_far_cm: i32,
     pub gate_floor_pm: i32,
     pub full_size_frame_pm: i32,
     pub secondary_share_pm: i32,
@@ -184,6 +199,9 @@ impl Weights {
             blur: f.mix.blur.value,
             exposure: f.mix.exposure.value,
             horizon: f.mix.horizon.value,
+            proximity: f.mix.proximity.value,
+            prox_near_cm: f.proximity.near_cm.value,
+            prox_far_cm: f.proximity.far_cm.value.max(f.proximity.near_cm.value + 1),
             gate_floor_pm: f.gate.floor_pm.value,
             full_size_frame_pm: f.subject.full_size_frame_pm.value.max(1),
             secondary_share_pm: f.subject.secondary_share_pm.value,

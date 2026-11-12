@@ -17,11 +17,12 @@
 extern "C" {
 #endif
 
-/* v3 (2026-10-29): stringer_cue_line export; STRINGER_FLOOR_MARK, STRINGER_OUT_G2_PROMPT; ShotResult gains
+/* v4 (2026-11-12): ShotResult gains proximity_pm @96 (96 -> 100): closeness to the main subject by distance (H2).
+ * v3 (2026-10-29): stringer_cue_line export; STRINGER_FLOOR_MARK, STRINGER_OUT_G2_PROMPT; ShotResult gains
  *     shake_um @88 and yaw_rate_md_s @92 (88 -> 96) so the picture renders the smear the scorer used.
  * v2 (2026-10-23): InputFrame gains roll_md at @44 (size 44 -> 48). StepOut/AgentPose/ShotResult unchanged.
  * ShotResult.blur_pm may now exceed 1000 (up to 1000 + weights blur.bonus_cap_pm) when blur helps the frame. */
-#define STRINGER_ABI_VERSION   3u
+#define STRINGER_ABI_VERSION   4u
 #define STRINGER_MAX_AGENTS    64
 #define STRINGER_ROLL_FRAMES   36
 #define STRINGER_TICK_HZ       30
@@ -166,7 +167,8 @@ typedef struct ShotResult {
     uint8_t  posture;        /* @87 */
     int32_t  shake_um;       /* @88 v3: handheld-shake smear on the negative, um (scorer's value; UE renders it) */
     int32_t  yaw_rate_md_s;  /* @92 v3: yaw rate the scorer used for pan blur, milli-deg/s */
-} ShotResult; /* SIZE 96 ALIGN 4 */
+    int32_t  proximity_pm;   /* @96 v4: closeness to the main subject by distance alone, 0..1000 */
+} ShotResult; /* SIZE 100 ALIGN 4 */
 
 /* config_json: "" or NULL = data compiled into the DLL;
  * {"data_dir":"X:/STRINGER/data","map":"block01","day":"day01"} = load from disk;
@@ -197,7 +199,7 @@ STRINGER_SASSERT(sizeof(StepOut) == 56 && STRINGER_ALIGNOF(StepOut) == 8, "StepO
 STRINGER_SASSERT(offsetof(StepOut, agent_count) == 44 && offsetof(StepOut, reserved0) == 55, "StepOut offsets");
 STRINGER_SASSERT(sizeof(AgentPose) == 28 && STRINGER_ALIGNOF(AgentPose) == 4, "AgentPose layout");
 STRINGER_SASSERT(offsetof(AgentPose, vx_cm_s) == 20 && offsetof(AgentPose, flags) == 27, "AgentPose offsets");
-STRINGER_SASSERT(sizeof(ShotResult) == 96 && STRINGER_ALIGNOF(ShotResult) == 4, "ShotResult layout");
-STRINGER_SASSERT(offsetof(ShotResult, subjects_visible) == 80 && offsetof(ShotResult, posture) == 87 && offsetof(ShotResult, shake_um) == 88 && offsetof(ShotResult, yaw_rate_md_s) == 92, "ShotResult offsets");
+STRINGER_SASSERT(sizeof(ShotResult) == 100 && STRINGER_ALIGNOF(ShotResult) == 4, "ShotResult layout");
+STRINGER_SASSERT(offsetof(ShotResult, subjects_visible) == 80 && offsetof(ShotResult, posture) == 87 && offsetof(ShotResult, shake_um) == 88 && offsetof(ShotResult, yaw_rate_md_s) == 92 && offsetof(ShotResult, proximity_pm) == 96, "ShotResult offsets");
 
 #endif /* STRINGER_ABI_H */

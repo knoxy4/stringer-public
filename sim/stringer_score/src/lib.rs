@@ -62,6 +62,8 @@ pub struct ShotScore {
     pub blur_pm: i32,
     pub exposure_pm: i32,
     pub horizon_pm: i32,
+    /// Closeness to the main subject by distance alone (H2): a long lens can't buy it.
+    pub proximity_pm: i32,
     pub subjects_visible: u16,
     pub primary: Option<u16>,
     /// Handheld-shake smear on the negative for this exposure, µm: the exact value the blur term used. The
@@ -305,6 +307,8 @@ pub fn score_shot(
             w.coc_um as i64,
             coc_um(cam.focal_mm, cam.aperture_x10, cam.focus_cm, d),
         );
+        let (near, far) = (w.prox_near_cm as i64, w.prox_far_cm as i64);
+        out.proximity_pm = ((far - d) * 1000 / (far - near).max(1)).clamp(0, 1000) as i32;
         // Subject image velocity along camera right, minus the sweep from panning with it.
         let v_right = (c.vel_cm_s[0] as i64 * b.right[0] + c.vel_cm_s[1] as i64 * b.right[1]) / ONE;
         let depth = p.depth_cm.max(1);
@@ -323,14 +327,16 @@ pub fn score_shot(
         out.blur_pm = ratio_pm(w.sharp_limit_um as i64, shake_um + pan.abs() / shutter);
     }
     let wsum =
-        (w.subject + w.face + w.timing + w.focus + w.blur + w.exposure + w.horizon).max(1) as i64;
+        (w.subject + w.face + w.timing + w.focus + w.blur + w.exposure + w.horizon + w.proximity)
+            .max(1) as i64;
     let raw = (w.subject * out.subject_pm
         + w.face * out.face_pm
         + w.timing * out.timing_pm
         + w.focus * out.focus_pm
         + w.blur * out.blur_pm
         + w.exposure * out.exposure_pm
-        + w.horizon * out.horizon_pm) as i64
+        + w.horizon * out.horizon_pm
+        + w.proximity * out.proximity_pm) as i64
         / wsum;
     // No subject, no picture: gate the total by subject strength.
     let floor = w.gate_floor_pm as i64;

@@ -9,7 +9,12 @@
     "focus":    { "value": 15, "_doc": "Is the main subject inside the depth of field?" },
     "blur":     { "value": 8,  "_doc": "Is motion blur wrong for the moment (calm) or right for it (chaos, a clean pan)?" },
     "exposure": { "value": 7,  "_doc": "Does the negative hold the scene, or is it thin/dense?" },
-    "horizon":  { "value": 5,  "_doc": "Is the frame level and the camera not craning wildly up or down?" }
+    "horizon":  { "value": 5,  "_doc": "Is the frame level and the camera not craning wildly up or down?" },
+    "proximity": { "value": 20, "_doc": "[PH] Was the photographer physically close to the main subject? A long lens from safety fills the frame too; this pays for standing there." }
+  },
+  "proximity": {
+    "near_cm": { "value": 400,  "_doc": "[PH] At this distance to the main subject or closer, closeness gets full credit." },
+    "far_cm":  { "value": 2500, "_doc": "[PH] At this distance or further, closeness gets nothing. Credit falls in a straight line between the two." }
   },
   "gate": {
     "_doc": "No subject, no picture: the total is scaled between floor and 100% by subject strength.",

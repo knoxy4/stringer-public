@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "STRINGER scorer weights (data/scoring/weights.json)",
   "type": "object",
-  "required": ["version", "mix", "gate", "subject", "focus", "blur", "exposure", "horizon"],
+  "required": ["version", "mix", "proximity", "gate", "subject", "focus", "blur", "exposure", "horizon"],
   "$defs": {
     "doc": { "type": "string", "minLength": 3 },
     "int": {
@@ -27,14 +27,18 @@
     "version": { "const": 1 },
     "mix": {
       "type": "object", "additionalProperties": false,
-      "required": ["subject", "face", "timing", "focus", "blur", "exposure", "horizon"],
+      "required": ["subject", "face", "timing", "focus", "blur", "exposure", "horizon", "proximity"],
       "properties": {
         "_doc": { "$ref": "#/$defs/doc" },
         "subject": { "$ref": "#/$defs/nonneg" }, "face": { "$ref": "#/$defs/nonneg" },
         "timing": { "$ref": "#/$defs/nonneg" }, "focus": { "$ref": "#/$defs/nonneg" },
         "blur": { "$ref": "#/$defs/nonneg" }, "exposure": { "$ref": "#/$defs/nonneg" },
-        "horizon": { "$ref": "#/$defs/nonneg" }
+        "horizon": { "$ref": "#/$defs/nonneg" }, "proximity": { "$ref": "#/$defs/nonneg" }
       }
+    },
+    "proximity": {
+      "type": "object", "additionalProperties": false, "required": ["near_cm", "far_cm"],
+      "properties": { "_doc": { "$ref": "#/$defs/doc" }, "near_cm": { "$ref": "#/$defs/nonneg" }, "far_cm": { "$ref": "#/$defs/pos" } }
     },
     "gate": {
       "type": "object", "additionalProperties": false, "required": ["floor_pm"],
