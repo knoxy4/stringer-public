@@ -6,6 +6,7 @@
 #include "StringerPlayerController.h"
 #include "StringerPlayerPawn.h"
 #include "StringerDarkroom.h"
+#include "Kismet/GameplayStatics.h"
 #include "GameFramework/HUD.h"
 #include "HAL/PlatformTime.h"
 #include "Camera/CameraComponent.h"
@@ -23,6 +24,8 @@
 
 namespace
 {
+	int32 GAgain = 0;    // goes at the day since launch: R on the marks screen reloads the level, statics survive it
+
 	// Field order of stringer_bench's input log (sim/stringer_bench/src/lib.rs frame_fields).
 	FString FrameFields(const InputFrame& F)
 	{
@@ -95,6 +98,10 @@ void AStringerPlayRunner::BeginPlay()
 	Vf.Sens = FCString::Atod(*Stringer::Arg(TEXT("StringerMouseSens"), TEXT("0.07")));
 	OutDir = FPaths::ConvertRelativePathToFull(Stringer::Arg(TEXT("StringerOut"),
 		FPaths::ProjectSavedDir() / TEXT("Play") / FDateTime::Now().ToString(TEXT("%Y%m%d-%H%M%S"))));
+	if (GAgain > 0)
+	{
+		OutDir += FString::Printf(TEXT("-r%d"), GAgain);    // each go at the day keeps its own log
+	}
 	IFileManager::Get().MakeDirectory(*OutDir, true);
 
 	FStringerSimBridge& Bridge = FStringerSimBridge::Get();
@@ -416,6 +423,12 @@ void AStringerPlayRunner::TickBrief(AStringerPlayerController& Pc)
 	{
 		BriefStart = Now;
 		UE_LOG(LogStringer, Display, TEXT("STRINGER %s: brief \"%s\" (%s)"), *Mode, *Desk.Brief, *Desk.LeanId);
+		if (GAgain > 0 && !bBot)
+		{
+			// The marks screen left the cursor out; the street takes the mouse back.
+			Pc.SetInputMode(FInputModeGameOnly());
+			Pc.bShowMouseCursor = false;
+		}
 	}
 	if (bBot && BriefFrames == 1)
 	{
@@ -460,8 +473,15 @@ void AStringerPlayRunner::EnterPost(const FString& Why)
 	const FString Ending = Why.Contains(TEXT("extracted")) ? TEXT("You got back to the safehouse.") : Why.Contains(TEXT("hit")) ? TEXT("You were hit.")
 		: Why.Contains(TEXT("escape")) ? TEXT("You left the street early.") : TEXT("The day is over.");
 	Darkroom->SetEnding(Ending + (bRollLost ? FString(TEXT(" The film is gone.")) : FString::Printf(TEXT(" %d frames on the roll."), Roll.Num())));
-	Darkroom->Begin(OutDir, bDeskOk ? &Desk : nullptr, Roll, bRollLost, bUnlocked, bBot);
-	if (!bUnlocked)
+	const bool bProofs = !bUnlocked && Stringer::Flag(TEXT("StringerProofs"));
+	Darkroom->SetBotAgain(bBot && GAgain == 0 && Stringer::Flag(TEXT("StringerBotAgain")));
+	Darkroom->Begin(OutDir, bDeskOk ? &Desk : nullptr, Roll, bRollLost, bUnlocked, bBot, bProofs);
+	if (bProofs)
+	{
+		UE_LOG(LogStringer, Display, TEXT("STRINGER %s: day over (%s), darkroom locked (%s), the desk's marks on proofs, %d frames%s"), *Mode, *Why,
+			*UnlockWhy, Roll.Num(), bRollLost ? TEXT(", roll lost") : TEXT(""));
+	}
+	else if (!bUnlocked)
 	{
 		UE_LOG(LogStringer, Display, TEXT("STRINGER %s: darkroom locked (%s): \"Roll sent to the darkroom. The darkroom opens after G0 is judged.\" %d frames on disk at %s"),
 			*Mode, *UnlockWhy, Roll.Num(), *OutDir);
@@ -470,15 +490,24 @@ void AStringerPlayRunner::EnterPost(const FString& Why)
 	{
 		UE_LOG(LogStringer, Display, TEXT("STRINGER %s: day over (%s), darkroom open (%s), %d frames%s"), *Mode, *Why, *UnlockWhy, Roll.Num(),
 			bRollLost ? TEXT(", roll lost") : TEXT(""));
-		if (!bBot)
+	}
+	if ((bUnlocked || bProofs) && !bBot)
+	{
+		if (AStringerPlayerController* Pc = Controller())
 		{
-			if (AStringerPlayerController* Pc = Controller())
-			{
-				Pc->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
-				Pc->bShowMouseCursor = true;
-			}
+			Pc->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
+			Pc->bShowMouseCursor = true;
 		}
 	}
+}
+
+void AStringerPlayRunner::Again()
+{
+	// The day again without leaving the game: reload the level, and BeginPlay starts a fresh sim on the same seed.
+	SetActorTickEnabled(false);
+	++GAgain;
+	UE_LOG(LogStringer, Display, TEXT("STRINGER %s: again (go %d) after %s, out=%s"), *Mode, GAgain + 1, *PostWhy, *OutDir);
+	UGameplayStatics::OpenLevel(this, FName(*GetWorld()->GetOutermost()->GetName()));
 }
 
 void AStringerPlayRunner::TickPost(AStringerPlayerController& Pc)
@@ -491,6 +520,11 @@ void AStringerPlayRunner::TickPost(AStringerPlayerController& Pc)
 	}
 	if (Darkroom && Darkroom->Step(K, FVector2D(Mx, My)))
 	{
+		if (Darkroom->WantsAgain())
+		{
+			Again();
+			return;
+		}
 		Finish(true, FString::Printf(TEXT("%s darkroom=%s unlock=%s"), *PostWhy, *Darkroom->Outcome(), *UnlockWhy));
 	}
 }

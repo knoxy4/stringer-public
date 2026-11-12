@@ -37,6 +37,31 @@ namespace
 		return FBox2D(FVector2D(X, Y), FVector2D(X + W, Y + H));
 	}
 
+	constexpr int32 MarkTerms = 7;
+	const TCHAR* const TermKeys[MarkTerms] = { TEXT("subject"), TEXT("face"), TEXT("timing"), TEXT("focus"), TEXT("blur"), TEXT("exposure"), TEXT("horizon") };
+
+	int32 TermPm(const ShotResult& S, int32 Term)
+	{
+		const int32 V[MarkTerms] = { S.subject_pm, S.face_pm, S.timing_pm, S.focus_pm, S.blur_pm, S.exposure_pm, S.horizon_pm };
+		return V[Term];
+	}
+
+	bool ReadJson(const FString& Path, TSharedPtr<FJsonObject>& Root)
+	{
+		FString Text;
+		if (!FFileHelper::LoadFileToString(Text, *Path))
+		{
+			return false;
+		}
+		const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Text);
+		return FJsonSerializer::Deserialize(Reader, Root) && Root.IsValid();
+	}
+
+	FString AlbumPath()
+	{
+		return FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("album_day01.json"));
+	}
+
 	FString Settings(const ShotResult& S)
 	{
 		return FString::Printf(TEXT("1/%d   f/%.1f   ISO %d   %d mm"), S.shutter_denom, S.aperture_x10 / 10.0, S.iso, S.focal_mm);
@@ -122,10 +147,11 @@ bool UStringerDarkroom::GateUnlocked(FString& OutWhy)
 }
 
 void UStringerDarkroom::Begin(const FString& InRunDir, const FStringerDesk* InDesk, const TArray<FShot>& InShots, bool bInRollLost,
-	bool bInUnlocked, bool bInBot)
+	bool bInUnlocked, bool bInBot, bool bInProofs)
 {
 	RunDir = InRunDir;
-	DevDir = RunDir / TEXT("dev");
+	bProofs = bInProofs && !bInUnlocked;
+	DevDir = RunDir / (bProofs ? TEXT("proof") : TEXT("dev"));
 	Desk = InDesk;
 	Shots = InShots;
 	if (Shots.Num() > RollFrames)
@@ -142,13 +168,17 @@ void UStringerDarkroom::Begin(const FString& InRunDir, const FStringerDesk* InDe
 	}
 	Thumbs.Init(nullptr, RollFrames);
 	Fulls.Init(nullptr, RollFrames);
-	if (!bInUnlocked)
+	if (!bInUnlocked && !bProofs)
 	{
 		Phase = EPhase::Locked;
 		OutcomeText = TEXT("locked");
 		return;
 	}
-	OutcomeText = TEXT("darkroom");
+	OutcomeText = bProofs ? TEXT("marks") : TEXT("darkroom");
+	if (bProofs)
+	{
+		LoadMarks();
+	}
 	StartDevelop();
 }
 
@@ -168,7 +198,7 @@ void UStringerDarkroom::StartDevelop()
 	}
 	const FString Py = Stringer::Arg(TEXT("StringerPython"), TEXT("C:/Python313/python.exe"));    // S1: never `py`
 	const FString Script = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../tools/develop.py"));
-	const FString Params = FString::Printf(TEXT("\"%s\" --play \"%s\""), *Script, *RunDir);
+	const FString Params = FString::Printf(TEXT("\"%s\" --play \"%s\"%s"), *Script, *RunDir, bProofs ? TEXT(" --plain --out proof") : TEXT(""));
 	Proc = FPlatformProcess::CreateProc(*Py, *Params, false, true, true, nullptr, 0, nullptr, nullptr);
 	DevStart = FPlatformTime::Seconds();
 	if (!Proc.IsValid())
@@ -273,10 +303,15 @@ bool UStringerDarkroom::Step(const FStringerKbm& K, const FVector2D& Mouse)
 		}
 		else
 		{
+			BotFrames = 0;
+			if (bProofs)
+			{
+				ToMarks();
+				break;
+			}
 			UE_LOG(LogStringer, Display, TEXT("STRINGER darkroom: contact sheet: %d exposed, %d usable, need %d picks"), Shots.Num(),
 				Usable(), NeedPicks());
 			Phase = EPhase::Sheet;
-			BotFrames = 0;
 		}
 		break;
 	case EPhase::Sheet:
@@ -291,6 +326,9 @@ bool UStringerDarkroom::Step(const FStringerKbm& K, const FVector2D& Mouse)
 			bFinished = true;
 		}
 		break;
+	case EPhase::Marks:
+		StepMarks(K, Mouse);
+		break;
 	case EPhase::Done:
 		break;
 	}
@@ -299,6 +337,190 @@ bool UStringerDarkroom::Step(const FStringerKbm& K, const FVector2D& Mouse)
 		StepBot();
 	}
 	return bFinished;
+}
+
+void UStringerDarkroom::LoadMarks()
+{
+	// Copy and weights are data; a missing file leaves plain labels and equal weights.
+	const FString Data = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../data"));
+	Terms.SetNum(MarkTerms);
+	for (int32 t = 0; t < MarkTerms; ++t)
+	{
+		Terms[t].Label = TermKeys[t];
+	}
+	MarksTitle = TEXT("THE DESK'S MARKS");
+	SlotNames = { TEXT("before"), TEXT("checkpoint"), TEXT("gather"), TEXT("detention"), TEXT("dispersal"), TEXT("aftermath") };
+	TSharedPtr<FJsonObject> Root;
+	if (ReadJson(Data / TEXT("editor/marks01.json"), Root))
+	{
+		Root->TryGetStringField(TEXT("title"), MarksTitle);
+		Root->TryGetStringField(TEXT("empty"), EmptyLine);
+		Root->TryGetStringField(TEXT("lost"), LostLine);
+		Root->TryGetStringField(TEXT("good"), GoodLine);
+		Root->TryGetNumberField(TEXT("good_min"), GoodMin);
+		const TSharedPtr<FJsonObject>* T = nullptr;
+		if (Root->TryGetObjectField(TEXT("terms"), T))
+		{
+			for (int32 t = 0; t < MarkTerms; ++t)
+			{
+				const TSharedPtr<FJsonObject>* One = nullptr;
+				if ((*T)->TryGetObjectField(TermKeys[t], One))
+				{
+					(*One)->TryGetStringField(TEXT("label"), Terms[t].Label);
+					(*One)->TryGetStringField(TEXT("low"), Terms[t].Low);
+				}
+			}
+		}
+		const TArray<TSharedPtr<FJsonValue>>* Names = nullptr;
+		if (Root->TryGetArrayField(TEXT("slots"), Names))
+		{
+			for (int32 i = 0; i < Names->Num() && i < SlotNames.Num(); ++i)
+			{
+				SlotNames[i] = (*Names)[i]->AsString();
+			}
+		}
+	}
+	else
+	{
+		UE_LOG(LogStringer, Warning, TEXT("STRINGER darkroom: no data/editor/marks01.json (marks show plain labels)"));
+	}
+	const TSharedPtr<FJsonObject>* Mix = nullptr;
+	if (ReadJson(Data / TEXT("scoring/weights.json"), Root) && Root->TryGetObjectField(TEXT("mix"), Mix))
+	{
+		for (int32 t = 0; t < MarkTerms; ++t)
+		{
+			const TSharedPtr<FJsonObject>* One = nullptr;
+			if ((*Mix)->TryGetObjectField(TermKeys[t], One))
+			{
+				(*One)->TryGetNumberField(TEXT("value"), Terms[t].Weight);
+			}
+		}
+	}
+}
+
+void UStringerDarkroom::ToMarks()
+{
+	// The shot list: this run's best frame per stage. The album keeps the best score per slot across free-play runs.
+	const int32 N = SlotNames.Num();
+	SlotFrame.Init(-1, N);
+	SlotBest.Init(0, N);
+	BestDay = 0;
+	TSharedPtr<FJsonObject> Album;
+	if (ReadJson(AlbumPath(), Album))
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Best = nullptr;
+		if (Album->TryGetArrayField(TEXT("best"), Best))
+		{
+			for (int32 i = 0; i < Best->Num() && i < N; ++i)
+			{
+				SlotBest[i] = int32((*Best)[i]->AsNumber());
+			}
+		}
+		Album->TryGetNumberField(TEXT("day"), BestDay);
+	}
+	int32 Top = -1;
+	for (int32 i = 0; i < Shots.Num(); ++i)
+	{
+		if (!IsUsable(i))
+		{
+			continue;
+		}
+		const int32 Slot = FMath::Min(int32(Shots[i].S.stage), N - 1);
+		if (SlotFrame[Slot] < 0 || Shots[i].S.score > Shots[SlotFrame[Slot]].S.score)
+		{
+			SlotFrame[Slot] = i;
+		}
+		if (Top < 0 || Shots[i].S.score > Shots[Top].S.score)
+		{
+			Top = i;
+		}
+	}
+	DayTotal = 0;
+	TArray<FString> Rows, NewBest;
+	for (int32 s = 0; s < N; ++s)
+	{
+		const int32 Score = SlotFrame[s] >= 0 ? int32(Shots[SlotFrame[s]].S.score) : 0;
+		DayTotal += Score;
+		Rows.Add(FString::Printf(TEXT("{\"slot\":%d,\"frame\":%d,\"score\":%d}"), s, SlotFrame[s] >= 0 ? SlotFrame[s] + 1 : 0, Score));
+		NewBest.Add(FString::FromInt(FMath::Max(Score, SlotBest[s])));
+	}
+	FFileHelper::SaveStringToFile(FString::Printf(TEXT("{\"total\":%d,\"slots\":[%s]}\n"), DayTotal, *FString::Join(Rows, TEXT(","))),
+		*(RunDir / TEXT("marks.json")));
+	if (!bBot)
+	{
+		FFileHelper::SaveStringToFile(FString::Printf(TEXT("{\"best\":[%s],\"day\":%d}\n"), *FString::Join(NewBest, TEXT(",")),
+			FMath::Max(DayTotal, BestDay)), *AlbumPath());
+	}
+	Hover = Top;
+	Phase = EPhase::Marks;
+	UE_LOG(LogStringer, Display, TEXT("STRINGER darkroom: marks: %d exposed, %d usable, day total %d (best day before %d), top frame %d"),
+		Shots.Num(), Usable(), DayTotal, BestDay, Top + 1);
+}
+
+void UStringerDarkroom::StepMarks(const FStringerKbm& K, const FVector2D& Mouse)
+{
+	for (int32 i = 0; i < CellRects.Num() && i < Shots.Num(); ++i)
+	{
+		if (CellRects[i].IsInside(Mouse))
+		{
+			Hover = i;    // sticky: the last frame pointed at stays in the loupe
+		}
+	}
+	if (bBot)
+	{
+		if (BotFrames == 8)
+		{
+			FScreenshotRequest::RequestScreenshot(RunDir / TEXT("ui_marks.png"), true, false);
+		}
+		if (BotFrames > 20)
+		{
+			bAgain = bBotAgain;
+			bFinished = true;
+		}
+		return;
+	}
+	if (K.Pressed.Contains(EKeys::R))
+	{
+		bAgain = true;
+		bFinished = true;
+	}
+	else if (K.Pressed.Contains(EKeys::Enter) || K.Pressed.Contains(EKeys::Escape))
+	{
+		bFinished = true;
+	}
+}
+
+FString UStringerDarkroom::Remark(int32 Frame) const
+{
+	if (Frame < 0 || Frame >= Shots.Num())
+	{
+		return FString();
+	}
+	if (Lost[Frame])
+	{
+		return LostLine;
+	}
+	const ShotResult& S = Shots[Frame].S;
+	if (S.subject_pm == 0)
+	{
+		return EmptyLine;
+	}
+	if (int32(S.score) >= GoodMin)
+	{
+		return GoodLine;
+	}
+	// The term that cost this frame the most, by the scorer's own weights.
+	int32 Worst = 0, WorstLoss = -1;
+	for (int32 t = 0; t < Terms.Num(); ++t)
+	{
+		const int32 Loss = Terms[t].Weight * (1000 - FMath::Min(TermPm(S, t), 1000));
+		if (Loss > WorstLoss)
+		{
+			WorstLoss = Loss;
+			Worst = t;
+		}
+	}
+	return Terms[Worst].Low;
 }
 
 void UStringerDarkroom::StepSheet(const FStringerKbm& K, const FVector2D& Mouse, bool bPress)
@@ -652,12 +874,15 @@ void UStringerDarkroom::Layout()
 	const float M = 32.f;
 	CellRects.Reset();
 	PickRects.Reset();
-	if (Phase == EPhase::Sheet)
+	if (Phase == EPhase::Sheet || Phase == EPhase::Marks)
 	{
+		// Marks keeps the bottom of the page for the shot list, and the space under the loupe for the breakdown.
+		const bool bMarks = Phase == EPhase::Marks;
+		const float Top = bMarks ? 62.f : 76.f;
 		const float Gap = 6.f, Label = 16.f;
 		float CellW = (W * 0.56f - 5 * Gap) / 6.f;
 		float CellH = CellW * 2.f / 3.f;
-		const float MaxH = (H - 150.f) / 6.f - Label;
+		const float MaxH = (H - (bMarks ? 176.f : 150.f)) / 6.f - Label;
 		if (CellH > MaxH)
 		{
 			CellH = MaxH;
@@ -665,11 +890,11 @@ void UStringerDarkroom::Layout()
 		}
 		for (int32 i = 0; i < RollFrames; ++i)
 		{
-			CellRects.Add(MakeRect(M + (i % 6) * (CellW + Gap), 76.f + (i / 6) * (CellH + Label), CellW, CellH));
+			CellRects.Add(MakeRect(M + (i % 6) * (CellW + Gap), Top + (i / 6) * (CellH + Label), CellW, CellH));
 		}
 		const float X = M + 6 * (CellW + Gap) + M;
 		const float Lw = FMath::Max(100.f, W - X - M);
-		ImageRect = MakeRect(X, 76.f, Lw, FMath::Min(Lw * 2.f / 3.f, H * 0.6f));
+		ImageRect = MakeRect(X, Top, Lw, FMath::Min(Lw * 2.f / 3.f, H * (bMarks ? 0.44f : 0.6f)));
 	}
 	else if (Phase == EPhase::Print || Phase == EPhase::Wire)
 	{
@@ -775,11 +1000,14 @@ void UStringerDarkroom::Draw(AHUD& Hud, float ClipX, float ClipY)
 		DrawCentered(Hud, TEXT("The darkroom opens after G0 is judged."), H * 0.42f + 44.f, Dim, Medium, 1.f);
 		DrawCentered(Hud, TEXT("Press any key to close the day."), H - 60.f, Dim, Small, 1.2f);
 		return;
+	case EPhase::Marks:
+		DrawMarks(Hud);
+		return;
 	case EPhase::Developing:
 	case EPhase::Loading:
 	{
 		const bool bDry = Phase == EPhase::Loading;
-		DrawCentered(Hud, bDry ? TEXT("DRYING PRINTS") : TEXT("DEVELOPING"), H * 0.36f, Ink, Large, 1.f);
+		DrawCentered(Hud, bProofs ? TEXT("PROOFS") : bDry ? TEXT("DRYING PRINTS") : TEXT("DEVELOPING"), H * 0.36f, Ink, Large, 1.f);
 		const int32 LostN = Shots.Num() - DevExpected;
 		DrawCentered(Hud, FString::Printf(TEXT("Roll 1  -  %d exposed%s"), Shots.Num(),
 			LostN > 0 ? *FString::Printf(TEXT(", %d lost"), LostN) : TEXT("")), H * 0.36f + 42.f, Dim, Medium, 1.f);
@@ -955,4 +1183,126 @@ void UStringerDarkroom::Draw(AHUD& Hud, float ClipX, float ClipY)
 		return;
 	}
 	}
+}
+
+void UStringerDarkroom::DrawMarks(AHUD& Hud)
+{
+	UFont* Large = UEngine::GetLargeFont();
+	UFont* Medium = UEngine::GetMediumFont();
+	UFont* Small = UEngine::GetSmallFont();
+	const float M = 32.f;
+	Hud.DrawText(MarksTitle, Ink, M, 20.f, Medium, 1.f);
+	Hud.DrawText(Ending, Dim, M, 42.f, Small, 1.1f);
+	const FString Day = BestDay > 0 ? FString::Printf(TEXT("Day %d     best day %d"), DayTotal, FMath::Max(BestDay, DayTotal))
+		: FString::Printf(TEXT("Day %d"), DayTotal);
+	float Tw = 0.f, Th = 0.f;
+	Hud.GetTextSize(Day, Tw, Th, Medium, 1.f);
+	Hud.DrawText(Day, DayTotal > BestDay && BestDay > 0 ? Pencil : Ink, W - M - Tw, 20.f, Medium, 1.f);
+
+	for (int32 i = 0; i < CellRects.Num(); ++i)
+	{
+		const FBox2D& R = CellRects[i];
+		const FVector2D S = R.GetSize();
+		if (i >= Shots.Num())
+		{
+			Frame(Hud, R, FLinearColor(0.10f, 0.10f, 0.09f, 1.f), 1.f);
+			continue;
+		}
+		if (Lost[i] || !Thumbs[i])
+		{
+			Hud.DrawRect(FLinearColor::Black, R.Min.X, R.Min.Y, S.X, S.Y);
+		}
+		else
+		{
+			Hud.DrawTexture(Thumbs[i], R.Min.X, R.Min.Y, S.X, S.Y, 0, 0, 1, 1, FLinearColor::White, BLEND_Opaque);
+		}
+		const bool bSlot = SlotFrame.Contains(i);
+		Hud.DrawText(FString::Printf(TEXT("%d"), i + 1), Dim, R.Min.X, R.Max.Y + 1.f, Small, 1.f);
+		if (IsUsable(i))
+		{
+			const FString Score = FString::FromInt(int32(Shots[i].S.score));
+			Hud.GetTextSize(Score, Tw, Th, Small, 1.f);
+			Hud.DrawText(Score, bSlot ? Pencil : Ink, R.Max.X - Tw, R.Max.Y + 1.f, Small, 1.f);
+		}
+		if (bSlot)
+		{
+			Frame(Hud, R, Pencil, 2.f);
+		}
+		if (i == Hover)
+		{
+			Frame(Hud, R, Ink, 1.f);
+		}
+	}
+
+	// The loupe and the marks for the frame under it.
+	const float X = ImageRect.Min.X;
+	const float Pw = ImageRect.GetSize().X;
+	float Y = ImageRect.Max.Y + 8.f;
+	if (Hover >= 0 && Hover < Shots.Num())
+	{
+		const ShotResult& S = Shots[Hover].S;
+		if (IsUsable(Hover))
+		{
+			DrawPrint(Hud, Full(Hover), ImageRect, FBox2D(FVector2D(0, 0), FVector2D(1, 1)), 0.f);
+		}
+		else
+		{
+			Hud.DrawRect(FLinearColor::Black, ImageRect.Min.X, ImageRect.Min.Y, Pw, ImageRect.GetSize().Y);
+		}
+		const int32 Slot = FMath::Min(int32(S.stage), SlotNames.Num() - 1);
+		Hud.DrawText(FString::Printf(TEXT("Frame %d     %s     %s"), Hover + 1, *SlotNames[Slot], *Settings(S)), Dim, X, Y, Small, 1.1f);
+		Y += 20.f;
+		if (IsUsable(Hover))
+		{
+			const FString Score = FString::FromInt(int32(S.score));
+			Hud.GetTextSize(Score, Tw, Th, Large, 2.2f);
+			Hud.DrawText(Score, Ink, X, Y, Large, 2.2f);
+			Hud.DrawText(TEXT("of 1000"), Dim, X + Tw + 10.f, Y + Th - 20.f, Small, 1.1f);
+			Y += Th + 6.f;
+			const float Bx = X + 78.f, Bw = FMath::Max(60.f, FMath::Min(240.f, Pw - 130.f));
+			for (int32 t = 0; t < Terms.Num(); ++t)
+			{
+				const int32 Pm = TermPm(S, t);
+				Hud.DrawText(Terms[t].Label, Dim, X, Y, Small, 1.1f);
+				Hud.DrawRect(FLinearColor(0.12f, 0.11f, 0.10f, 1.f), Bx, Y + 5.f, Bw, 6.f);
+				Hud.DrawRect(Pm < 400 ? Pencil : Ink, Bx, Y + 5.f, Bw * FMath::Clamp(Pm / 1000.f, 0.f, 1.f), 6.f);
+				Hud.DrawText(FString::FromInt(Pm / 10), Dim, Bx + Bw + 8.f, Y, Small, 1.1f);
+				Y += 17.f;
+			}
+			Y += 6.f;
+		}
+		DrawWrapped(Hud, Remark(Hover), X, Y, Pw, Ink, Small, 1.25f);
+	}
+	else
+	{
+		Frame(Hud, ImageRect, FLinearColor(0.10f, 0.10f, 0.09f, 1.f), 1.f);
+		Hud.DrawText(Shots.Num() == 0 ? TEXT("You didn't take a frame.") : TEXT("Nothing came back."), Dim, X + 14.f,
+			ImageRect.Min.Y + ImageRect.GetSize().Y * 0.5f - 10.f, Medium, 1.f);
+	}
+
+	// The shot list: one slot per stage.
+	const float Sy = CellRects.Num() > 0 ? CellRects.Last().Max.Y + 22.f : H - 110.f;
+	const float Sw = CellRects.Num() > 5 ? (CellRects[5].Max.X - CellRects[0].Min.X) / SlotNames.Num() : 100.f;
+	for (int32 s = 0; s < SlotNames.Num(); ++s)
+	{
+		const float Sx = M + s * Sw;
+		Hud.DrawText(SlotNames[s], Dim, Sx, Sy, Small, 1.f);
+		if (SlotFrame[s] >= 0)
+		{
+			const int32 Score = int32(Shots[SlotFrame[s]].S.score);
+			const bool bNew = SlotBest[s] > 0 && Score > SlotBest[s];
+			Hud.DrawText(FString::Printf(TEXT("%d"), Score), Ink, Sx, Sy + 15.f, Medium, 1.f);
+			Hud.DrawText(bNew ? FString(TEXT("new best")) : SlotBest[s] > 0 ? FString::Printf(TEXT("best %d"), SlotBest[s])
+				: FString::Printf(TEXT("frame %d"), SlotFrame[s] + 1), bNew ? Pencil : Dim, Sx, Sy + 36.f, Small, 1.f);
+		}
+		else
+		{
+			Hud.DrawText(TEXT("-"), Dim, Sx, Sy + 15.f, Medium, 1.f);
+			if (SlotBest[s] > 0)
+			{
+				Hud.DrawText(FString::Printf(TEXT("best %d"), SlotBest[s]), Dim, Sx, Sy + 36.f, Small, 1.f);
+			}
+		}
+	}
+	Hud.DrawText(TEXT("R: go again.   Enter: close the day.   Point at a frame to see its marks."), Dim, M, H - 30.f, Small, 1.2f);
 }

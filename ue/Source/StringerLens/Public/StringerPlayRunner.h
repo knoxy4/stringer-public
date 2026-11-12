@@ -24,6 +24,8 @@ class USoundWaveProcedural;
 // The M1 loop around it: BRIEF (data/editor/desk01.json, before tick 0) -> play -> day end (day over, extract, hit,
 // Esc): the input log, shots and result are written first, then UStringerDarkroom runs post-sim (develop, contact
 // sheet, wire). N4: the darkroom stays locked unless -StringerDarkroom or docs/GATES.md has no G0 judging left to protect (S18).
+// -StringerProofs (free play): while it's locked the day ends on the desk's marks instead, and R there starts the day again
+// in the same process, into <out>-r<N> (D45).
 UCLASS()
 class STRINGERLENS_API AStringerPlayRunner : public AActor
 {
@@ -91,6 +93,7 @@ private:
 	void TickBrief(AStringerPlayerController& Pc);
 	void TickPost(AStringerPlayerController& Pc);
 	void EnterPost(const FString& Why);
+	void Again();
 	void ViewfinderCheck(const InputFrame& In);
 	void WriteOutputs();
 	void Finish(bool bOk, const FString& Detail);

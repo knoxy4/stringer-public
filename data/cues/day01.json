@@ -3,7 +3,7 @@
   "variants": 3,
   "lead_range_s": [30, 150],
   "cues": [
-    { "id": "radio_checkpoint", "kind": "radio", "stage": "checkpoint", "lead_s": 45, "lead_jitter_s": 10,
+    { "id": "radio_checkpoint", "kind": "radio", "stage": "checkpoint", "lead_s": 30, "lead_jitter_s": 0,
       "lines": ["r_cp_0", "r_cp_1", "r_cp_2"] },
     { "id": "radio_crowd", "kind": "radio", "stage": "gather", "lead_s": 40, "lead_jitter_s": 5,
       "lines": ["r_crowd_0", "r_crowd_1", "r_crowd_2"] },

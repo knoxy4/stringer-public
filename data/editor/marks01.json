@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "_doc": "The desk's marks for day01: what the editor says about each frame after the day (D45). Knox owns every word here; the L1 shell only reads it. All copy below is placeholder. terms: one per ShotResult breakdown term; 'low' is said when that term cost the frame the most. slots: the shot list, one per stage in data/events order with 'before anything happens' first.",
+  "_knox": "placeholder — Knox writes the real copy",
+  "title": "THE DESK'S MARKS",
+  "terms": {
+    "subject":  { "label": "Size",     "low": "Too far away. Nobody in it is big enough to matter." },
+    "face":     { "label": "Facing",   "low": "Backs of heads. Get round the front." },
+    "timing":   { "label": "Moment",   "low": "Nothing was happening yet." },
+    "focus":    { "label": "Focus",    "low": "Soft. Your subject isn't sharp." },
+    "blur":     { "label": "Motion",   "low": "Smeared. Faster shutter, or hold still." },
+    "exposure": { "label": "Exposure", "low": "The negative is too thin or too dense." },
+    "horizon":  { "label": "Level",    "low": "Crooked." }
+  },
+  "empty": "Nobody is in it.",
+  "lost": "Film lost.",
+  "good_min": 600,
+  "good": "That one runs.",
+  "slots": ["Quiet street", "Checkpoint", "Crowd", "Detention", "Gunfire", "Aftermath"]
+}

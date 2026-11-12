@@ -9,7 +9,9 @@ From a prompt outside the Claude app: `tools\play.cmd -Seed 7` (default 1; court
 If a CAGED -game run holds the GPU, wait: two games on the card ruin the feel.
 
 ## How a day goes
-You start on the red pad at the safehouse, with one roll and 15 minutes on the clock. The brief says what the desk wants. Hold Tab for the map. The first thing happens about 2 minutes in, the worst about 8 minutes in, so a roll spent early is gone when it counts. Get back to the red pad and press Enter, or stay out until the clock runs out.
+You start on the red pad at the safehouse, with one roll and 8 minutes 15 seconds on the clock. The brief says what the desk wants. Hold Tab for the map. The radio opens the day, the checkpoint goes up 35 seconds in, and the worst comes between 3:45 and 5:45 depending on the seed (3:45 on seed 1), so a roll spent early is gone when it counts. Get back to the red pad and press Enter, or stay out until the clock runs out.
+
+Then the desk marks your roll (D45). You see every frame as a plain proof, its score out of 1000, what earned and cost it (size, facing, moment, focus, motion, exposure, level) and one remark from the editor. Under the sheet is the shot list: your best frame for each stage of the day, added up as the day's score, with your best ever beside it. Press R to go again at once on the same day, or Enter to close. The same seed is the same day every time, so you can learn it.
 
 ## Controls
 | Key | Does |
@@ -30,6 +32,7 @@ You start on the red pad at the safehouse, with one roll and 15 minutes on the c
 | Enter | extract, within 3 m of the safehouse on the street (ends the day). It doesn't move you there |
 | Tab (hold) | map and keys. The day keeps running |
 | Esc | end the day here |
+| R (on the desk's marks) | the same day again, at once |
 
 ## What the screen tells you
 - **Every frame:** a blackout and a shutter click. The number bottom left is frames left. There is still no preview.
@@ -44,7 +47,7 @@ You start on the red pad at the safehouse, with one roll and 15 minutes on the c
 - **Crowd:** no caption. You read it by watching people move.
 
 ## What a session is for (before G0 is judged)
-The darkroom stays locked until G0 passes, or fails a second time (the look must not be seen before the kill test, S18). `tools\play.cmd -Darkroom` opens it anyway, and that can't be undone for the judging ahead. So these sessions test **the street, not the photo**:
+The darkroom stays locked until G0 passes, or fails a second time (the look must not be seen before the kill test, S18). `tools\play.cmd -Darkroom` opens it anyway, and that can't be undone for the judging ahead. The desk's marks don't break that: proofs are the plain game render you already saw through the viewfinder, with no film look, and a proof doesn't show an exposure mistake the way a print will. Once the darkroom opens, a day ends in the darkroom and the wire instead; the marks don't follow it there yet. So these sessions test **the street and the loop, not the photo**:
 1. Can you read where the detention will happen from the radio and the crowd, 60 s out?
 2. Does getting close feel dangerous: militia eyeline, detention, stray fire?
 3. Does the camera fight you the right amount: 1/30 handheld should wander, 1/500 should hold?
@@ -53,9 +56,10 @@ The darkroom stays locked until G0 passes, or fails a second time (the look must
 ## After each session, write 4 lines in docs\PLAYLOG.md
     YYYY-MM-DD seed N | read the site? y/n at ~T-60 | felt danger? 1-5 | camera fight: too loose / right / too stiff | one sentence, gut
 
-Not judging, just logging. Spec tunes sway, inertia and cues from these. When the game closes, the launcher copies the run's logs into `runs\play\<stamp>\`. Commit that folder: it's the only backed-up copy, and any session can be replayed exactly from it.
+Not judging, just logging. Spec tunes sway, inertia and cues from these. When the game closes, the launcher copies the run's logs into `runs\play\<stamp>\`, and each further go from R into `runs\play\<stamp>-r<N>\`. Commit that folder: it's the only backed-up copy, and any session can be replayed exactly from it.
 
 ## Known rough edges
+- The marks screen is new: its layout, the editor's remarks and the shot list's names are Spec's placeholders (`data\editor\marks01.json`). Your best scores live in `ue\Saved\album_day01.json`, which isn't in git; delete it to start over.
 - The street HUD is new: layout, sizes and the detection bar are first guesses. Say what's off. Its key lines and prompts are Spec's placeholder copy.
 - Every press still stalls the game while the frame is captured (about 0.2 s at 1/250, longer at slow shutters; board Q6).
 - The shutter click is synthesized, and the only sound in the game.

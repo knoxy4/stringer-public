@@ -1,16 +1,16 @@
 {
   "day": "day01",
   "note": "Times are seconds from day start (30 Hz). Per seed one jitter J in [-jitter_s, +jitter_s] is drawn; each stage shifts by J * jitter_pm / 1000. moment_pm feeds the scorer's timing term.",
-  "duration_s": 900,
+  "duration_s": 495,
   "scene_ev_milli": 15000,
   "pre_moment_pm": 50,
   "jitter_s": 60,
   "stages": [
-    { "id": "checkpoint", "t_s": 120, "jitter_pm": 0,    "moment_pm": 200 },
-    { "id": "gather",     "t_s": 300, "jitter_pm": 500,  "moment_pm": 300 },
-    { "id": "detention",  "t_s": 480, "jitter_pm": 1000, "moment_pm": 600 },
-    { "id": "dispersal",  "t_s": 540, "jitter_pm": 1000, "moment_pm": 800 },
-    { "id": "aftermath",  "t_s": 600, "jitter_pm": 1000, "moment_pm": 500 }
+    { "id": "checkpoint", "t_s": 35,  "jitter_pm": 0,    "moment_pm": 200 },
+    { "id": "gather",     "t_s": 135, "jitter_pm": 1000, "moment_pm": 300 },
+    { "id": "detention",  "t_s": 285, "jitter_pm": 1000, "moment_pm": 600 },
+    { "id": "dispersal",  "t_s": 345, "jitter_pm": 1000, "moment_pm": 800 },
+    { "id": "aftermath",  "t_s": 390, "jitter_pm": 1000, "moment_pm": 500 }
   ],
   "detention": {
     "stage": "detention",

@@ -48,6 +48,7 @@ param(
     [ValidateSet('g2', 'g2r1', 'g2r2')][string]$SeedSet = 'g2',   # play -G2: which sealed set (retune cycles get fresh seeds)
     [int]$Slot = 0,                # play -Gate g4|g6: sealed seed i of that gate (never printed)
     [switch]$G2Prompt,             # playbot: turn the G2 prompt on (agent test of the prompt and marker path)
+    [switch]$Again,                # playbot: press R on the desk's marks once, so the day runs twice in one process
     [switch]$Tour,                 # playbot: burn the roll, door, roof and back, home, Enter, with a vf_t screenshot at each prompt
     [switch]$Smoke,                # perfaudit: outside Window B, and not a timing
     [string[]]$Only = @()          # perfaudit: just these settings. cast: these presets
@@ -82,14 +83,19 @@ if ($Mode -eq 'play') {
         if ($LASTEXITCODE -ne 0) { throw "play: no sealed $Gate seed $Slot (tools\g2_seal.py seal --gate $Gate, then commit its commitment.txt)" }
         $Keep = @{ Gate = $Gate; Name = "run$Slot-$Stamp" }
     }
-    if ($Darkroom -and $Keep.Gate -eq 'play') { $Extra += ' -StringerDarkroom' }
+    if ($Keep.Gate -eq 'play') { $Extra += ' -StringerProofs' + $(if ($Darkroom) { ' -StringerDarkroom' } else { '' }) }
     $A = "`"$Proj`" $Block -game -windowed -StringerPlay -StringerSimSeed=$Seed$T$Extra -StringerOut=`"$Dir`""
     $proc = Start-Process "$Bin\UnrealEditor.exe" -ArgumentList $A -WorkingDirectory $Repo -PassThru
     $what = if ($G2 -gt 0) { "G2 run $G2 (seed sealed)" } elseif ($Gate -ne 'play') { "$Gate run $Slot (seed sealed)" } else { "seed $Seed" }
     "play: started ($what), output $Dir. This window waits for the game, then keeps the run's evidence."
     $proc.WaitForExit()
-    if (Test-Path "$Dir\input.jsonl") { & "$PSScriptRoot\keep_run.ps1" -Run $Dir @Keep }
-    else { "play: no input.jsonl in $Dir (quit before the day started?); nothing kept" }
+    # R on the marks screen runs the day again into <dir>-r<N>: keep every go.
+    $Goes = @(Get-ChildItem (Split-Path $Dir) -Directory -Filter "$Stamp*" | Where-Object { Test-Path (Join-Path $_.FullName 'input.jsonl') })
+    if ($Goes.Count -eq 0) { "play: no input.jsonl in $Dir (quit before the day started?); nothing kept" }
+    foreach ($g in $Goes) {
+        if ($g.Name -eq $Stamp) { & "$PSScriptRoot\keep_run.ps1" -Run $g.FullName @Keep }
+        else { & "$PSScriptRoot\keep_run.ps1" -Run $g.FullName -Gate $Keep.Gate }
+    }
     exit 0
 }
 switch ($Mode) {
@@ -112,7 +118,7 @@ switch ($Mode) {
                   if ($Ticks -le 0) { $Ticks = 5400 }
                   $Dir = "$Repo\_scratch\playbot\$Stamp"
                   $Args_ = ($Game -replace [regex]::Escape($Map), $Block) -replace '-fps=240', '-fps=30'
-                  $Args_ = "$Args_ -StringerPlay -StringerPlayBot -StringerSimSeed=$Seed -StringerSimTicks=$($Ticks + 30) -StringerOut=`"$Dir`"" + $(if ($Darkroom) { ' -StringerDarkroom' } else { '' }) + $(if ($G2Prompt) { ' -StringerG2' } else { '' }) + $(if ($Tour) { ' -StringerBotTour' } else { '' }) }
+                  $Args_ = "$Args_ -StringerPlay -StringerPlayBot -StringerSimSeed=$Seed -StringerSimTicks=$($Ticks + 30) -StringerOut=`"$Dir`"" + $(if ($Darkroom) { ' -StringerDarkroom' } else { '' }) + $(if ($G2Prompt) { ' -StringerG2' } else { '' }) + $(if ($Tour) { ' -StringerBotTour' } else { '' }) + ' -StringerProofs' + $(if ($Again) { ' -StringerBotAgain' } else { '' }) }
     'block01'   { $Exe = "$Bin\UnrealEditor-Cmd.exe"; $Kind = 'editor'; $Est = 6
                   $Args_ = "`"$Proj`" -run=pythonscript -script=`"$Repo/ue/Scripts/build_block01.py`" -unattended -nosplash -nullrhi -abslog=`"$Log`"" }
     'greybox'   { $Exe = "$Bin\UnrealEditor-Cmd.exe"; $Kind = 'editor'; $Est = 6

@@ -63,8 +63,9 @@ bool UStringerPuppetSync::Init()
 
 void UStringerPuppetSync::Sync(const AgentPose* Poses, int32 Count)
 {
-	static USkeletalMesh* Manny = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"));
-	static USkeletalMesh* Quinn = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple"));
+	// Not static: a level reload collects the meshes, and a pointer kept across it dangles.
+	USkeletalMesh* Manny = nullptr;
+	USkeletalMesh* Quinn = nullptr;
 	for (int32 i = 0; i < Count; ++i)
 	{
 		const AgentPose& P = Poses[i];
@@ -73,6 +74,11 @@ void UStringerPuppetSync::Sync(const AgentPose* Poses, int32 Count)
 			FActorSpawnParameters Params;
 			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 			AStringerLookWalker* W = GetWorld()->SpawnActor<AStringerLookWalker>(AStringerLookWalker::StaticClass(), FTransform::Identity, Params);
+			if (!Manny)
+			{
+				Manny = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"));
+				Quinn = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple"));
+			}
 			W->Mesh->SetSkeletalMeshAsset((P.faction == STRINGER_FACTION_CROWD && (P.id & 1)) ? Quinn : Manny);
 			if (FactionMaterial.IsValidIndex(P.faction) && FactionMaterial[P.faction])
 			{

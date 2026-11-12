@@ -4,6 +4,8 @@ Stills:  C:/Python313/python.exe tools/develop.py <shots_dir>          -> <dir>/
 Clip:    C:/Python313/python.exe tools/develop.py <clip_dir> --clip    -> <dir>/dev/clip_####.png + <dir>/clip.mp4
 Play:    C:/Python313/python.exe tools/develop.py <run_dir> --play    -> <dir>/dev/shot_NN.png + shot_NN_t.png (thumb)
          (the darkroom calls this out of process; frames whose final ShotResult has the LOST flag are not developed)
+Proofs:  ... --play --plain --out proof    -> the same files as the plain game render, with no film look. The desk's marks
+         screen shows these while the darkroom is locked: they show what the viewfinder showed, nothing more (D45).
 
 The develop is the photograph: meter, B&W (Tri-X-ish spectral mix), halation, film curve with crushed blacks,
 vignette, ISO-scaled grain. Deterministic: grain is seeded from the frame name. Tunable without recompiling or
@@ -128,7 +130,7 @@ def _save_png(img: Image.Image, path: Path) -> None:
     tmp.replace(path)
 
 
-def develop_play(src: Path, dev: Path) -> int:
+def develop_play(src: Path, dev: Path, plain: bool = False) -> int:
     shots = json.loads((src / "shots.json").read_text())
     keep = [s for s in shots if not (s["flags"] & SHOT_LOST)]
     lost = [s["shot_id"] for s in shots if s["flags"] & SHOT_LOST]
@@ -141,7 +143,8 @@ def develop_play(src: Path, dev: Path) -> int:
                 missing.append(s["shot_id"])
                 print(f"missing {name}.pfm", file=log, flush=True)
                 continue
-            img = Image.fromarray(develop(read_pfm(pfm), s["iso"], name)).convert("RGB")   # RGB: UE imports grey as R8
+            rgb = read_pfm(pfm)
+            img = Image.fromarray(raw_view(rgb) if plain else develop(rgb, s["iso"], name)).convert("RGB")   # RGB: UE imports grey as R8
             _save_png(img, dev / f"{name}.png")
             _save_png(img.resize((img.width // THUMB_DIV, img.height // THUMB_DIV), Image.LANCZOS), dev / f"{name}_t.png")
             done.append(s["shot_id"])
@@ -158,6 +161,7 @@ def main() -> int:
     ap.add_argument("--set", action="append", default=[], metavar="DIAL=VALUE", help="override a dial, e.g. SPREAD=2.2")
     ap.add_argument("--out", default="dev", help="output subdir (sweeps write side by side)")
     ap.add_argument("--play", action="store_true", help="a play/playbot run dir: shots.json + shot_NN.pfm")
+    ap.add_argument("--plain", action="store_true", help="with --play: proofs, the plain game render with no film look")
     args = ap.parse_args()
     for kv in args.set:
         k, v = kv.split("=", 1)
@@ -169,7 +173,7 @@ def main() -> int:
     dev.mkdir(exist_ok=True)
 
     if args.play:
-        return develop_play(src, dev)
+        return develop_play(src, dev, args.plain)
 
     if args.clip:
         frames = sorted(src.glob("clip_*.pfm"))
