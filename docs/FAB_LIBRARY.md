@@ -4,6 +4,32 @@
 
 **Terms, from fab.com/eula.** Most items offer a free Personal tier, open while you've made under $100,000 in the last 12 months in the digital content industry. "NoAI" means no use in datasets for generative AI, in developing it, or as training input. The EULA says tools that only arrange existing content without creating new content aren't generative AI programs, so my reading is that importing, retargeting and placing these is fine, and that sending frames to the grader isn't training. That's my reading of the text, not legal advice. Three items are flagged AI-generated and are skipped.
 
+## On disk and unused, by what the game lacks today (2026-11-12)
+
+Knox: "check my entire fab library and look for things we can import to this poroject". The live library at fab.com needs his Epic sign-in, which Spec can't do, so this pass is the disk: `ue\Content` here, CAGED's `ue\Content` (the source D33 already copies from), and the launcher's cache (22 listings, all MetaHuman clothes, grooms and presets already mapped below, plus Game Animation Sample and a stats plugin). Anything he added to the library after 10-30 and hasn't downloaded isn't in it. Names and counts are read from the files; no clip was watched and no sound was heard.
+
+| The game lacks | On disk | Where | Catch |
+|---|---|---|---|
+| Hands up, pleading, kneeling, the wounded | Dramatic Death, all 11 takes, **already retargeted to the MetaHuman skeleton** | CAGED `Fab/Retargeted/DramaticDeath` | Long takes named by number; the take table below says which is which. Take 04 is standing fear, 08 opens on one knee, 06 pleads then drops. CC-BY credit line |
+| Kneel | `kneel_down_and_dead_v1`, retargeted | CAGED `Fab/Retargeted/Shopee` | One clip: kneels, then dies. The kneel is the first part |
+| Fleeing | `run_like_hell`, `sprinting_forward`, retargeted | CAGED `Fab/Retargeted/Shopee` | Replaces the jog the crowd flees on now |
+| Dead and dying | `dying_2`, `lying_on_the_floor`, `stabbed`, `Downed_Idle_R`, retargeted | CAGED `Fab/Retargeted/Shopee`, `Animcast/FreeLib` | Unseen |
+| Cower | `Crouch_Idle`, retargeted | CAGED `Fab/Retargeted/Animcast/FreeLib` | A crouch, not a flinch |
+| Wounded walking | `Unarmed_Injured_Idle_01`, `Unarmed_Injured_Walk_F_Loop`, retargeted | CAGED `Fab/Retargeted/Animcast/SampleAnim` | This is the Gamma Studio pack D42 listed as left out: CAGED has it |
+| The detention itself | `soldier_interrogate_someone`, retargeted | CAGED `Fab/Retargeted/Shopee` | Unseen; may be a two-person scene with one side missing |
+| Footsteps | 224 sneaker-on-concrete steps, 13 hand, 9 body falls, with MetaSound presets | CAGED `Audio/Foley` (12 MB) | Epic's Game Animation Sample foley |
+| Fire sound | 6 fire loops | CAGED `Vefects/Free_Fire/Shared/Audio` | Comes with the Perfect Fire effects D42 listed as left out |
+| Explosions | 24 Starter Content sounds | here, `StarterContent/Audio` | Already in the project, unused |
+| A checkpoint that looks like one | Roadblocks (5), a traffic barrier, a construction fence, pylons, a freight container, a dumpster, concrete pipes, cinder stacks, tarps | CAGED `Construction_VOL1` (596 MB) | Modern construction site; pick the plain ones |
+| Barriers and war litter | Concrete barriers (3), anti-tank hedgehogs (2), barrels, gas tanks, garbage piles, hanging cloth and rope, bunks | CAGED `FreeWastelandProps_Meshingun` (3.0 GB) | Copy only the meshes used |
+| War-damaged buildings | Unfinished Building: 381 assets | CAGED `Scene_UnfinishedBuilding` (3.1 GB) | D42 listed it as left out: CAGED has it. Could replace solid boxes with shells you can see into |
+| A rifle that is one | `SM_KA47`, `SM_KA74U` | here, `FPS_Weapon_Bundle` | Static versions exist, so they can ride the hand like the stand-in does |
+| Headgear | `SM_MilitaryHat` | here, `Military_Hat` | A hat, 21,700 tris. Still no helmet anywhere |
+| Barrels, crates, cones | Industry Props 6, Traffic Sign Pack | here | Already in the project, unused |
+| Blood on the ground | Blood Decals, Realistic Starter VFX (blood splat, surface hits) | here | Waits on the gore system |
+
+**Still nowhere on disk:** a military helmet, a truck or any period vehicle, sandbags and barbed wire, gunshot recordings, a crowd's murmur, women's voices, carrying or dragging a body, treating a casualty.
+
 ## In the project so far (2026-10-31, 05:40)
 
 All of it loaded in a commandlet (a sample of each type per folder), and the selftest and bench still pass. Nothing is used yet. No clip has been retargeted, no outfit has been tried on a preset, and nobody has watched a clip.
