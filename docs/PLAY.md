@@ -42,7 +42,7 @@ Then the desk marks your roll (D45). You see every frame as a plain proof, its s
 - **Map:** streets, buildings, you and your heading, the safehouse, the checkpoint, the door and stairs of the tall building. It never shows where the detention will be.
 - **Radio and vehicles:** subtitles at the bottom ("RADIO …" for 4 s). Line text comes from `data\cues\lines_day01.json`; a line without text shows its id in brackets.
 - **Gunfire:** a short flash plus "[gunfire]", and now a burst you can hear.
-- **Sound (D47):** bursts, the radio keying up, the truck, and people crying out when the firing starts. The first three are synthesized stand-ins and the cries are from an owned voice pack. None of it comes from a direction yet, and nobody has heard it: bot runs are silent.
+- **Sound (D47, D50):** bursts, the radio keying up, the truck, wind, and people crying out when the firing starts. The shots are recorded pistol shots pitched down, the wind is a recorded loop, the radio and truck are synthesized stand-ins and the cries are from an owned voice pack. None of it comes from a direction yet, and nobody has heard it: bot runs are silent.
 - **Detention:** the screen dims while they search you and says where the roll is hidden, then whether they found it.
 - **Being watched:** a thin bar along the top edge fills as the militia's attention on you builds. All day they mind anyone within 8 m in front of them: standing 4 m away gets you searched in about 7 seconds, crouching in about 13. Step back, break their line of sight or get behind them and it drains. During the detention itself they watch the whole street out to 50 m, much faster. A search holds you for 20 seconds and can cost you the roll, and it only happens once a day.
 - **Crowd:** no caption. You read it by watching people move.
@@ -70,7 +70,7 @@ Not judging, just logging. Spec tunes sway, inertia and cues from these. When th
 - The shutter click and the street's sounds are synthesized or borrowed, and flat: no direction, no distance.
 - Inside the tall building the walls are see-through from within: the buildings are still solid boxes with surfaces on them.
 - The people are Epic's preset MetaHumans in the Fab shirt, jeans and boots (D48). Soldiers wear olive, a low dome for a helmet and carry a rifle; militia carry a rifle in a civilian shirt. Walk, jog, rifle walk and aim are real clips. Cowering is a crouch; kneeling is a pose on one knee with the hands clasped; hands up is a pleading pose with the arms out, not raised; the fall and the body on the ground are a mocap death (D49). Carrying walks, and nobody has seen the hands-up pose in the game yet.
-- The checkpoint has roadblocks, a barrier, cones, a drum and a pallet. They're a modern construction set, bright orange in colour.
+- The checkpoint has a boom gate (raised), roadblocks, a barrier, cones, a drum and a pallet. The lane has two skips, a fence and a container; the tall building's door has a meter and a lamp; the two widest roofs carry plant. They're a modern construction set, bright orange in colour.
 - The helmet is a squashed ball and reads as a beret. The truck is a dark box, and people can stand half inside it: the sim doesn't keep them off vehicles.
 - You hear your own footsteps now, like the rest of the sound unheard by anyone yet. The boots have blue laces in the colour proofs.
 - Rubble, weeds, poles and wires are for the eye only: people walk through a rubble pile.

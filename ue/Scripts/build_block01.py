@@ -164,6 +164,76 @@ def checkpoint(m):
     prop("SM_woodenpalette_01", cx + 720, cy + 760, 35)
 
 
+def fit(asset, x, y, yaw, size_cm, z=0.0, label=None):
+    """Place a Fab mesh so its longest side is size_cm (None = as imported) and it stands on z. Fab's FBX imports come in
+    any unit and with any pivot, so both are read off the mesh's bounds, never assumed."""
+    mesh = unreal.load_asset(asset)
+    if not mesh:
+        G.log("missing " + asset)
+        return None
+    skeletal = isinstance(mesh, unreal.SkeletalMesh)
+    b = mesh.get_bounds()
+    ext, org = b.box_extent, b.origin
+    longest = 2.0 * max(ext.x, ext.y, ext.z, 0.01)
+    G.log(f"fit {asset.rsplit('/', 1)[-1]}: native {2 * ext.x:.0f} x {2 * ext.y:.0f} x {2 * ext.z:.0f}, to {size_cm or longest:.0f}")
+    s = (size_cm or longest) / longest
+    a = D.eas.spawn_actor_from_class(unreal.SkeletalMeshActor if skeletal else unreal.StaticMeshActor,
+                                     unreal.Vector(x, y, z - (org.z - ext.z) * s), unreal.Rotator(0, 0, yaw))
+    if skeletal:
+        try:
+            a.skeletal_mesh_component.set_skinned_asset_and_update(mesh)
+        except AttributeError:
+            a.skeletal_mesh_component.set_editor_property("skeletal_mesh_asset", mesh)
+    else:
+        a.static_mesh_component.set_static_mesh(mesh)
+    a.set_actor_scale3d(unreal.Vector(s, s, s))
+    if label:
+        a.set_actor_label(label)
+    return a
+
+
+def fab_props(m):
+    """Knox's 11-12 Fab downloads (D50): a boom gate at the checkpoint, plant on the roofs, a fence, skips and a container
+    in the lane, a meter and a lamp by the tall building's door. Visual only."""
+    F = "/Game/Fab/"
+    cx, cy = m["zones"]["checkpoint"]
+    fit(F + "Railway_Barrier_Industrial_Rigged_Prop/railwaybarrier/SkeletalMeshes/railwaybarrier", cx - 980, cy - 560, 0, 520, label="checkpoint_boom_gate")
+    lane = next(s for s in m["streets"] if s["name"] == "lane")["rect_cm"]
+    for k in range(4):      # a panel is 529 cm long on its own Y, so it's turned to run along the lane
+        fit(F + "Chain_Link_Fence/chain_link_fence/StaticMeshes/chain_link_fence", lane[0] + 4300 + k * 529, lane[1] - 30, 90, None, label="lane_fence")
+    fit(F + "Dumpster/dumpster/StaticMeshes/dumpster", lane[0] + 900, lane[3] + 120, 0, 190, label="lane_dumpster")
+    fit(F + "Lowpoly_Large_Garbage_Container/lowpoly_large_garbage_container/StaticMeshes/lowpoly_large_garbage_container", lane[0] + 2600, lane[3] + 130, 8, 200,
+        label="lane_garbage_container")
+    fit(F + "Rigged_Cargo_Container_Red_PBR/rigged_cargo_container", lane[0] + 7200, lane[1] - 200, 4, 610, label="lane_cargo_container")
+    door = next(l for l in m["links"] if l["kind"] == "door")["a_pos"]
+    face = next(b for b in m["buildings"] if b["name"] == "b1_fourstorey")["rect_cm"][1]
+    fit(F + "Electric_meter/electric_meter/StaticMeshes/electric_meter", door[0] + 260, face - 12, 180, 190, z=20, label="b1_meter")
+    fit(F + "External_Classic_Light/external_classic_light/StaticMeshes/external_classic_light", door[0], face - 14, 180, 38, z=290, label="b1_door_lamp")
+    # Roof plant: whichever of the 165 meshes are a sensible size for a roof, a few to each building.
+    reg = unreal.AssetRegistryHelpers.get_asset_registry()
+    found = reg.get_assets_by_path(F + "ventilation_and_roof_components_-_165_items", recursive=True)
+    roofs = sorted(str(a.package_name) for a in found if str(a.asset_class_path.asset_name) == "StaticMesh")
+    placed = 0
+    if len(roofs) == 1:
+        # The pack is one mesh holding all 165 pieces laid out together: it goes on the two widest roofs as a field of plant.
+        wide = sorted(m["buildings"], key=lambda b: -min(b["rect_cm"][2] - b["rect_cm"][0], b["rect_cm"][3] - b["rect_cm"][1]))[:2]
+        for b in wide:
+            x0, y0, x1, y1 = b["rect_cm"]
+            if fit(roofs[0], (x0 + x1) / 2, (y0 + y1) / 2, 0, None, z=b["height_cm"] + 3, label=b["name"] + "_roof_plant"):
+                placed += 1
+        roofs = []
+    for b in m["buildings"]:
+        x0, y0, x1, y1 = b["rect_cm"]
+        if not roofs or min(x1 - x0, y1 - y0) < 900:
+            continue
+        for _ in range(4 if (x1 - x0) * (y1 - y0) > 1.2e7 else 2):
+            path = DRESS.choice(roofs)
+            if fit(path, DRESS.uniform(x0 + 300, x1 - 300), DRESS.uniform(y0 + 300, y1 - 300), DRESS.choice((0, 90, 180, 270)),
+                   DRESS.uniform(140, 260), z=b["height_cm"] + 3, label=b["name"] + "_roof_plant"):
+                placed += 1
+    G.log(f"fab props: {len(roofs)} roof meshes found, {placed} placed")
+
+
 def main():
     with open(MAP, encoding="utf-8") as f:
         m = json.load(f)
@@ -190,6 +260,7 @@ def main():
     markers(flat, m)
     litter(mats, m)
     checkpoint(m)
+    fab_props(m)
     for name, p in m.get("zones", {}).items():
         tp = G.eas.spawn_actor_from_class(unreal.TargetPoint, unreal.Vector(p[0], p[1], 0))
         tp.set_actor_label(f"zone_{name}")

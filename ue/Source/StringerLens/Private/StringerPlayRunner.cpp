@@ -366,6 +366,19 @@ void AStringerPlayRunner::StreetSound(const StepOut& Out)
 	const FVector2D Here(Out.player_x, Out.player_y);
 	if (StepRun < 0.0)
 	{
+		// Recorded shots and a wind bed from the packs Knox added on 11-12. Pistols pitched down stand in for rifles.
+		for (int32 i = 1; i <= 6; ++i)
+		{
+			const FString Name = FString::Printf(TEXT("SQ_%02d_Pistol_Type%d_Fire_Cue"), i, i);
+			if (USoundBase* Shot = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/MW_Pistol_SK/CUE/Fire/%s.%s"), *Name, *Name)))
+			{
+				ShotCues.Add(Shot);
+			}
+		}
+		if (USoundBase* Wind = LoadObject<USoundBase>(nullptr, TEXT("/Game/Free_Sounds_Pack/cue/Ambient_Wind_Loop_1_Cue.Ambient_Wind_Loop_1_Cue")))
+		{
+			UGameplayStatics::SpawnSound2D(this, Wind, 0.3f);
+		}
 		for (int32 i = 1; i <= 30; ++i)
 		{
 			const FString Name = FString::Printf(TEXT("Foley_fs_1p_sneaker_concrete_walk_%02d"), i);
@@ -411,7 +424,19 @@ void AStringerPlayRunner::StreetSound(const StepOut& Out)
 			NextScreamTick = Tick30 + 8;
 		}
 		LastGunTick = Tick30;
-		PlayPcm(StreetPcm[Gun], 1.f);
+		if (ShotCues.Num() > 0)
+		{
+			ShotsDue.Append({ Tick30, Tick30 + 3, Tick30 + 7 });    // three rounds, as the synthesized burst had
+		}
+		else
+		{
+			PlayPcm(StreetPcm[Gun], 1.f);
+		}
+	}
+	while (ShotsDue.Num() > 0 && ShotsDue[0] <= Tick30)
+	{
+		ShotsDue.RemoveAt(0);
+		UGameplayStatics::PlaySound2D(this, ShotCues[FMath::RandHelper(ShotCues.Num())], 0.9f, FMath::FRandRange(0.78f, 0.86f));
 	}
 	if (ScreamsLeft > 0 && Tick30 >= NextScreamTick)
 	{

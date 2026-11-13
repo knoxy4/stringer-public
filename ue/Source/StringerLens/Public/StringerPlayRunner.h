@@ -61,6 +61,10 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<USoundBase>> StepWaves;    // the photographer's own footsteps on concrete (Epic's sample foley, D49)
 
+	UPROPERTY()
+	TArray<TObjectPtr<USoundBase>> ShotCues;     // recorded shots (Modern Pistols SFX, D50); empty = the synthesized burst
+
+	TArray<uint32> ShotsDue;      // ticks at which the rounds of a burst sound
 	FVector2D LastStepAt = FVector2D::ZeroVector;
 	double StepRun = -1.0;        // cm walked since the last footstep; negative until the first tick
 	TArray<uint8> ShutterPcm;
