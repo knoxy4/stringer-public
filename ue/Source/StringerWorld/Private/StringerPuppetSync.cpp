@@ -140,7 +140,7 @@ AStaticMeshActor* UStringerPuppetSync::SpawnVehicle()
 	C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
 	C->SetMaterial(0, Asset<UMaterialInterface>(TEXT("M_Helmet")));
 	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	V->SetActorScale3D(FVector(6.4, 2.4, 2.5));
+	V->SetActorScale3D(FVector(4.4, 2.1, 2.4));    // short: the sim gives a vehicle a 1.2 m radius and people stand right beside it
 	return V;
 }
 
@@ -161,7 +161,7 @@ void UStringerPuppetSync::Sync(const AgentPose* Poses, int32 Count)
 		if (AStaticMeshActor* V = Vehicles[i])
 		{
 			V->SetActorHiddenInGame(!bActive);
-			V->SetActorLocationAndRotation(FVector(P.x, P.y, P.z + 135.0), Facing);
+			V->SetActorLocationAndRotation(FVector(P.x, P.y, P.z + 130.0), Facing);
 			continue;
 		}
 		AStringerLookWalker* W = Puppets[i];
