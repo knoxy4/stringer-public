@@ -221,7 +221,17 @@ def materials():
     return out
 
 
+# Where "along the street" and "out from the wall" point in the world: (origin x, origin y, degrees). None = along X, out
+# on Y, as the G0 street is built. A block with walls facing four ways sets this per wall and calls the same helpers.
+FRAME = None
+
+
 def place(mesh, mat, center, scale, pitch=0.0, yaw=0.0, roll=0.0):
+    if FRAME:
+        ox, oy, deg = FRAME
+        c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+        center = (ox + center[0] * c - center[1] * s, oy + center[0] * s + center[1] * c, center[2])
+        yaw += deg
     a = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(*center), unreal.Rotator(roll, pitch, yaw))
     c = a.static_mesh_component
     c.set_static_mesh(mesh)
@@ -281,14 +291,19 @@ def window(M, yw, n, x0, x1, z0, z1, t):
         wbox(M["frame"], xc, yw - n * 20, z, w, 6, 5)
 
 
-def facade(M, mat, yw, n, x0, x1, h, bay=340, shops=("shut", "dark"), balconies=False, depth=1400, parapet=True):
+def facade(M, mat, yw, n, x0, x1, h, bay=340, shops=("shut", "dark"), balconies=False, depth=1400, parapet=True, exact=False, roof=True):
     """A street front: ground floor of shutters, doors and shop glass, upper floors of cut-in windows, a solid core behind.
-    The roof deck sits at 400 + floors * 330. parapet=False leaves a low kerb, so a camera on the roof sees the street."""
+    The roof deck sits at 400 + floors * 330. parapet=False leaves a low kerb, so a camera on the roof sees the street.
+    exact=True makes the wall exactly h tall, stretching the upper floors to fit (the sim's buildings have their own
+    heights); roof=False leaves the parapet, deck and roof plant to the caller."""
     t, ground, floor_h, win_w, win_h, sill = 40, 400, 330, 135, 190, 90
     count = max(1, int((x1 - x0) // bay))
     bay = (x1 - x0) / count
     pier = bay - win_w
     floors = int((h - ground) // floor_h)
+    if exact:
+        floors = int((h - ground) // 300)
+        floor_h = (h - ground) / floors if floors else 0
     def wall(xc, lx, zc, lz):
         wbox(mat, xc, yw - n * t / 2, zc, lx, t, lz)
     wall((x0 + x1) / 2, x1 - x0, ground - 35, 70)
@@ -332,11 +347,15 @@ def facade(M, mat, yw, n, x0, x1, h, bay=340, shops=("shut", "dark"), balconies=
                     x = w0 - 30 + k * (win_w + 60) / 7
                     rod(M["rust"], (x, yw + n * 106, z + 6), (x, yw + n * 106, z + 96), 2.5)
                 rod(M["rust"], (w0 - 30, yw + n * 106, z + 96), (w1 + 30, yw + n * 106, z + 96), 4)
+    if exact and floors == 0 and h > ground:       # a single storey taller than its shopfronts: plain wall above them
+        wall((x0 + x1) / 2, x1 - x0, (ground + h) / 2, h - ground)
     # solid core behind the rooms; parapet, cornice and deck
     wbox(mat, (x0 + x1) / 2, yw - n * (t + 48 + depth / 2), h / 2, x1 - x0, depth, h)
     # a downpipe at each end, the gable's one feature
     for xe, s in ((x0, -1), (x1, 1)):
         rod(M["rust"], (xe + s * 7, yw - n * 70, 0), (xe + s * 7, yw - n * 70, h - 20), 9)
+    if not roof:
+        return
     top = ground + floors * floor_h
     if parapet:
         wbox(mat, (x0 + x1) / 2, yw - n * 16, top + 35, x1 - x0, 32, 70)

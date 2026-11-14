@@ -4,8 +4,9 @@ The sim owns the map. This script only turns its rects into boxes, in the same c
 map's SW corner), so a sim pose drops straight onto this level. Re-runnable: rebuilds the level from nothing.
 Facades get flush window panels per floor (not protruding boxes: G0 note N3); roofs get a parapet RING of the map's
 parapet_cm (the sim's LOS uses that height), not a slab. Zones are placed as labelled TargetPoints for debugging.
-Dressed (D48): every box keeps the sim's place and size and takes a Megascans surface from dressed_lib; windows get a
-dark pane, glass or a shutter, a sill and a lintel; buildings get pavements; walls get rubble, weeds, poles and wires.
+Dressed (D48, D51): every building keeps the sim's footprint and height. Its four walls are dressed_lib's street fronts:
+shutters, doors and shop glass at the ground, cut-in windows above, some with balconies. Buildings get pavements; walls
+get rubble, weeds, poles and wires.
 None of the dressing is in the sim: people walk through a rubble pile. The red pads and frames stay flat red.
 
     UnrealEditor-Cmd.exe Stringer.uproject -run=pythonscript -script=".../build_block01.py" -unattended -nullrhi
@@ -29,9 +30,7 @@ LEVEL = "/Game/World/L_Block01"
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 MAP = os.path.join(REPO, "data", "map", "block01.grid.json")
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
-RNG = random.Random(1968)
-DRESS = random.Random(1991)     # dressing draws from its own stream, so the windows stay where they were
-WIN_W, WIN_H, WIN_GAP = 140, 170, 300   # cm
+DRESS = random.Random(1991)     # this script's own draws; dressed_lib's fronts and litter use its RNG
 WALL_T = 30                             # parapet ring thickness, cm
 
 
@@ -51,33 +50,23 @@ def rect_box(M, tone, r, z0, z1, label=None):
     return dbox(M, SURFACE.get(tone, tone), ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (x1 - x0, y1 - y0, z1 - z0), label=label)
 
 
-def facade_windows(mats, r, h, floors, wall):
-    x0, y0, x1, y1 = r
-    fh = h / max(floors, 1)
-    # four faces: (axis along, fixed coord, outward sign)
-    faces = [("x", y0, -1), ("x", y1, 1), ("y", x0, -1), ("y", x1, 1)]
-    for along, fixed, out in faces:
-        a0, a1 = (x0, x1) if along == "x" else (y0, y1)
-        for f in range(floors):
-            z = f * fh + fh * 0.55
-            a = a0 + 150
-            while a + WIN_W < a1 - 150:
-                if RNG.random() > 0.12:                    # a few bricked-up gaps
-                    def part(surf, off, w, t, hgt, dz=0.0):
-                        # A piece of the window: off cm out from the wall face, w along it, t thick, hgt tall.
-                        c = (a + WIN_W / 2, fixed + out * off, z + dz) if along == "x" else (fixed + out * off, a + WIN_W / 2, z + dz)
-                        dbox(mats, surf, c, (w, t, hgt) if along == "x" else (t, w, hgt))
-                    kind = DRESS.random()
-                    part("dark", 1, WIN_W, 2, WIN_H)
-                    if kind < 0.16:                         # steel shutter pulled across
-                        part("rust", 3, WIN_W, 3, WIN_H)
-                    elif kind < 0.80:                       # glass, with a bar across it
-                        part("glass", 2.4, WIN_W, 1, WIN_H)
-                        part("frame", 4, WIN_W, 4, 5)
-                        part("frame", 4, 5, 4, WIN_H)
-                    part(wall, 5, WIN_W + 18, 12, 8, dz=-WIN_H / 2 - 4)       # sill
-                    part(wall, 3, WIN_W + 12, 6, 12, dz=WIN_H / 2 + 6)        # lintel
-                a += WIN_GAP + RNG.choice((-40, 0, 40))
+INSET = 88      # dressed_lib.facade: a 40 cm wall, then the rooms' dark backing 48 cm behind it
+
+
+def fronts(mats, b, wall):
+    """The building's four walls as street fronts, each built in its own frame: along the wall, outward on local +Y."""
+    x0, y0, x1, y1 = b["rect_cm"]
+    h = b["height_cm"]
+    busy = b["name"] in ("b1_fourstorey", "sw_block_n", "se_block", "nw_block_e")       # the ones on the crossing
+    shops = ("shut", "shop", "dark", "shut") if busy else ("dark", "shut")
+    # (origin x, origin y, degrees, length): north, south, east, west
+    sides = ((x0, y1, 0.0, x1 - x0), (x1, y0, 180.0, x1 - x0), (x1, y1, -90.0, y1 - y0), (x0, y0, 90.0, y1 - y0))
+    for ox, oy, deg, length in sides:
+        D.FRAME = (ox, oy, deg)
+        D.facade(mats, mats[wall], 0, 1, 0, length, h, bay=340 if busy else 400, shops=shops, balconies=h >= 900, depth=1,
+                 exact=True, roof=False)
+    D.FRAME = None
+    rect_box(mats, wall, (x0 + INSET, y0 + INSET, x1 - INSET, y1 - INSET), 0, h, label=b["name"])
 
 
 def parapet(mats, r, h, ph):
@@ -252,10 +241,9 @@ def main():
         wall = WALLS[b["id"] % len(WALLS)]
         x0, y0, x1, y1 = b["rect_cm"]
         rect_box(mats, "concrete", (x0 - 440, y0 - 440, x1 + 440, y1 + 440), -6, 3, label=b["name"] + "_pavement")
-        rect_box(mats, wall, b["rect_cm"], 0, b["height_cm"], label=b["name"])
+        fronts(mats, b, wall)
         rect_box(mats, "gravel", (x0 + WALL_T, y0 + WALL_T, x1 - WALL_T, y1 - WALL_T), b["height_cm"], b["height_cm"] + 3)
         parapet(mats, b["rect_cm"], b["height_cm"], m["parapet_cm"])
-        facade_windows(mats, b["rect_cm"], b["height_cm"], b.get("floors", 1), wall)
     floors(mats, m)
     markers(flat, m)
     litter(mats, m)
