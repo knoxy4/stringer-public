@@ -6,7 +6,7 @@ Facades get flush window panels per floor (not protruding boxes: G0 note N3); ro
 parapet_cm (the sim's LOS uses that height), not a slab. Zones are placed as labelled TargetPoints for debugging.
 Dressed (D48, D51): every building keeps the sim's footprint and height. Its four walls are dressed_lib's street fronts:
 shutters, doors and shop glass at the ground, cut-in windows above, some with balconies. Buildings get pavements; walls
-get rubble, weeds, poles and wires.
+get rubble, weeds, poles and wires, and the streets get trash, debris and stain decals (D52).
 None of the dressing is in the sim: people walk through a rubble pile. The red pads and frames stay flat red.
 
     UnrealEditor-Cmd.exe Stringer.uproject -run=pythonscript -script=".../build_block01.py" -unattended -nullrhi
@@ -23,6 +23,7 @@ import unreal
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import greybox_lib as G  # noqa: E402
 import dressed_lib as D  # noqa: E402
+import math  # noqa: E402
 importlib.reload(G)        # the editor's Python keeps modules between runs
 importlib.reload(D)
 
@@ -133,6 +134,198 @@ def litter(M, m):
     for x, y in poles:
         D.pole(M, x, y)
     D.wires(M, poles)
+
+
+IND = "/Game/IndustryPropsPack6/Meshes/SM_"
+YARD = "/Game/ModularCourtyard/Meshes/SM_"
+PAPER = [IND + n for n in ("Newspaper01", "Newspaper02", "Newspaper03", "CartonGarbage01", "CartonGarbage02", "CartonGarbage03", "CartonGarbage04")]
+CRUSHED = [IND + n for n in ("CartonGarbage05", "CartonGarbage06", "CartonGarbage07", "CartonGarbage08")]
+CARTONS = [IND + n for n in ("CartonBox01", "CartonBox02", "CartonBox03")]
+BAGS = [YARD + "Rubbish_bug_1t", YARD + "Rubbish_bug_2t"]
+PACKS = [YARD + f"Pack{i}" for i in range(1, 6)]
+DRUMS = [IND + "Barrel01", IND + "Barrel02", IND + "Barrel03", "/Game/TrafficSignPackVOL1/Meshes/SM_Drum_01"]
+BLOCK = "/Game/Fab/Megascans/3D/Concrete_Brick_vk2pack/Medium/vk2pack_tier_2/StaticMeshes/vk2pack_tier_2"
+# ^ a hollow concrete block, 41 x 20 x 20 cm, whatever the pack calls it
+SHEET = "/Game/Fab/Megascans/3D/Military_Trenches_Sheet_Metal_Corrugated_01_yd0lchcga/Raw/SM_yd0lchcga_tier_0/StaticMeshes/SM_yd0lchcga_tier_0"
+_MESH = {}
+COUNT = {}
+
+
+def put(path, x, y, z=3.5, yaw=None, s=1.0, pitch=0.0, roll=0.0, kind="thing"):
+    """One mesh at the size it was made (these packs are in cm), turned at random unless told, then lowered or raised
+    until its lowest point rests on z: pivots differ, and a leaning thing's low corner isn't where its pivot is."""
+    if path not in _MESH:
+        _MESH[path] = unreal.load_asset(path)
+        if not _MESH[path]:
+            G.log("missing " + path)
+    if not _MESH[path]:
+        return None
+    a = D.place(_MESH[path], None, (x, y, z), (s, s, s), pitch=pitch, yaw=DRESS.uniform(0, 360) if yaw is None else yaw, roll=roll)
+    org, ext = a.get_actor_bounds(False)
+    a.add_actor_world_offset(unreal.Vector(0, 0, z - (org.z - ext.z)), False, False)
+    COUNT[kind] = COUNT.get(kind, 0) + 1
+    return a
+
+
+def wall_spots(m, n, off0, off1, margin=150):
+    """n random places at the foot of the buildings' walls: (x, y, outward nx, ny), off0..off1 cm out from the wall."""
+    sides = []
+    for b in m["buildings"]:
+        x0, y0, x1, y1 = b["rect_cm"]
+        sides += [(x0, y1, x1, y1, 0, 1), (x0, y0, x1, y0, 0, -1), (x1, y0, x1, y1, 1, 0), (x0, y0, x0, y1, -1, 0)]
+    sides = [s for s in sides if abs(s[2] - s[0]) + abs(s[3] - s[1]) > 2 * margin + 100]
+    lengths = [abs(s[2] - s[0]) + abs(s[3] - s[1]) for s in sides]
+    keep = [l["a_pos"] for l in m["links"]] + [l["b_pos"] for l in m["links"]] + [m["zones"]["safehouse"]]
+    out = []
+    for _ in range(n * 40):
+        if len(out) >= n:
+            break
+        ax, ay, bx, by, nx, ny = DRESS.choices(sides, weights=lengths)[0]
+        t = DRESS.uniform(margin, abs(bx - ax) + abs(by - ay) - margin)
+        o = DRESS.uniform(off0, off1)
+        x, y = ax + (t if bx != ax else 0) + nx * o, ay + (t if by != ay else 0) + ny * o
+        # Wings of one building touch, so a wall's foot can be inside the next wing; and the keys' pads stay clear.
+        if any(r[0] + 5 < x < r[2] - 5 and r[1] + 5 < y < r[3] - 5 for r in (b["rect_cm"] for b in m["buildings"])):
+            continue
+        if any(math.hypot(x - k[0], y - k[1]) < 330 for k in keep):
+            continue
+        out.append((x, y, nx, ny))
+    return out
+
+
+def heap(x, y, nx, ny):
+    """Rubbish put out against a wall and never collected: bags, crushed boxes, a carton or two, paper underneath."""
+    tx, ty = -ny, nx
+    put(DRESS.choice(PAPER[3:]), x + nx * 40, y + ny * 40, kind="paper")
+    for k in range(DRESS.randint(2, 6)):
+        a, o = DRESS.uniform(-110, 110), DRESS.uniform(-8, 70)
+        put(DRESS.choice(BAGS), x + tx * a + nx * o, y + ty * a + ny * o, s=DRESS.uniform(0.85, 1.25), kind="bag")
+    for k in range(DRESS.randint(1, 3)):
+        a, o = DRESS.uniform(-150, 150), DRESS.uniform(0, 90)
+        put(DRESS.choice(CRUSHED + CARTONS), x + tx * a + nx * o, y + ty * a + ny * o, kind="carton")
+
+
+def clutter(M, m):
+    """Trash, debris, dumped things and grime (D52). Visual only. Anything a person could not step over stays within about a
+    metre of a wall, where the sim's people rarely walk; the streets get what lies flat."""
+    S = D.stains()
+    streets = [s["rect_cm"] for s in m["streets"]] + [m["intersection"]["rect_cm"]] + [c["rect_cm"] for c in m.get("courtyards", [])]
+    area = [(r[2] - r[0]) * (r[3] - r[1]) for r in streets]
+
+    def on_street():
+        x0, y0, x1, y1 = DRESS.choices(streets, weights=area)[0]
+        return DRESS.uniform(x0 + 40, x1 - 40), DRESS.uniform(y0 + 40, y1 - 40)
+
+    # Paper and flattened cardboard: blown into the wall feet and the gutters, thinner out on the road.
+    for x, y, nx, ny in wall_spots(m, 420, 30, 420, margin=60):
+        put(DRESS.choice(PAPER), x, y, s=DRESS.uniform(0.45, 1.0), kind="paper")
+    for _ in range(420):
+        x, y = on_street()
+        put(DRESS.choice(PAPER), x, y, s=DRESS.uniform(0.4, 0.9), kind="paper")
+    for _ in range(120):
+        x, y = on_street()
+        for _ in range(DRESS.randint(2, 5)):
+            put(DRESS.choice(PACKS), x + DRESS.uniform(-80, 80), y + DRESS.uniform(-80, 80), s=DRESS.uniform(1.0, 1.6), kind="packet")
+    # Small litter: packets in drifts of a few.
+    for x, y, nx, ny in wall_spots(m, 90, 10, 460, margin=60):
+        for _ in range(DRESS.randint(2, 6)):
+            put(DRESS.choice(PACKS), x + DRESS.uniform(-60, 60), y + DRESS.uniform(-60, 60), s=DRESS.uniform(1.0, 1.6), kind="packet")
+    # Rubbish heaps, loose bags, cartons and crushed boxes at the wall feet.
+    for x, y, nx, ny in wall_spots(m, 70, 45, 75, margin=260):
+        heap(x, y, nx, ny)
+    for x, y, nx, ny in wall_spots(m, 130, 35, 110):
+        put(DRESS.choice(BAGS + CRUSHED + CARTONS), x, y, s=DRESS.uniform(0.85, 1.2), kind="carton")
+    for x, y, nx, ny in wall_spots(m, 14, 60, 70, margin=300):          # cartons stacked two or three high
+        tx, ty = -ny, nx
+        for k in range(DRESS.randint(2, 4)):
+            put(IND + "CartonBox03", x + tx * k * 105, y + ty * k * 105, yaw=DRESS.uniform(-8, 8), kind="carton")
+            if DRESS.random() < 0.6:
+                put(DRESS.choice(CARTONS[:2]), x + tx * k * 105, y + ty * k * 105, z=67, yaw=DRESS.uniform(-25, 25), kind="carton")
+    # Drums, pallets, crates, tarps, a water tank: yard things left out.
+    for x, y, nx, ny in wall_spots(m, 30, 45, 60, margin=250):
+        tx, ty = -ny, nx
+        for k in range(DRESS.randint(1, 3)):
+            put(DRESS.choice(DRUMS), x + tx * k * 68 + DRESS.uniform(-5, 5), y + ty * k * 68 + DRESS.uniform(-5, 5), kind="drum")
+    for x, y, nx, ny in wall_spots(m, 5, 60, 80, margin=250):           # one on its side
+        put("/Game/TrafficSignPackVOL1/Meshes/SM_Drum_03", x, y, kind="drum")
+    for x, y, nx, ny in wall_spots(m, 22, 75, 95, margin=250):
+        yaw = math.degrees(math.atan2(ny, nx)) + DRESS.uniform(-12, 12)
+        n = DRESS.randint(1, 4)
+        for k in range(n):
+            put(DRESS.choice((IND + "Pallet01", YARD + "Palet_a", YARD + "Palet_b")), x, y, z=2 + k * 15, yaw=yaw + DRESS.uniform(-6, 6), kind="pallet")
+        if DRESS.random() < 0.4:                                         # and one leaning on the wall beside the stack
+            put(YARD + "Palet_a", x - ny * 130 - nx * 45, y + nx * 130 - ny * 45, z=50, yaw=math.degrees(math.atan2(ny, nx)) + 90, roll=74, kind="pallet")
+    for x, y, nx, ny in wall_spots(m, 9, 95, 110, margin=400):
+        yaw = math.degrees(math.atan2(ny, nx)) + 90 + DRESS.uniform(-6, 6)
+        put(DRESS.choice((IND + "Box01", IND + "Box02")), x, y, yaw=yaw, kind="crate")
+    for x, y, nx, ny in wall_spots(m, 8, 170, 190, margin=400):
+        put(DRESS.choice((IND + "Tarp01", IND + "Tarp02")), x, y, kind="tarp")
+    for x, y, nx, ny in wall_spots(m, 4, 85, 95, margin=300):
+        put(IND + "WaterTank01", x, y, yaw=math.degrees(math.atan2(ny, nx)), kind="tank")
+    for x, y, nx, ny in wall_spots(m, 6, 60, 80, margin=200):
+        put(IND + "Hose01", x, y, kind="hose")
+    # Debris: more piles, concrete blocks fallen out of them, slabs and sheet metal leaning on walls.
+    for x, y, nx, ny in wall_spots(m, 30, 50, 80, margin=250):
+        D.rubble_pile(M, x, y, DRESS.uniform(70, 130), DRESS.randint(8, 14))
+        COUNT["rubble pile"] = COUNT.get("rubble pile", 0) + 1
+        for _ in range(DRESS.randint(8, 18)):
+            r, t = DRESS.uniform(60, 330), DRESS.uniform(0, 6.283)
+            put(BLOCK, x + math.cos(t) * r + nx * 100, y + math.sin(t) * r + ny * 100, pitch=DRESS.choice((0, 0, 90)),
+                roll=DRESS.choice((0, 90)), kind="block")
+    for x, y, nx, ny in wall_spots(m, 70, 30, 300, margin=80):
+        for _ in range(DRESS.randint(1, 3)):
+            put(BLOCK, x + DRESS.uniform(-70, 70), y + DRESS.uniform(-70, 70), roll=DRESS.choice((0, 90)), kind="block")
+    for _ in range(35):
+        x, y = on_street()
+        put(BLOCK, x, y, roll=DRESS.choice((0, 90)), kind="block")
+    for x, y, nx, ny in wall_spots(m, 18, 16, 20, margin=200):          # sheet metal: the mesh lies flat, its corner at the pivot
+        yaw = math.degrees(math.atan2(ny, nx)) + 90
+        put(SHEET, x, y, z=4, yaw=yaw, roll=DRESS.uniform(68, 80), s=DRESS.uniform(1.6, 2.3), kind="sheet")
+    for _ in range(10):
+        x, y = on_street()
+        put(SHEET, x, y, z=5, s=DRESS.uniform(1.4, 2.2), kind="sheet")
+    for x, y, nx, ny in wall_spots(m, 10, 20, 26, margin=250):
+        put(YARD + "Concrete_panel", x + nx * 20, y + ny * 20, z=95, yaw=math.degrees(math.atan2(ny, nx)) + 90, roll=DRESS.uniform(72, 80), kind="slab")
+    # A burnt-out brazier drum by the checkpoint and by the courtyard, each on its soot.
+    cx, cy = m["zones"]["checkpoint"]
+    c = m["courtyards"][0]["rect_cm"]
+    for bx, by in ((cx - 880, cy + 620), ((c[0] + c[2]) / 2 + 300, (c[1] + c[3]) / 2 - 200)):
+        put("/Game/M5VFXVOL2/Props/Meshes/BF_mesh_brazier", bx, by, s=0.75, kind="brazier")
+        put("/Game/M5VFXVOL2/Props/Meshes/BF_mesh_firewood", bx + 120, by + 40, s=0.8, kind="brazier")
+        D.ground_stain(S["soot"], bx, by, 420, 420, DRESS.uniform(0, 360))
+    # Grime. On the ground: oil where vehicles stand, damp and soot patches everywhere.
+    for _ in range(380):
+        x, y = on_street()
+        D.ground_stain(S[DRESS.choice(("damp", "damp", "oil", "soot"))], x, y, DRESS.uniform(120, 520), DRESS.uniform(120, 620), DRESS.uniform(0, 360))
+    for x, y, nx, ny in wall_spots(m, 300, 20, 400, margin=40):
+        D.ground_stain(S[DRESS.choice(("damp", "damp", "soot"))], x, y, DRESS.uniform(150, 450), DRESS.uniform(200, 800), math.degrees(math.atan2(ny, nx)) + 90)
+    COUNT["ground stain"] = 680
+    # On the walls: dirt thrown up along the foot, runs down from the parapet, and rust or damp runs lower down.
+    walls = 0
+    for b in m["buildings"]:
+        x0, y0, x1, y1 = b["rect_cm"]
+        h = b["height_cm"]
+        for ax, ay, bx, by, nx, ny in ((x0, y1, x1, y1, 0, 1), (x0, y0, x1, y0, 0, -1), (x1, y0, x1, y1, 1, 0), (x0, y0, x0, y1, -1, 0)):
+            length = abs(bx - ax) + abs(by - ay)
+            t = DRESS.uniform(0, 300)
+            while t < length:
+                w = DRESS.uniform(300, 700)
+                px, py = ax + (t + w / 2 if bx != ax else 0), ay + (t + w / 2 if by != ay else 0)
+                if DRESS.random() < 0.8:
+                    hh = DRESS.uniform(90, 230)
+                    D.wall_stain(S["splash"], px, py, hh / 2, nx, ny, w, hh)
+                    walls += 1
+                if DRESS.random() < 0.7:
+                    hh = DRESS.uniform(150, min(520, h - 100))
+                    D.wall_stain(S["run"], px, py, h + 60 - hh / 2, nx, ny, w, hh)
+                    walls += 1
+                if DRESS.random() < 0.35:
+                    hh, ww = DRESS.uniform(120, 300), DRESS.uniform(60, 200)
+                    D.wall_stain(S[DRESS.choice(("rust_run", "run"))], px, py, DRESS.uniform(hh / 2 + 60, h - hh / 2 - 60), nx, ny, ww, hh)
+                    walls += 1
+                t += w + DRESS.uniform(0, 250)
+    COUNT["wall stain"] = walls
+    G.log("clutter: " + ", ".join(f"{v} {k}" for k, v in sorted(COUNT.items())))
 
 
 def checkpoint(m):
@@ -247,6 +440,7 @@ def main():
     floors(mats, m)
     markers(flat, m)
     litter(mats, m)
+    clutter(mats, m)
     checkpoint(m)
     fab_props(m)
     for name, p in m.get("zones", {}).items():

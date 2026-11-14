@@ -12,7 +12,7 @@ $Made = 'World', 'Anims', 'Audio', 'Characters', 'Cast', 'CAGED', 'Fab', 'Cine',
 $Skip = @(Get-ChildItem $Src -Directory | Where-Object { $Made -notcontains $_.Name } | ForEach-Object FullName)
 robocopy $Src $Dst /E /XD @Skip /NFL /NDL /NJH /NJS /R:1 /W:1 | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "robocopy failed ($LASTEXITCODE)" }
-Get-ChildItem $Root -Directory | Sort-Object Name -Descending | Select-Object -Skip $Keep | ForEach-Object {
+Get-ChildItem $Root -Directory | Where-Object Name -ne '_to_delete' | Sort-Object Name -Descending | Select-Object -Skip $Keep | ForEach-Object {
     "pruning $($_.Name) (move to $Root\_to_delete, delete by hand)"
     New-Item -ItemType Directory -Force (Join-Path $Root '_to_delete') | Out-Null
     Move-Item $_.FullName (Join-Path $Root '_to_delete') -Force

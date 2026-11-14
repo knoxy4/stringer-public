@@ -188,6 +188,95 @@ def garment_in(name, parent, param, tex):
     return mi
 
 
+def stain_material():
+    """A deferred decal that only darkens: a ragged patch on the ground, or runs down a wall. Its breakup is noise worked
+    out from the world position, so no two stains match and nothing depends on how bright some texture happens to be."""
+    path = DIR + "/M_Grime"
+    if EAL.does_asset_exist(path):
+        return EAL.load_asset(path)
+    m = tools.create_asset("M_Grime", DIR, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    pos = expr(m, unreal.MaterialExpressionWorldPosition, -1600, 0)
+    uv = expr(m, unreal.MaterialExpressionTextureCoordinate, -1600, 200)
+    wall = expr(m, unreal.MaterialExpressionScalarParameter, -1600, 350, parameter_name="Wall", default_value=0.0)
+    flip = expr(m, unreal.MaterialExpressionScalarParameter, -1600, 450, parameter_name="Flip", default_value=0.0)
+    strength = expr(m, unreal.MaterialExpressionScalarParameter, -1600, 550, parameter_name="Strength", default_value=0.7)
+    tint = expr(m, unreal.MaterialExpressionVectorParameter, -1600, 650, parameter_name="Tint", default_value=unreal.LinearColor(0.02, 0.018, 0.015, 1))
+    # A decal's U runs along its local Z (up, on a wall) and V along its local Y (DeferredDecal.usf).
+    # Ground: noise laid flat. Wall: the same noise squeezed along the wall and stretched down it, so it reads as runs.
+    code = ("struct Fn {"
+            " float h(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }"
+            " float v(float2 p) { float2 i = floor(p); float2 f = frac(p); f = f * f * (3.0 - 2.0 * f);"
+            "  return lerp(lerp(h(i), h(i + float2(1, 0)), f.x), lerp(h(i + float2(0, 1)), h(i + float2(1, 1)), f.x), f.y); }"
+            " float fbm(float2 p) { return 0.5 * v(p) + 0.25 * v(p * 2.03) + 0.125 * v(p * 4.01) + 0.0625 * v(p * 8.07); }"
+            "}; Fn fn;"
+            "float2 q = W > 0.5 ? float2((P.x + P.y) / 45.0, P.z / 500.0) : P.xy / 75.0;"
+            "float n = saturate((fn.fbm(q) - 0.3) * 3.0);"
+            "float2 c = UV - 0.5;"
+            "float r = length(c) * 2.0;"
+            "float blob = saturate((1.0 - r) * 3.0) * saturate(0.3 + n * 1.3 - r * 0.45);"
+            "float side = saturate((0.5 - abs(c.y)) * 6.0);"
+            "float down = F > 0.5 ? 1.0 - UV.x : UV.x;"
+            "float run = side * pow(saturate(down), 0.8) * saturate(n * 1.8);"
+            "return saturate(lerp(blob, run, W) * S);")
+    op = custom(m, -900, 100, code, unreal.CustomMaterialOutputType.CMOT_FLOAT1,
+                [("P", pos), ("UV", uv), ("W", wall), ("F", flip), ("S", strength)])
+    MEL.connect_material_property(tint, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+    return m
+
+
+# Wall strengths are over 1 on purpose: measured in a frame, a wall decal at 0.8 darkened the wall by about a tenth.
+STAINS = {      # name: (wall, flip, strength, tint)
+    "oil": (0, 0, 0.95, (0.006, 0.006, 0.007)),
+    "damp": (0, 0, 0.8, (0.022, 0.02, 0.017)),
+    "soot": (0, 0, 0.9, (0.01, 0.009, 0.008)),
+    "run": (1, 0, 2.4, (0.02, 0.018, 0.015)),            # dark runs down from a sill or a parapet
+    "rust_run": (1, 0, 2.2, (0.11, 0.045, 0.018)),
+    "splash": (1, 1, 2.2, (0.045, 0.036, 0.027)),         # dirt thrown up from the ground onto the foot of a wall
+}
+
+
+def stains():
+    parent = stain_material()
+    out = {}
+    for name, (wall, flip, strength, tint) in STAINS.items():
+        path = f"{DIR}/MI_Grime_{name}"
+        mi = EAL.load_asset(path) if EAL.does_asset_exist(path) else None
+        if not mi:
+            mi = tools.create_asset(f"MI_Grime_{name}", DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        MEL.set_material_instance_parent(mi, parent)
+        MEL.set_material_instance_scalar_parameter_value(mi, "Wall", float(wall))
+        MEL.set_material_instance_scalar_parameter_value(mi, "Flip", float(flip))
+        MEL.set_material_instance_scalar_parameter_value(mi, "Strength", float(strength))
+        MEL.set_material_instance_vector_parameter_value(mi, "Tint", unreal.LinearColor(*tint, 1))
+        EAL.save_loaded_asset(mi)
+        out[name] = mi
+    return out
+
+
+def ground_stain(mat, x, y, w, l, yaw=0.0, z=3.0):
+    """A patch w by l cm on the ground. Thin, so it marks the road and the soles of shoes, not legs.
+    A decal projects along its X. The component is the actor's root, so the rotation given here is the whole of it."""
+    a = eas.spawn_actor_from_class(unreal.DecalActor, unreal.Vector(x, y, z), unreal.Rotator(0, -90, yaw))
+    d = a.get_component_by_class(unreal.DecalComponent)
+    d.set_decal_material(mat)
+    d.set_editor_property("decal_size", unreal.Vector(7, l / 2.0, w / 2.0))
+    return a
+
+
+def wall_stain(mat, x, y, z_mid, nx, ny, w, h):
+    """A mark w wide and h tall on a wall whose outward normal is (nx, ny), centred on (x, y, z_mid)."""
+    a = eas.spawn_actor_from_class(unreal.DecalActor, unreal.Vector(x, y, z_mid), unreal.Rotator(0, 0, math.degrees(math.atan2(-ny, -nx))))
+    d = a.get_component_by_class(unreal.DecalComponent)
+    d.set_decal_material(mat)
+    d.set_editor_property("decal_size", unreal.Vector(30, w / 2.0, h / 2.0))
+    return a
+
+
 def materials():
     if not EAL.does_directory_exist(DIR):
         EAL.make_directory(DIR)

@@ -73,7 +73,8 @@ Not judging, just logging. Spec tunes sway, inertia and cues from these. When th
 - The checkpoint has a boom gate (raised), roadblocks, a barrier, cones, a drum and a pallet. The lane has two skips, a fence and a container; the tall building's door has a meter and a lamp; the two widest roofs carry plant. They're a modern construction set, bright orange in colour.
 - The helmet is a squashed ball and reads as a beret. The truck is a dark box, and people can stand half inside it: the sim doesn't keep them off vehicles.
 - You hear your own footsteps now, like the rest of the sound unheard by anyone yet. The boots have blue laces in the colour proofs.
-- Rubble, weeds, poles and wires are for the eye only: people walk through a rubble pile.
+- The streets are littered and dirty now (D52): paper, cardboard, rubbish bags, cartons, drums, pallets, concrete blocks and sheet metal, with stains on the road and runs down the walls.
+- Rubble, litter, weeds, poles and wires are for the eye only: people walk through a rubble pile, and through a rubbish heap.
 - You have no body: the camera floats.
 - Sway/inertia numbers are first guesses (DECISIONS D21).
 - Courtyard seeds now get an earlier radio call (D15). If the crowd drifting early gives it away, say so.
