@@ -41,6 +41,8 @@ pub struct World {
     pub levels: Vec<Level>,
     pub links: Vec<Link>,
     pub zones: BTreeMap<String, [i32; 2]>,
+    /// [x, y, radius_cm] of each thing people walk round.
+    pub props: Vec<[i32; 3]>,
     nav_w: i32,
     nav_h: i32,
     nav_ok: Vec<bool>,
@@ -113,6 +115,11 @@ impl World {
             levels,
             links,
             zones: m.zones.clone(),
+            props: m
+                .props
+                .iter()
+                .map(|p| [p.pos[0], p.pos[1], p.radius_cm])
+                .collect(),
             nav_w,
             nav_h,
             nav_ok,

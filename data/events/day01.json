@@ -24,10 +24,11 @@
     "sites": ["site_courtyard", "site_lane", "site_b1_front", "site_main_west"]
   },
   "avoidance": {
-    "note": "Person-to-person separation after movement, every tick, fixed pair order (agent index). Overlapping people are pushed apart; an idle person yields fully to one who is walking. Vehicles are not part of it. A walker counts any waypoint as reached within arrive_slack_cm, so a crowd sharing one path corner can't jam on it.",
+    "note": "Person-to-person separation after movement, every tick, fixed pair order (agent index). Overlapping people are pushed apart; an idle person yields fully to one who is walking. People are also kept vehicle_cm from a vehicle's centre and outside the map's props, and walk round both (D55). A walker counts any waypoint as reached within arrive_slack_cm, so a crowd sharing one path corner can't jam on it.",
     "personal_cm": 30,
     "push_cm_s": 240,
-    "arrive_slack_cm": 40
+    "arrive_slack_cm": 40,
+    "vehicle_cm": 260
   },
   "fail": {
     "detection": {

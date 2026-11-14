@@ -603,6 +603,16 @@ impl Sim {
                 && (pi + 1 == n || self.world.clear_line([a.x, a.y], a.path[pi + 1]))
             {
                 self.agents[i].path_i += 1;
+            } else if a.flags & AGENT_VEHICLE == 0 {
+                // A waypoint under a sandbag wall or a parked truck can't be stood on: touching the thing is arriving.
+                let reach = self.ev.avoidance.personal_cm as i64 + slack;
+                let hit = self.obstacles().iter().any(|o| {
+                    len2((t[0] - o[0]) as i64, (t[1] - o[1]) as i64) < o[2] as i64
+                        && len2((a.x - o[0]) as i64, (a.y - o[1]) as i64) <= o[2] as i64 + reach
+                });
+                if hit {
+                    self.agents[i].path_i += 1;
+                }
             }
         }
         let a = &mut self.agents[i];
@@ -717,6 +727,20 @@ impl Sim {
         }
     }
 
+    /// What people walk round this tick: the map's props, then each active vehicle, as [x, y, radius_cm].
+    fn obstacles(&self) -> Vec<[i32; 3]> {
+        let mut out = self.world.props.clone();
+        let r = self.ev.avoidance.vehicle_cm;
+        if r > 0 {
+            for a in &self.agents {
+                if a.flags & AGENT_ACTIVE != 0 && a.flags & AGENT_VEHICLE != 0 {
+                    out.push([a.x, a.y, r]);
+                }
+            }
+        }
+        out
+    }
+
     /// Person-to-person separation. Displacements are computed from this tick's positions for every
     /// pair in index order, then applied together, so the result doesn't depend on update order.
     fn separate(&mut self) {
@@ -766,6 +790,38 @@ impl Sim {
                 push[i][1] += (-uy * sa - ux * side) * over / 1_000_000;
                 push[j][0] += (ux * sb - uy * side) * over / 1_000_000;
                 push[j][1] += (uy * sb + ux * side) * over / 1_000_000;
+            }
+        }
+        // Things that don't give way (D55): a person inside one's circle is pushed straight out of it, and a walker
+        // also to his own right, so he goes round instead of leaning on it.
+        let obstacles = self.obstacles();
+        if !obstacles.is_empty() {
+            let personal = av.personal_cm as i64;
+            for (i, p) in push.iter_mut().enumerate() {
+                let a = &self.agents[i];
+                if !person(a) {
+                    continue;
+                }
+                for o in &obstacles {
+                    let keep = o[2] as i64 + personal;
+                    let (dx, dy) = ((a.x - o[0]) as i64, (a.y - o[1]) as i64);
+                    if dx.abs() >= keep || dy.abs() >= keep {
+                        continue;
+                    }
+                    let d = len2(dx, dy);
+                    if d >= keep {
+                        continue;
+                    }
+                    let (ux, uy) = if d == 0 {
+                        (1000, 0)
+                    } else {
+                        (dx * 1000 / d, dy * 1000 / d)
+                    };
+                    let over = keep - d;
+                    let side = if moving(a) { 700 } else { 0 };
+                    p[0] += (ux * 1000 + uy * side) * over / 1_000_000;
+                    p[1] += (uy * 1000 - ux * side) * over / 1_000_000;
+                }
             }
         }
         for (i, p) in push.iter().enumerate() {

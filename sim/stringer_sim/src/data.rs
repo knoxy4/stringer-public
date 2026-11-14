@@ -61,6 +61,17 @@ pub struct MapData {
     pub levels: Vec<LevelData>,
     pub links: Vec<LinkData>,
     pub zones: BTreeMap<String, [i32; 2]>,
+    /// Things standing in the street that people walk round (D55): circles on the ground level.
+    #[serde(default)]
+    pub props: Vec<PropData>,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct PropData {
+    pub name: String,
+    pub pos: [i32; 2],
+    pub radius_cm: i32,
 }
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -251,6 +262,9 @@ pub struct AvoidData {
     pub personal_cm: i32,
     pub push_cm_s: i32,
     pub arrive_slack_cm: i32,
+    /// How far from a vehicle's centre people are kept (D55). 0 = they walk through it, as before.
+    #[serde(default)]
+    pub vehicle_cm: i32,
 }
 
 #[derive(Deserialize, Clone, Debug)]
