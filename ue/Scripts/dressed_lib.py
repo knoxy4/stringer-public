@@ -131,6 +131,20 @@ def plain(name, rgb, rough, spec, skinned=False):
     return m
 
 
+def glow(name, rgb, strength):
+    """Unlit and bright: a thing that is itself a light, like the flame at a muzzle."""
+    path = f"{DIR}/{name}"
+    if EAL.does_asset_exist(path):
+        return EAL.load_asset(path)
+    m = tools.create_asset(name, DIR, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    c = expr(m, unreal.MaterialExpressionConstant3Vector, -400, 0, constant=unreal.LinearColor(rgb[0] * strength, rgb[1] * strength, rgb[2] * strength, 1))
+    MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+    return m
+
+
 def loose_hem(m):
     """Bows a shirt's torso out, from the chest down. Garments are fitted to the body one at a time, never to each other, so
     without this the jeans' waist comes up through the hem. Straight out from the body's axis, never along the normals: that
@@ -191,10 +205,10 @@ def garment_in(name, parent, param, tex):
 def stain_material():
     """A deferred decal that only darkens: a ragged patch on the ground, or runs down a wall. Its breakup is noise worked
     out from the world position, so no two stains match and nothing depends on how bright some texture happens to be."""
-    path = DIR + "/M_Grime"
+    path = DIR + "/M_Grime2"      # 2: three shapes (ground patch, wall run, wall patch)
     if EAL.does_asset_exist(path):
         return EAL.load_asset(path)
-    m = tools.create_asset("M_Grime", DIR, unreal.Material, unreal.MaterialFactoryNew())
+    m = tools.create_asset("M_Grime2", DIR, unreal.Material, unreal.MaterialFactoryNew())
     m.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     pos = expr(m, unreal.MaterialExpressionWorldPosition, -1600, 0)
@@ -211,7 +225,7 @@ def stain_material():
             "  return lerp(lerp(h(i), h(i + float2(1, 0)), f.x), lerp(h(i + float2(0, 1)), h(i + float2(1, 1)), f.x), f.y); }"
             " float fbm(float2 p) { return 0.5 * v(p) + 0.25 * v(p * 2.03) + 0.125 * v(p * 4.01) + 0.0625 * v(p * 8.07); }"
             "}; Fn fn;"
-            "float2 q = W > 0.5 ? float2((P.x + P.y) / 45.0, P.z / 500.0) : P.xy / 75.0;"
+            "float2 q = W > 1.5 ? float2(P.x + P.y, P.z) / 38.0 : W > 0.5 ? float2((P.x + P.y) / 45.0, P.z / 500.0) : P.xy / 75.0;"
             "float n = saturate((fn.fbm(q) - 0.3) * 3.0);"
             "float2 c = UV - 0.5;"
             "float r = length(c) * 2.0;"
@@ -219,7 +233,7 @@ def stain_material():
             "float side = saturate((0.5 - abs(c.y)) * 6.0);"
             "float down = F > 0.5 ? 1.0 - UV.x : UV.x;"
             "float run = side * pow(saturate(down), 0.8) * saturate(n * 1.8);"
-            "return saturate(lerp(blob, run, W) * S);")
+            "return saturate(((W > 0.5 && W < 1.5) ? run : blob) * S);")
     op = custom(m, -900, 100, code, unreal.CustomMaterialOutputType.CMOT_FLOAT1,
                 [("P", pos), ("UV", uv), ("W", wall), ("F", flip), ("S", strength)])
     MEL.connect_material_property(tint, "", unreal.MaterialProperty.MP_BASE_COLOR)
@@ -237,12 +251,21 @@ STAINS = {      # name: (wall, flip, strength, tint)
     "run": (1, 0, 2.4, (0.02, 0.018, 0.015)),            # dark runs down from a sill or a parapet
     "rust_run": (1, 0, 2.2, (0.11, 0.045, 0.018)),
     "splash": (1, 1, 2.2, (0.045, 0.036, 0.027)),         # dirt thrown up from the ground onto the foot of a wall
+    "plume": (1, 1, 3.0, (0.008, 0.007, 0.006)),          # soot up the wall from a burnt-out window
+    "scorch": (2, 0, 2.6, (0.01, 0.009, 0.008)),          # a round burn or blast mark on a wall
+    "hole": (2, 0, 9.0, (0.004, 0.004, 0.004)),           # the dark of a shell hole
+    "pock": (2, 0, 6.0, (0.03, 0.028, 0.025)),            # a bullet strike: chipped render
 }
 
 
+_STAINS = {}
+
+
 def stains():
+    if _STAINS:
+        return _STAINS
     parent = stain_material()
-    out = {}
+    out = _STAINS
     for name, (wall, flip, strength, tint) in STAINS.items():
         path = f"{DIR}/MI_Grime_{name}"
         mi = EAL.load_asset(path) if EAL.does_asset_exist(path) else None

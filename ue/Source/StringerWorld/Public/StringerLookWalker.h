@@ -70,6 +70,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stringer")
 	FTransform RifleOffset;
 
+	// Sim puppets only: drive the bodies with UStringerPuppetAnim (crossfades, stride matched to speed, head turns)
+	// in place of the single-clip player. Off for the G0 street's walkers, which must stay exactly as they were judged.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stringer")
+	bool bBlendClips = false;
+
+	// The body casts its shadow and is otherwise not drawn: the photographer's own shadow on the road (D53).
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stringer")
+	bool bShadowOnly = false;
+
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -79,6 +88,9 @@ public:
 	void SetClip(UAnimSequence* Clip, bool bLooping, float Rate = 1.f, bool bHoldEnd = false, float StartSec = 0.f, float HoldAtSec = -1.f);
 	// Hide or show the walker together with whatever is attached to it.
 	void SetShown(bool bShown);
+	// bBlendClips only: the speed the sim is moving the figure at, and a point for the head to turn toward.
+	void SetGroundSpeed(float CmPerSec);
+	void LookAt(bool bLook, const FVector& World);
 
 	// Where this walker will be after Seconds of play (the look cameras aim ahead with it).
 	UFUNCTION(BlueprintCallable, Category = "Stringer")

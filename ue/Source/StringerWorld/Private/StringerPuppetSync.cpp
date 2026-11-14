@@ -1,5 +1,6 @@
 #include "StringerPuppetSync.h"
 #include "StringerLookWalker.h"
+#include "StringerCore.h"
 #include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Dom/JsonObject.h"
@@ -46,6 +47,20 @@ namespace
 		return Path + TEXT(".") + FPaths::GetCleanFilename(Path);
 	}
 
+	// "-Name=x/y/z/pitch/yaw/roll/scale": gear offsets found by eye, tried without a rebuild.
+	bool ArgTransform(const TCHAR* Name, FTransform& Out)
+	{
+		TArray<FString> P;
+		Stringer::Arg(Name).ParseIntoArray(P, TEXT("/"));    // not commas: FParse stops a value at one
+		if (P.Num() != 7)
+		{
+			return false;
+		}
+		Out = FTransform(FRotator(FCString::Atod(*P[3]), FCString::Atod(*P[4]), FCString::Atod(*P[5])),
+			FVector(FCString::Atod(*P[0]), FCString::Atod(*P[1]), FCString::Atod(*P[2])), FVector(FCString::Atod(*P[6])));
+		return true;
+	}
+
 	template <class T>
 	T* Asset(const TCHAR* Name)
 	{
@@ -70,6 +85,7 @@ bool UStringerPuppetSync::Init()
 	for (const TSharedPtr<FJsonValue>& V : Root->GetArrayField(TEXT("anims")))
 	{
 		const FString Name = V->AsObject()->GetStringField(TEXT("name"));
+		AnimNames.Add(Name);
 		AnimByIndex.Add(LoadObject<UAnimSequence>(nullptr, *AnimAssetFor(Name)));
 		FClip Clip;
 		Clip.bLoop = Name != TEXT("fall") && Name != TEXT("dead");
@@ -97,6 +113,7 @@ AStringerLookWalker* UStringerPuppetSync::SpawnPerson(const AgentPose& P)
 	static const TCHAR* const Shirts[] = { TEXT("MI_Shirt_var2"), TEXT("MI_Shirt_var3"), TEXT("MI_Shirt_var4"), TEXT("MI_Shirt_var1"), TEXT("MI_Shirt_var5") };
 	const bool bArmy = P.faction == STRINGER_FACTION_ARMY, bMilitia = P.faction == STRINGER_FACTION_MILITIA;
 	const int32 First = AnimByIndex.IsValidIndex(P.anim) && AnimByIndex[P.anim] ? int32(P.anim) : 0;
+	W->bBlendClips = !Stringer::Flag(TEXT("StringerPlainClips"));
 	W->SetClip(AnimByIndex[First], ClipByIndex[First].bLoop, ClipByIndex[First].Rate, ClipByIndex[First].bHoldEnd, ClipByIndex[First].StartSec,
 		ClipByIndex[First].HoldAtSec);
 	W->ShirtMaterial = bArmy ? Asset<UMaterialInterface>(TEXT("MI_OliveTop")) : Asset<UMaterialInterface>(Shirts[P.id % UE_ARRAY_COUNT(Shirts)]);
@@ -107,12 +124,32 @@ AStringerLookWalker* UStringerPuppetSync::SpawnPerson(const AgentPose& P)
 		// On the head bone, X up the skull. SM_Helmet is a whole ball, so it is squashed into a low dome from the brow up.
 		W->HelmetMesh = Asset<UStaticMesh>(TEXT("SM_Helmet"));
 		W->HelmetOffset = FTransform(FRotator::ZeroRotator, FVector(15.5, -1.5, 0.0), FVector(0.17, 0.29, 0.27));
+		// A peaked field cap where the pack has one (D53): its Z is up and its X runs back to front, the head bone's X
+		// is up and its Y forward, hence the turn. Seated by eye from the sim-view close-ups; -StringerHat=<offset> tries another.
+		FTransform Hat(FRotator(0.0, 90.0, -90.0), FVector(11.5, 1.0, 0.0), FVector(1.05));
+		ArgTransform(TEXT("StringerHat"), Hat);
+		UStaticMesh* HatMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Military_Hat/StaticMeshes/SM_MilitaryHat.SM_MilitaryHat"));
+		if (HatMesh)
+		{
+			W->HelmetMesh = HatMesh;
+			W->HelmetOffset = Hat;
+		}
 	}
 	if (bArmy || bMilitia)
 	{
 		// dressed_lib.RIFLE_OFFSET: muzzle along the hand-to-hand line.
 		W->RifleMesh = Asset<UStaticMesh>(TEXT("SM_RifleDark"));
 		W->RifleOffset = FTransform(FRotator(0.0, -90.0, 0.0), FVector(0.0, 0.0, -2.0));
+		// The weapon bundle's Kalashnikov where it is on disk (D53), in the same hand-to-hand frame: its muzzle is along
+		// its +Y too. -StringerAk=<offset> tries another seat.
+		FTransform Ak(FRotator(0.0, -90.0, 0.0), FVector(0.0, 0.0, -2.0));
+		ArgTransform(TEXT("StringerAk"), Ak);
+		UStaticMesh* AkMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/FPS_Weapon_Bundle/Weapons/Meshes/Ka47/SM_KA47.SM_KA47"));
+		if (AkMesh)
+		{
+			W->RifleMesh = AkMesh;
+			W->RifleOffset = Ak;
+		}
 	}
 	UClass* Cls = LoadClass<AActor>(nullptr, *FString::Printf(TEXT("/Game/Cast/Built/%s/BP_%s.BP_%s_C"), *Name, *Name, *Name));
 	if (!Cls)
@@ -129,18 +166,57 @@ AStringerLookWalker* UStringerPuppetSync::SpawnPerson(const AgentPose& P)
 	return W;
 }
 
-AStaticMeshActor* UStringerPuppetSync::SpawnVehicle()
+AActor* UStringerPuppetSync::SpawnVehicle()
 {
-	// A truck is a dark box until there's a mesh for it: better than a person sliding down the road.
+	// An army lorry put together from plain shapes until there's a mesh for one (D53): chassis, bonnet, cab, a canvas
+	// tilt over the bed, six wheels. The actor stands on the road at the sim's point, nose along +X. 5.6 m long.
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	AStaticMeshActor* V = GetWorld()->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), FTransform::Identity, Params);
-	UStaticMeshComponent* C = V->GetStaticMeshComponent();
-	C->SetMobility(EComponentMobility::Movable);
-	C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
-	C->SetMaterial(0, Asset<UMaterialInterface>(TEXT("M_Helmet")));
-	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	V->SetActorScale3D(FVector(4.4, 2.1, 2.4));    // short: the sim gives a vehicle a 1.2 m radius and people stand right beside it
+	AActor* V = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Params);
+	USceneComponent* Root = NewObject<USceneComponent>(V, TEXT("Root"));
+	Root->SetMobility(EComponentMobility::Movable);
+	V->SetRootComponent(Root);
+	Root->RegisterComponent();
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	UMaterialInterface* Paint = Asset<UMaterialInterface>(TEXT("M_TruckOlive"));
+	UMaterialInterface* Canvas = Asset<UMaterialInterface>(TEXT("M_Canvas"));
+	UMaterialInterface* Tyre = Asset<UMaterialInterface>(TEXT("M_Tyre"));
+	UMaterialInterface* Glass = Asset<UMaterialInterface>(TEXT("M_GlassDirty"));
+	UMaterialInterface* Steel = Asset<UMaterialInterface>(TEXT("M_Helmet"));
+	auto Part = [&](UStaticMesh* Mesh, UMaterialInterface* Mat, const FVector& At, const FVector& SizeCm, const FRotator& Rot = FRotator::ZeroRotator)
+	{
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(V);
+		C->SetMobility(EComponentMobility::Movable);
+		C->SetStaticMesh(Mesh);
+		C->SetMaterial(0, Mat ? Mat : Steel);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetupAttachment(Root);
+		C->SetRelativeTransform(FTransform(Rot, At, SizeCm / 100.0));
+		C->RegisterComponent();
+	};
+	Part(Cube, Steel, FVector(0, 0, 78), FVector(540, 90, 22));                    // chassis rails
+	Part(Cube, Paint, FVector(215, 0, 128), FVector(118, 186, 78));                // bonnet
+	Part(Cube, Steel, FVector(278, 0, 118), FVector(6, 150, 52));                  // grille
+	Part(Cube, Steel, FVector(284, 0, 72), FVector(14, 214, 22));                  // bumper
+	Part(Cube, Paint, FVector(98, 0, 168), FVector(128, 206, 158));                // cab
+	Part(Cube, Glass, FVector(163, 0, 205), FVector(4, 176, 58), FRotator(-12, 0, 0));    // windscreen
+	Part(Cube, Glass, FVector(100, 104, 205), FVector(70, 3, 50));                 // door glass
+	Part(Cube, Glass, FVector(100, -104, 205), FVector(70, 3, 50));
+	Part(Cube, Paint, FVector(-120, 0, 112), FVector(320, 222, 16));               // bed
+	Part(Cube, Paint, FVector(-120, 109, 142), FVector(320, 5, 48));               // drop sides
+	Part(Cube, Paint, FVector(-120, -109, 142), FVector(320, 5, 48));
+	Part(Cube, Paint, FVector(-279, 0, 142), FVector(5, 222, 48));                 // tailgate
+	Part(Cube, Canvas, FVector(-116, 0, 226), FVector(314, 218, 122));             // the tilt
+	Part(Cyl, Canvas, FVector(-116, 0, 287), FVector(218, 150, 314), FRotator(90, 0, 0));    // its rounded top, lying along the bed
+	for (const double X : { 215.0, -150.0, -250.0 })
+	{
+		for (const double Y : { -98.0, 98.0 })
+		{
+			Part(Cyl, Tyre, FVector(X, Y, 50), FVector(100, 100, 30), FRotator(0, 0, 90));    // a wheel: the cylinder's axis laid across
+			Part(Cyl, Steel, FVector(X, Y * 1.16, 50), FVector(44, 44, 4), FRotator(0, 0, 90));
+		}
+	}
 	return V;
 }
 
@@ -158,10 +234,10 @@ void UStringerPuppetSync::Sync(const AgentPose* Poses, int32 Count)
 		}
 		const bool bActive = (P.flags & STRINGER_AGENT_ACTIVE) != 0;
 		const FRotator Facing(0.0, P.yaw_md / 1000.0, 0.0);
-		if (AStaticMeshActor* V = Vehicles[i])
+		if (AActor* V = Vehicles[i])
 		{
 			V->SetActorHiddenInGame(!bActive);
-			V->SetActorLocationAndRotation(FVector(P.x, P.y, P.z + 130.0), Facing);
+			V->SetActorLocationAndRotation(FVector(P.x, P.y, P.z), Facing);
 			continue;
 		}
 		AStringerLookWalker* W = Puppets[i];
@@ -177,8 +253,61 @@ void UStringerPuppetSync::Sync(const AgentPose* Poses, int32 Count)
 			W->SetClip(AnimByIndex[P.anim], Clip.bLoop, Clip.Rate, Clip.bHoldEnd, Clip.StartSec, Clip.HoldAtSec);
 			PuppetAnim[i] = P.anim;
 		}
+		W->SetGroundSpeed(float(FMath::Sqrt(double(P.vx_cm_s) * P.vx_cm_s + double(P.vy_cm_s) * P.vy_cm_s)));
+		// Heads: nobody dead, falling or carrying turns to look. Civilians look to the shooting while it's fresh; anyone
+		// looks at a photographer who walks up to them, the men with rifles from further off.
+		const FString& Clip = AnimNames.IsValidIndex(P.anim) ? AnimNames[P.anim] : FString();
+		const bool bCan = Clip != TEXT("dead") && Clip != TEXT("fall") && Clip != TEXT("drag_carry") && Clip != TEXT("treat") && Clip != TEXT("rifle_fire")
+			&& Clip != TEXT("rifle_aim");
+		const FVector Here(P.x, P.y, P.z);
+		const bool bArmed = (P.flags & STRINGER_AGENT_ARMED) != 0;
+		const double Near = bArmed ? 1200.0 : (P.id % 3 == 0 ? 0.0 : 650.0);
+		const bool bGun = !bArmed && FPlatformTime::Seconds() < GunUntil && FVector::Dist2D(Here, GunAt) < 6000.0;
+		const bool bPerson = FVector::Dist2D(Here, Photographer) < Near;
+		W->LookAt(bCan && (bGun || bPerson), bGun ? GunAt : Photographer);
 	}
 	LastPoses = TArray<AgentPose>(Poses, Count);
+}
+
+void UStringerPuppetSync::SetAttention(const FVector& InPhotographer, bool bGunfire, const FVector& InGunAt)
+{
+	Photographer = InPhotographer;
+	if (bGunfire)
+	{
+		GunAt = InGunAt;
+		GunUntil = FPlatformTime::Seconds() + 3.5;    // wall clock: this is where heads point, never sim state
+	}
+}
+
+void UStringerPuppetSync::SyncPhotographer(const FVector& Feet, double YawDeg, double SpeedCmS, uint8 Posture)
+{
+	if (!Shadow)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Shadow = GetWorld()->SpawnActor<AStringerLookWalker>(AStringerLookWalker::StaticClass(), FTransform::Identity, Params);
+		Shadow->bBlendClips = true;
+		Shadow->bShadowOnly = true;
+		Shadow->bShaved = true;
+		Shadow->SetClip(AnimByIndex[0], true);
+		if (UClass* Cls = LoadClass<AActor>(nullptr, TEXT("/Game/Cast/Built/Victor/BP_Victor.BP_Victor_C")))
+		{
+			if (AActor* Body = GetWorld()->SpawnActor<AActor>(Cls, FTransform(FRotator(0.0, -90.0, 0.0)), Params))
+			{
+				Body->AttachToActor(Shadow, FAttachmentTransformRules::KeepRelativeTransform);
+			}
+		}
+	}
+	// Standing or walking by speed, the crouch for a crouch; lying down there is no shadow worth having.
+	Shadow->SetShown(Posture != STRINGER_POSTURE_PRONE);
+	Shadow->SetActorLocationAndRotation(Feet, FRotator(0.0, YawDeg, 0.0));
+	const int32 Want = Posture == STRINGER_POSTURE_CROUCH ? AnimIndex(TEXT("crouch_cower")) : SpeedCmS > 40.0 ? AnimIndex(TEXT("walk")) : AnimIndex(TEXT("idle"));
+	if (Want != ShadowAnim && AnimByIndex.IsValidIndex(Want) && AnimByIndex[Want])
+	{
+		Shadow->SetClip(AnimByIndex[Want], true);
+		ShadowAnim = Want;
+	}
+	Shadow->SetGroundSpeed(float(SpeedCmS));
 }
 
 void UStringerPuppetSync::Offset(double Seconds)

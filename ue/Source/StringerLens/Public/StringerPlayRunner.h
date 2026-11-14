@@ -16,6 +16,10 @@ class AHUD;
 class UStringerDarkroom;
 class USoundWaveProcedural;
 class USoundBase;
+class USoundAttenuation;
+class UParticleSystem;
+class UPointLightComponent;
+class UStaticMeshComponent;
 
 // -StringerPlay: the photographer on foot. One sim tick per engine frame at 30 Hz: KBM -> FStringerViewfinder ->
 // InputFrame -> sim; the pawn camera sits on the sim's player pose, puppets on AgentPose. When the sim reports a shot,
@@ -42,6 +46,9 @@ public:
 	bool HudLines(FString& Frames, FString& Settings) const;
 	// Subtitles, gunfire, search, detection, G2 prompt over the play view (FStringerStreetHud).
 	void DrawStreet(AHUD& Hud, float W, float H) const { if (Phase == EPhase::Play) { Street.Draw(Hud, W, H); } }
+	// The finder's own furniture, drawn under the HUD's text: bright-line corners, the focusing circle, and the dark
+	// while the mirror is up (D53). None of it is in a photograph.
+	void DrawFinder(AHUD& Hud, float W, float H) const;
 	// Full-screen phases (brief, darkroom). True = drawn; the play HUD stays off.
 	bool DrawScreens(AHUD& Hud, float W, float H);
 
@@ -64,6 +71,40 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<USoundBase>> ShotCues;     // recorded shots (Modern Pistols SFX, D50); empty = the synthesized burst
 
+	// Sound in the street (D53): near things die away inside a block, loud things carry across the map and dull with distance.
+	UPROPERTY()
+	TObjectPtr<USoundAttenuation> NearAtt;
+
+	UPROPERTY()
+	TObjectPtr<USoundAttenuation> FarAtt;
+
+	UPROPERTY()
+	TObjectPtr<UParticleSystem> StrikeFx;        // dust where a round lands
+
+	UPROPERTY()
+	TObjectPtr<UPointLightComponent> FlashLight;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> FlashMesh;
+
+	struct FEcho
+	{
+		uint32 Tick = 0;
+		FVector At = FVector::ZeroVector;
+		float Pitch = 1.f;
+	};
+	TArray<FEcho> Echoes;         // each shot again, late and dull, off the far walls
+	FVector GunAt = FVector::ZeroVector;      // where the burst in progress is being fired from
+	FVector GunWay = FVector::ForwardVector;
+	bool bGunPlaced = false;
+	uint32 FlashOff = 0;
+	TArray<FVector2D> StepAt;     // per agent: where it was last tick, and how far it has gone since its last footfall
+	TArray<float> StepGone;
+	uint32 BlackUntil = 0;        // the finder is dark until this tick: the mirror is up
+	uint32 AdvanceAt = 0;         // when the film advance sounds
+	TArray<uint8> AdvancePcm;
+	double FocusNow = 0.0;        // where the finder's focus has got to on its way to the ring's setting
+	FVector2D LastEyeAt = FVector2D::ZeroVector;
 	TArray<uint32> ShotsDue;      // ticks at which the rounds of a burst sound
 	FVector2D LastStepAt = FVector2D::ZeroVector;
 	double StepRun = -1.0;        // cm walked since the last footstep; negative until the first tick
@@ -104,7 +145,8 @@ private:
 	AStringerPlayerPawn* Photographer();
 	void PlayShutter();
 	void PlayPcm(const TArray<uint8>& Pcm, float Volume);
-	void StreetSound(const StepOut& Out);
+	void StreetSound(const StepOut& Out, const AgentPose* Poses, int32 Count);
+	void PlayAt(USoundBase* Sound, const FVector& At, float Volume, float Pitch, bool bFar);
 	void CaptureShot(uint32 ShotId, const InputFrame& In, const AgentPose* Poses, int32 Count);
 	void TickBrief(AStringerPlayerController& Pc);
 	void TickPost(AStringerPlayerController& Pc);

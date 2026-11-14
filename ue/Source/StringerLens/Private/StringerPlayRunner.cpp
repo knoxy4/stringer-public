@@ -19,6 +19,13 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Sound/SoundBase.h"
+#include "Sound/SoundAttenuation.h"
+#include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
+#include "Particles/ParticleSystem.h"
+#include "Particles/ParticleSystemComponent.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "UnrealClient.h"
 
@@ -65,6 +72,21 @@ AStringerPlayRunner::AStringerPlayRunner()
 	Capture = CreateDefaultSubobject<UStringerLensCapture>(TEXT("Capture"));
 	RootComponent = Capture;
 	Puppets = CreateDefaultSubobject<UStringerPuppetSync>(TEXT("Puppets"));
+	FlashLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("FlashLight"));
+	FlashLight->SetupAttachment(RootComponent);
+	FlashLight->SetUsingAbsoluteLocation(true);
+	FlashLight->SetVisibility(false);
+	FlashLight->SetCastShadows(false);
+	FlashLight->SetIntensityUnits(ELightUnits::Candelas);
+	FlashLight->SetLightColor(FLinearColor(1.f, 0.72f, 0.38f));
+	FlashMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FlashMesh"));
+	FlashMesh->SetupAttachment(RootComponent);
+	FlashMesh->SetUsingAbsoluteLocation(true);
+	FlashMesh->SetUsingAbsoluteRotation(true);
+	FlashMesh->SetUsingAbsoluteScale(true);
+	FlashMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	FlashMesh->SetCastShadow(false);
+	FlashMesh->SetVisibility(false);
 	FMemory::Memzero(LastOut);
 }
 
@@ -122,6 +144,25 @@ void AStringerPlayRunner::BeginPlay()
 		return;
 	}
 	Capture->InitTarget(1800, 1200);
+	// Sound and flash furniture. A missing asset only loses that effect.
+	auto Falloff = [this](double Inner, double Reach, bool bDull)
+	{
+		USoundAttenuation* A = NewObject<USoundAttenuation>(this);
+		A->Attenuation.bAttenuate = true;
+		A->Attenuation.bSpatialize = true;
+		A->Attenuation.AttenuationShapeExtents = FVector(Inner);
+		A->Attenuation.FalloffDistance = Reach;
+		A->Attenuation.bAttenuateWithLPF = bDull;
+		A->Attenuation.LPFRadiusMin = 2500.f;
+		A->Attenuation.LPFRadiusMax = 16000.f;
+		A->Attenuation.LPFFrequencyAtMax = 1800.f;
+		return A;
+	};
+	NearAtt = Falloff(150.0, 2800.0, false);
+	FarAtt = Falloff(900.0, 30000.0, true);
+	StrikeFx = LoadObject<UParticleSystem>(nullptr, TEXT("/Game/Realistic_Starter_VFX_Pack_Vol2/Particles/Hit/P_Concrete.P_Concrete"));
+	FlashMesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+	FlashMesh->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/World/Dressed/M_MuzzleFlash.M_MuzzleFlash")));
 	FString LinesErr;
 	if (!Street.LoadLines(TEXT("day01"), LinesErr))
 	{
@@ -238,18 +279,67 @@ void AStringerPlayRunner::Tick(float DeltaSeconds)
 	LastOut = Out;
 	bHaveOut = true;
 	Street.Update(Tick30, Out, Sim);
-	StreetSound(Out);
 
 	AgentPose Poses[STRINGER_MAX_AGENTS];
 	const int32 Count = FMath::Min(Api.Poses(Sim, Poses, STRINGER_MAX_AGENTS), STRINGER_MAX_AGENTS);
+	StreetSound(Out, Poses, Count);
+	const FVector Feet(Out.player_x, Out.player_y, Out.player_z);
+	const FVector Eye = Feet + FVector(0.0, 0.0, AStringerPlayerPawn::EyeCm(Out.player_posture));
+	Puppets->SetAttention(Eye, (Out.flags & STRINGER_OUT_GUNFIRE) != 0 && bGunPlaced, GunAt);
 	Puppets->Sync(Poses, Count);
+	const FVector2D EyeAt(Out.player_x, Out.player_y);
+	const double Speed = Tick30 > 1 ? FVector2D::Distance(EyeAt, LastEyeAt) * STRINGER_TICK_HZ : 0.0;
+	LastEyeAt = EyeAt;
+	Puppets->SyncPhotographer(Feet, Out.player_yaw_md / 1000.0, Speed, Out.player_posture);
 	Pawn->ApplySim(Out, In.roll_md);
-	Pawn->SetLens(In.focal_mm, In.aperture_x10, In.focus_cm);
+	if (!bBot)
+	{
+		// The eye rides the body: a breath, and a dip with each step. A centimetre or so, and never in a photograph:
+		// the picture is taken from where the sim says the camera was.
+		const double Breath = 0.3 * FMath::Sin(2.0 * UE_DOUBLE_PI * 0.24 * Tick30 / STRINGER_TICK_HZ);
+		const double Stride = Out.player_posture == STRINGER_POSTURE_STAND ? 125.0 : 70.0;
+		const double Dip = Speed > 30.0 ? -1.1 * FMath::Abs(FMath::Sin(UE_DOUBLE_PI * StepRun / Stride)) : 0.0;
+		Pawn->AddActorWorldOffset(FVector(0.0, 0.0, Breath + Dip));
+	}
+	// The focus ring clicks between distances; the image pulls across over a few frames, in stops rather than centimetres.
+	FocusNow = FocusNow <= 0.0 ? double(In.focus_cm) : FMath::Exp(FMath::Lerp(FMath::Loge(FocusNow), FMath::Loge(double(In.focus_cm)), 0.38));
+	Pawn->SetLens(In.focal_mm, In.aperture_x10, FMath::RoundToInt32(FocusNow));
 
 	if (Out.flags & STRINGER_OUT_SHOT_TAKEN)
 	{
 		PlayShutter();
+		// The mirror is up for the exposure and a moment either side; then the thumb winds on.
+		BlackUntil = Tick30 + 2 + uint32(FMath::CeilToInt(double(STRINGER_TICK_HZ) / FMath::Max<int32>(1, In.shutter_denom)));
+		AdvanceAt = BlackUntil + 5;
 		CaptureShot(Out.last_shot_id, In, Poses, Count);
+	}
+	if (AdvanceAt != 0 && Tick30 >= AdvanceAt)
+	{
+		AdvanceAt = 0;
+		if (AdvancePcm.Num() == 0)
+		{
+			// A made-up lever wind: a run of ratchet clicks over a short rising whirr.
+			constexpr int32 Rate = 44100;
+			const int32 Samples = Rate * 38 / 100;
+			AdvancePcm.SetNumZeroed(Samples * 2);
+			FRandomStream Noise(1971);
+			for (int32 i = 0; i < Samples; ++i)
+			{
+				const double T = i / double(Rate);
+				double V = 0.05 * FMath::Sin(2.0 * UE_DOUBLE_PI * (180.0 + 260.0 * T) * T) * FMath::Min(1.0, (0.38 - T) * 12.0);
+				for (int32 Click = 0; Click < 9; ++Click)
+				{
+					const double At = 0.02 + Click * 0.034;
+					if (T >= At)
+					{
+						V += 0.32 * FMath::Exp(-(T - At) * 520.0) * (Noise.FRand() * 2.0 - 1.0);
+					}
+				}
+				const int16 Pcm = int16(FMath::Clamp(V, -1.0, 1.0) * 32767.0 * 0.6);
+				FMemory::Memcpy(&AdvancePcm[i * 2], &Pcm, sizeof(Pcm));
+			}
+		}
+		PlayPcm(AdvancePcm, 0.7f);
 	}
 	if (bBot && (Bot.TakeSnap() || Bot.CheckTicks().Contains(Tick30)))
 	{
@@ -305,11 +395,56 @@ void AStringerPlayRunner::PlayPcm(const TArray<uint8>& Pcm, float Volume)
 	ShutterWaves.Add(Wave);
 }
 
-void AStringerPlayRunner::StreetSound(const StepOut& Out)
+void AStringerPlayRunner::PlayAt(USoundBase* Sound, const FVector& At, float Volume, float Pitch, bool bFar)
 {
-	// What the street sounds like, as far as the sim says: bursts, the radio, the truck, and people when the firing
-	// starts. All made up or borrowed until there are recordings (D47); none of it is placed in the world yet, so it
-	// doesn't tell you where. Nothing here reaches the sim.
+	if (Sound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, Sound, At, FRotator::ZeroRotator, Volume, Pitch, 0.f, bFar ? FarAtt.Get() : NearAtt.Get());
+	}
+}
+
+void AStringerPlayRunner::DrawFinder(AHUD& Hud, float W, float H) const
+{
+	if (Phase != EPhase::Play)
+	{
+		return;
+	}
+	// The picture area: 3:2, centred, as the pawn's camera is constrained.
+	const float Vw = FMath::Min(W, H * 1.5f), Vh = Vw / 1.5f;
+	const float X0 = (W - Vw) * 0.5f, Y0 = (H - Vh) * 0.5f;
+	if (Tick30 < BlackUntil)
+	{
+		Hud.DrawRect(FLinearColor::Black, X0, Y0, Vw, Vh);
+		return;
+	}
+	const FLinearColor Line(0.95f, 0.93f, 0.86f, 0.42f);
+	const float In = Vh * 0.045f, Arm = Vh * 0.07f;
+	for (const float Sx : { 0.f, 1.f })
+	{
+		for (const float Sy : { 0.f, 1.f })
+		{
+			const float Cx = X0 + (Sx > 0.f ? Vw - In : In), Cy = Y0 + (Sy > 0.f ? Vh - In : In);
+			Hud.DrawLine(Cx, Cy, Cx + (Sx > 0.f ? -Arm : Arm), Cy, Line, 1.5f);
+			Hud.DrawLine(Cx, Cy, Cx, Cy + (Sy > 0.f ? -Arm : Arm), Line, 1.5f);
+		}
+	}
+	// The focusing aid in the middle of the screen: a ring, with the split line across it.
+	const float Mx = W * 0.5f, My = H * 0.5f, R = Vh * 0.05f;
+	constexpr int32 Segs = 40;
+	for (int32 i = 0; i < Segs; ++i)
+	{
+		const float A0 = 2.f * UE_PI * i / Segs, A1 = 2.f * UE_PI * (i + 1) / Segs;
+		Hud.DrawLine(Mx + R * FMath::Cos(A0), My + R * FMath::Sin(A0), Mx + R * FMath::Cos(A1), My + R * FMath::Sin(A1), Line, 1.f);
+	}
+	Hud.DrawLine(Mx - R * 0.55f, My, Mx + R * 0.55f, My, Line, 1.f);
+}
+
+void AStringerPlayRunner::StreetSound(const StepOut& Out, const AgentPose* Poses, int32 Count)
+{
+	// What the street sounds like, as far as the sim says: bursts, the radio, the truck, feet, and people when the firing
+	// starts. Recordings where there are any, made up where there aren't (D47, D50). Since D53 each one comes from where
+	// it happens: the burst from the man firing, the truck from the truck, feet from whoever is walking near you.
+	// Nothing here reaches the sim.
 	enum EStreetSound { Gun, Radio, Truck };
 	constexpr int32 Rate = 44100;
 	auto Make = [](TArray<uint8>& Pcm, double Seconds, TFunctionRef<double(double, FRandomStream&)> Sample)
@@ -413,7 +548,69 @@ void AStringerPlayRunner::StreetSound(const StepOut& Out)
 		}
 		else if (Kind == TEXT("vehicle"))
 		{
-			PlayPcm(StreetPcm[Truck], 1.f);
+			// From the truck, if it's on the street yet; otherwise from nowhere, as before.
+			const AgentPose* Veh = nullptr;
+			for (int32 i = 0; i < Count; ++i)
+			{
+				if ((Poses[i].flags & STRINGER_AGENT_VEHICLE) && (Poses[i].flags & STRINGER_AGENT_ACTIVE))
+				{
+					Veh = &Poses[i];
+				}
+			}
+			if (Veh)
+			{
+				USoundWaveProcedural* Wave = NewObject<USoundWaveProcedural>(this);
+				Wave->SetSampleRate(Rate);
+				Wave->NumChannels = 1;
+				Wave->Duration = StreetPcm[Truck].Num() / (2.f * Rate);
+				Wave->bLooping = false;
+				Wave->QueueAudio(StreetPcm[Truck].GetData(), StreetPcm[Truck].Num());
+				ShutterWaves.Add(Wave);
+				PlayAt(Wave, FVector(Veh->x, Veh->y, Veh->z + 150.0), 1.f, 1.f, true);
+			}
+			else
+			{
+				PlayPcm(StreetPcm[Truck], 1.f);
+			}
+		}
+	}
+	// Other people's feet, when they pass close: at most three footfalls a tick, so a crowd is a patter and not a wall.
+	if (StepAt.Num() < Count)
+	{
+		StepAt.SetNumZeroed(Count);
+		StepGone.SetNumZeroed(Count);
+	}
+	int32 Falls = 0;
+	for (int32 i = 0; i < Count; ++i)
+	{
+		const AgentPose& P = Poses[i];
+		const FVector2D At(P.x, P.y);
+		const bool bWalks = (P.flags & STRINGER_AGENT_ACTIVE) && !(P.flags & STRINGER_AGENT_VEHICLE);
+		StepGone[i] = bWalks ? StepGone[i] + float(FMath::Min(FVector2D::Distance(At, StepAt[i]), 60.0)) : 0.f;
+		StepAt[i] = At;
+		if (StepGone[i] >= 78.f)
+		{
+			StepGone[i] = 0.f;
+			if (Falls < 3 && StepWaves.Num() > 0 && FVector2D::Distance(At, Here) < 1600.0)
+			{
+				++Falls;
+				PlayAt(StepWaves[FMath::RandHelper(StepWaves.Num())], FVector(P.x, P.y, P.z + 5.0), 0.55f, FMath::FRandRange(0.86f, 1.02f), false);
+			}
+		}
+	}
+	// Who is firing, and which way: the burst, its flash and its strikes all come from there.
+	if (Out.flags & STRINGER_OUT_GUNFIRE)
+	{
+		bGunPlaced = false;
+		for (int32 i = 0; i < Count; ++i)
+		{
+			if ((Poses[i].flags & STRINGER_AGENT_FIRING) && (Poses[i].flags & STRINGER_AGENT_ACTIVE))
+			{
+				GunWay = FRotator(0.0, Poses[i].yaw_md / 1000.0, 0.0).Vector();
+				GunAt = FVector(Poses[i].x, Poses[i].y, Poses[i].z + 138.0) + GunWay * 85.0;
+				bGunPlaced = true;
+				break;
+			}
 		}
 	}
 	if ((Out.flags & STRINGER_OUT_GUNFIRE) && (LastGunTick == 0 || Tick30 >= LastGunTick + 14))
@@ -436,7 +633,43 @@ void AStringerPlayRunner::StreetSound(const StepOut& Out)
 	while (ShotsDue.Num() > 0 && ShotsDue[0] <= Tick30)
 	{
 		ShotsDue.RemoveAt(0);
-		UGameplayStatics::PlaySound2D(this, ShotCues[FMath::RandHelper(ShotCues.Num())], 0.9f, FMath::FRandRange(0.78f, 0.86f));
+		USoundBase* Shot = ShotCues[FMath::RandHelper(ShotCues.Num())];
+		const float Pitch = FMath::FRandRange(0.78f, 0.86f);
+		if (!bGunPlaced)
+		{
+			UGameplayStatics::PlaySound2D(this, Shot, 0.9f, Pitch);
+			continue;
+		}
+		PlayAt(Shot, GunAt, 1.f, Pitch, true);
+		Echoes.Add({ Tick30 + 7, GunAt, Pitch * 0.74f });
+		// The flash: a hot core at the muzzle and the light it throws, for two ticks. A frame taken in them has it.
+		FlashMesh->SetWorldLocationAndRotation(GunAt + GunWay * 14.0, GunWay.Rotation());
+		FlashMesh->SetWorldScale3D(FVector(0.42, 0.13, 0.13) * FMath::FRandRange(0.8f, 1.25f));
+		FlashMesh->SetVisibility(true);
+		FlashLight->SetWorldLocation(GunAt + GunWay * 30.0);
+		FlashLight->SetIntensity(60.f);
+		FlashLight->SetAttenuationRadius(900.f);
+		FlashLight->SetVisibility(true);
+		FlashOff = Tick30 + 2;
+		// Where the round goes: dust kicked off the road somewhere down the line of fire.
+		if (StrikeFx)
+		{
+			const FVector Side = FVector::CrossProduct(GunWay, FVector::UpVector);
+			const FVector Land = GunAt + GunWay * FMath::FRandRange(500.f, 1500.f) + Side * FMath::FRandRange(-160.f, 160.f);
+			UGameplayStatics::SpawnEmitterAtLocation(this, StrikeFx, FVector(Land.X, Land.Y, Out.player_z + 4.0), FRotator(90.0, 0.0, 0.0));
+		}
+	}
+	if (FlashOff != 0 && Tick30 >= FlashOff)
+	{
+		FlashOff = 0;
+		FlashMesh->SetVisibility(false);
+		FlashLight->SetVisibility(false);
+	}
+	while (Echoes.Num() > 0 && Echoes[0].Tick <= Tick30)
+	{
+		// The same shot back off the buildings: late, lower, a third as loud.
+		PlayAt(ShotCues[FMath::RandHelper(ShotCues.Num())], Echoes[0].At + FVector(0.0, 0.0, 600.0), 0.32f, Echoes[0].Pitch, true);
+		Echoes.RemoveAt(0);
 	}
 	if (ScreamsLeft > 0 && Tick30 >= NextScreamTick)
 	{
@@ -449,7 +682,25 @@ void AStringerPlayRunner::StreetSound(const StepOut& Out)
 		const FString Path = Cries[(4 - ScreamsLeft) % UE_ARRAY_COUNT(Cries)];
 		if (USoundBase* Cry = LoadObject<USoundBase>(nullptr, *(Path + TEXT(".") + FPaths::GetBaseFilename(Path))))
 		{
-			UGameplayStatics::PlaySound2D(this, Cry, 0.7f);
+			// From someone in the crowd near the shooting, a different one each time; from nowhere if there's no one.
+			const AgentPose* Who = nullptr;
+			for (int32 i = 0, Seen = 0; i < Count; ++i)
+			{
+				const AgentPose& P = Poses[i];
+				if (P.faction == STRINGER_FACTION_CROWD && (P.flags & STRINGER_AGENT_ACTIVE) && bGunPlaced
+					&& FVector::Dist2D(FVector(P.x, P.y, 0.0), GunAt) < 4500.0 && Seen++ % 4 == (4 - ScreamsLeft) % 4)
+				{
+					Who = &P;
+				}
+			}
+			if (Who)
+			{
+				PlayAt(Cry, FVector(Who->x, Who->y, Who->z + 160.0), 1.f, 1.f, true);
+			}
+			else
+			{
+				UGameplayStatics::PlaySound2D(this, Cry, 0.7f);
+			}
 		}
 		--ScreamsLeft;
 		NextScreamTick = Tick30 + 20;
@@ -707,8 +958,19 @@ bool AStringerPlayRunner::DrawScreens(AHUD& Hud, float W, float H)
 		Hud.GetTextSize(Text, Tw, Th, Font, Scale);
 		Hud.DrawText(Text, C, (W - Tw) * 0.5f, Y, Font, Scale);
 	};
+	// The brief comes over the wire: between two rules, typed on a letter at a time (all at once for the bot's screenshot).
+	const FLinearColor Rule(0.20f, 0.19f, 0.18f, 1.f);
+	Hud.DrawRect(Rule, W * 0.2f, H * 0.30f - 18.f, W * 0.6f, 1.f);
+	Hud.DrawRect(Rule, W * 0.2f, H * 0.30f + 152.f, W * 0.6f, 1.f);
 	Center(bDeskOk ? Desk.DeskName.ToUpper() : FString(TEXT("THE DESK")), H * 0.30f, Dim, UEngine::GetMediumFont(), 1.f);
-	Center(bDeskOk ? Desk.Brief : FString(TEXT("(desk01.json missing)")), H * 0.30f + 50.f, Ink, UEngine::GetLargeFont(), 1.4f);
+	const FString Words = bDeskOk ? Desk.Brief : FString(TEXT("(desk01.json missing)"));
+	const int32 Typed = bBot || BriefStart < 0.0 ? Words.Len() : FMath::Min(Words.Len(), int32((FPlatformTime::Seconds() - BriefStart) * 38.0));
+	{
+		// Laid out from where the whole line will sit, so the words don't slide as they arrive.
+		float Tw = 0.f, Th = 0.f;
+		Hud.GetTextSize(Words, Tw, Th, UEngine::GetLargeFont(), 1.4f);
+		Hud.DrawText(Words.Left(Typed) + (Typed < Words.Len() ? TEXT("_") : TEXT("")), Ink, (W - Tw) * 0.5f, H * 0.30f + 50.f, UEngine::GetLargeFont(), 1.4f);
+	}
 	if (bDeskOk)
 	{
 		Center(Desk.LeanText, H * 0.30f + 120.f, Dim, UEngine::GetSmallFont(), 1.3f);

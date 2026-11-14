@@ -23,6 +23,29 @@ namespace
 	constexpr int32 CaptionMax = 160;
 	constexpr int32 RollFrames = STRINGER_ROLL_FRAMES;
 
+	// A ring drawn round a print by hand in grease pencil: not quite closed, not quite round, the same every time
+	// for the same frame.
+	void Grease(AHUD& Hud, const FBox2D& R, const FLinearColor& C, int32 Seed)
+	{
+		const FVector2D Mid = R.GetCenter(), Half = R.GetSize() * 0.5f + FVector2D(7.f, 6.f);
+		constexpr int32 Segs = 44;
+		const float Start = 0.6f + 0.37f * Seed;
+		FVector2D Last;
+		for (int32 i = 0; i <= Segs + 3; ++i)      // three segments past the start: the pencil overruns where it began
+		{
+			const float A = Start + 2.f * UE_PI * i / Segs;
+			const float Wob = 1.f + 0.035f * FMath::Sin(A * 3.f + Seed * 1.7f) + 0.02f * FMath::Sin(A * 7.f + Seed) + 0.012f * i / Segs;
+			// A squared-off oval, so it clears the print's corners.
+			const float Cx = FMath::Cos(A), Cy = FMath::Sin(A);
+			const FVector2D P = Mid + FVector2D(Half.X * FMath::Sign(Cx) * FMath::Pow(FMath::Abs(Cx), 0.55f), Half.Y * FMath::Sign(Cy) * FMath::Pow(FMath::Abs(Cy), 0.55f)) * Wob;
+			if (i > 0)
+			{
+				Hud.DrawLine(Last.X, Last.Y, P.X, P.Y, C, 2.6f);
+			}
+			Last = P;
+		}
+	}
+
 	void Frame(AHUD& Hud, const FBox2D& R, const FLinearColor& C, float T)
 	{
 		const FVector2D S = R.GetSize();
@@ -453,6 +476,7 @@ void UStringerDarkroom::ToMarks()
 			FMath::Max(DayTotal, BestDay)), *AlbumPath());
 	}
 	Hover = Top;
+	MarksStart = FPlatformTime::Seconds();
 	Phase = EPhase::Marks;
 	UE_LOG(LogStringer, Display, TEXT("STRINGER darkroom: marks: %d exposed, %d usable, day total %d (best day before %d), top frame %d"),
 		Shots.Num(), Usable(), DayTotal, BestDay, Top + 1);
@@ -1192,14 +1216,29 @@ void UStringerDarkroom::DrawMarks(AHUD& Hud)
 	UFont* Medium = UEngine::GetMediumFont();
 	UFont* Small = UEngine::GetSmallFont();
 	const float M = 32.f;
+	// Time on this screen. The bot's screenshot is of the finished page, so for it everything has already happened.
+	const double T = bBot ? 99.0 : FPlatformTime::Seconds() - MarksStart;
+	const FLinearColor Sheet(0.80f, 0.78f, 0.72f, 1.f), Rule(0.20f, 0.19f, 0.18f, 1.f);
 	Hud.DrawText(MarksTitle, Ink, M, 20.f, Medium, 1.f);
 	Hud.DrawText(Ending, Dim, M, 42.f, Small, 1.1f);
-	const FString Day = BestDay > 0 ? FString::Printf(TEXT("Day %d     best day %d"), DayTotal, FMath::Max(BestDay, DayTotal))
-		: FString::Printf(TEXT("Day %d"), DayTotal);
+	// The total counts up once the prints are on the table.
+	const int32 Shown = int32(DayTotal * FMath::Clamp((T - 0.5 - 0.09 * Shots.Num()) / 1.1, 0.0, 1.0));
+	const FString Day = BestDay > 0 ? FString::Printf(TEXT("Day %d     best day %d"), Shown, FMath::Max(BestDay, Shown))
+		: FString::Printf(TEXT("Day %d"), Shown);
 	float Tw = 0.f, Th = 0.f;
 	Hud.GetTextSize(Day, Tw, Th, Medium, 1.f);
 	Hud.DrawText(Day, DayTotal > BestDay && BestDay > 0 ? Pencil : Ink, W - M - Tw, 20.f, Medium, 1.f);
 
+	// The paper under every print first, so no sheet covers the numbers written under the row above it.
+	for (int32 i = 0; i < CellRects.Num() && i < Shots.Num(); ++i)
+	{
+		const float Up = float(FMath::Clamp((T - 0.2 - 0.09 * i) / 0.6, 0.0, 1.0));
+		if (Up > 0.f)
+		{
+			const FBox2D& R = CellRects[i];
+			Hud.DrawRect(Sheet * FLinearColor(Up, Up, Up, 1.f), R.Min.X - 2.f, R.Min.Y - 2.f, R.GetSize().X + 4.f, R.GetSize().Y + 4.f);
+		}
+	}
 	for (int32 i = 0; i < CellRects.Num(); ++i)
 	{
 		const FBox2D& R = CellRects[i];
@@ -1209,25 +1248,37 @@ void UStringerDarkroom::DrawMarks(AHUD& Hud)
 			Frame(Hud, R, FLinearColor(0.10f, 0.10f, 0.09f, 1.f), 1.f);
 			continue;
 		}
+		// Each print is laid down in turn and comes up out of the dark, on its paper.
+		const float Up = float(FMath::Clamp((T - 0.2 - 0.09 * i) / 0.6, 0.0, 1.0));
+		if (Up <= 0.f)
+		{
+			Frame(Hud, R, FLinearColor(0.10f, 0.10f, 0.09f, 1.f), 1.f);
+			continue;
+		}
 		if (Lost[i] || !Thumbs[i])
 		{
 			Hud.DrawRect(FLinearColor::Black, R.Min.X, R.Min.Y, S.X, S.Y);
+			if (Up >= 1.f)      // nothing on it: struck through
+			{
+				Hud.DrawLine(R.Min.X + 4.f, R.Min.Y + 4.f, R.Max.X - 4.f, R.Max.Y - 4.f, Pencil, 2.f);
+				Hud.DrawLine(R.Max.X - 4.f, R.Min.Y + 4.f, R.Min.X + 4.f, R.Max.Y - 4.f, Pencil, 2.f);
+			}
 		}
 		else
 		{
-			Hud.DrawTexture(Thumbs[i], R.Min.X, R.Min.Y, S.X, S.Y, 0, 0, 1, 1, FLinearColor::White, BLEND_Opaque);
+			Hud.DrawTexture(Thumbs[i], R.Min.X, R.Min.Y, S.X, S.Y, 0, 0, 1, 1, FLinearColor(Up, Up, Up, 1.f), BLEND_Opaque);
 		}
 		const bool bSlot = SlotFrame.Contains(i);
-		Hud.DrawText(FString::Printf(TEXT("%d"), i + 1), Dim, R.Min.X, R.Max.Y + 1.f, Small, 1.f);
-		if (IsUsable(i))
+		Hud.DrawText(FString::Printf(TEXT("%d"), i + 1), Dim, R.Min.X, R.Max.Y + 3.f, Small, 1.f);
+		if (IsUsable(i) && Up >= 1.f)
 		{
 			const FString Score = FString::FromInt(int32(Shots[i].S.score));
 			Hud.GetTextSize(Score, Tw, Th, Small, 1.f);
-			Hud.DrawText(Score, bSlot ? Pencil : Ink, R.Max.X - Tw, R.Max.Y + 1.f, Small, 1.f);
+			Hud.DrawText(Score, bSlot ? Pencil : Ink, R.Max.X - Tw, R.Max.Y + 3.f, Small, 1.f);
 		}
-		if (bSlot)
+		if (bSlot && T > 0.9 + 0.09 * Shots.Num())      // the desk goes round its picks last
 		{
-			Frame(Hud, R, Pencil, 2.f);
+			Grease(Hud, R, Pencil, i);
 		}
 		if (i == Hover)
 		{
@@ -1305,5 +1356,6 @@ void UStringerDarkroom::DrawMarks(AHUD& Hud)
 			}
 		}
 	}
+	Hud.DrawRect(Rule, M, H - 42.f, W - 2.f * M, 1.f);
 	Hud.DrawText(TEXT("R: go again.   Enter: close the day.   Point at a frame to see its marks."), Dim, M, H - 30.f, Small, 1.2f);
 }

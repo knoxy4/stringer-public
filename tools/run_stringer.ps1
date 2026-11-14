@@ -51,7 +51,8 @@ param(
     [switch]$Again,                # playbot: press R on the desk's marks once, so the day runs twice in one process
     [switch]$Tour,                 # playbot: burn the roll, door, roof and back, home, Enter, with a vf_t screenshot at each prompt
     [switch]$Smoke,                # perfaudit: outside Window B, and not a timing
-    [string[]]$Only = @()          # perfaudit: just these settings. cast: these presets
+    [string[]]$Only = @(),         # perfaudit: just these settings. cast: these presets
+    [string]$GameArgs = ''         # appended to the game's command line as it is (agent test switches such as -StringerHat=...)
 )
 $ErrorActionPreference = 'Stop'
 $Only = @($Only | ForEach-Object { $_ -split ',' })    # pwsh -File hands over "a,b" as one string
@@ -142,4 +143,5 @@ switch ($Mode) {
                   $Args_ = "-NoProfile -File `"$PSScriptRoot\perf_sweep.ps1`" -Out `"$Repo\_scratch\perf\$Tag`"" + $(if ($Smoke) { ' -Smoke' } else { '' }) + $(if ($Only.Count) { " -Only $($Only -join ',')" } else { '' }) }
 }
 $Quiet = if ($Mode -eq 'perfaudit' -and -not $Smoke) { @{} } else { @{ NoQuiet = $true } }
+if ($GameArgs) { $Args_ = "$Args_ $GameArgs" }
 & $Lease submit $Kind -By $By -Exe $Exe -ArgList $Args_ -WorkDir $Repo -For "STRINGER $Mode" -EstMin $Est @Quiet -Json

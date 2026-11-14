@@ -100,6 +100,22 @@ void AStringerSimViewRunner::CaptureAll(const TCHAR* Why, uint8 Stage)
 			break;
 		}
 	}
+	// Close on one of each kind, from front-left at head height: how the gear sits, what the clips look like (D53).
+	static const TCHAR* const CloseNames[] = { TEXT("close_army"), TEXT("close_militia"), TEXT("close_crowd"), TEXT("close_medic"), TEXT("close_truck") };
+	bool bHave[UE_ARRAY_COUNT(CloseNames)] = {};
+	for (const AgentPose& P : Puppets->Poses())
+	{
+		const int32 Kind = FMath::Min<int32>(P.faction, UE_ARRAY_COUNT(CloseNames) - 1);
+		if (!(P.flags & STRINGER_AGENT_ACTIVE) || bHave[Kind])
+		{
+			continue;
+		}
+		bHave[Kind] = true;
+		const bool bTruck = (P.flags & STRINGER_AGENT_VEHICLE) != 0;
+		const FVector At(P.x, P.y, P.z + (bTruck ? 150.0 : 148.0));
+		const FVector Out = FRotator(0.0, P.yaw_md / 1000.0 + (bTruck ? 140.0 : 40.0), 0.0).Vector();
+		Shots.Add({ CloseNames[Kind], At + Out * (bTruck ? 760.0 : 230.0) + FVector(0.0, 0.0, bTruck ? 90.0 : 12.0), At, bTruck ? 35.f : 50.f });
+	}
 	for (const FVantage& V : Shots)
 	{
 		Capture->FOVAngle = FMath::RadiansToDegrees(2.f * FMath::Atan(36.f / (2.f * V.FocalMm)));
@@ -147,6 +163,15 @@ void AStringerSimViewRunner::Tick(float DeltaSeconds)
 	++Tick30;
 	AgentPose Poses[STRINGER_MAX_AGENTS];
 	const int32 Count = FMath::Min(Api.Poses(Sim, Poses, STRINGER_MAX_AGENTS), STRINGER_MAX_AGENTS);
+	// Heads turn to where the close camera on the first soldier stands, so its frame shows whether they turn the right way.
+	for (int32 i = 0; i < Count; ++i)
+	{
+		if (Poses[i].faction == STRINGER_FACTION_ARMY && (Poses[i].flags & STRINGER_AGENT_ACTIVE))
+		{
+			Puppets->SetAttention(FVector(Poses[i].x, Poses[i].y, Poses[i].z + 160.0) + FRotator(0.0, Poses[i].yaw_md / 1000.0 + 40.0, 0.0).Vector() * 230.0, false, FVector::ZeroVector);
+			break;
+		}
+	}
 	Puppets->Sync(Poses, Count);
 
 	// Transforms reach the render thread at end of frame, so a capture shows the previous tick's poses (33 ms): fine here.

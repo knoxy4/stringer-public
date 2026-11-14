@@ -104,6 +104,7 @@ private:
 
 	FProcHandle Proc;
 	double DevStart = 0.0;
+	double MarksStart = 0.0;      // when the marks screen opened: the prints come up and the total counts from here
 	int32 DevExpected = 0;
 	int32 DevDone = 0;
 	int32 DevCode = 0;

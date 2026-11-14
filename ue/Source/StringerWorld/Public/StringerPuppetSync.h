@@ -7,7 +7,7 @@
 class AStringerLookWalker;
 class UAnimSequence;
 class UMaterialInterface;
-class AStaticMeshActor;
+class UStaticMesh;
 
 // One puppet per sim AgentPose: a preset MetaHuman from /Game/Cast/Built dressed by faction (D48), a plain box for a
 // vehicle. Positions are sim truth; animation is cosmetic (data/anims/manifest.json index -> a clip on the MetaHuman
@@ -24,6 +24,12 @@ public:
 	bool Init();
 	void Sync(const AgentPose* Poses, int32 Count);
 	void Offset(double Seconds);
+	// Where heads turn (D53): toward the photographer when he is close, toward the shooting for a few seconds after it.
+	void SetAttention(const FVector& Photographer, bool bGunfire, const FVector& GunAt);
+	// Index of a named clip in data/anims/manifest.json, or -1.
+	int32 AnimIndex(const FString& Name) const { return AnimNames.IndexOfByKey(Name); }
+	// The photographer's own shadow: a body that follows the player and is drawn only as a shadow.
+	void SyncPhotographer(const FVector& Feet, double YawDeg, double SpeedCmS, uint8 Posture);
 	const TArray<AgentPose>& Poses() const { return LastPoses; }
 
 private:
@@ -34,7 +40,10 @@ private:
 	TArray<TObjectPtr<UAnimSequence>> AnimByIndex;
 
 	UPROPERTY()
-	TArray<TObjectPtr<AStaticMeshActor>> Vehicles;    // parallel to Puppets; set where the agent is a vehicle
+	TArray<TObjectPtr<AActor>> Vehicles;    // parallel to Puppets; set where the agent is a vehicle
+
+	UPROPERTY()
+	TObjectPtr<AStringerLookWalker> Shadow;
 
 	struct FClip
 	{
@@ -46,7 +55,12 @@ private:
 	};
 	TArray<FClip> ClipByIndex;
 	AStringerLookWalker* SpawnPerson(const AgentPose& P);
-	AStaticMeshActor* SpawnVehicle();
+	AActor* SpawnVehicle();
+	TArray<FString> AnimNames;
+	FVector Photographer = FVector::ZeroVector;
+	FVector GunAt = FVector::ZeroVector;
+	double GunUntil = -1.0;
+	int32 ShadowAnim = -1;
 
 	TArray<uint16> PuppetAnim;
 	TArray<AgentPose> LastPoses;

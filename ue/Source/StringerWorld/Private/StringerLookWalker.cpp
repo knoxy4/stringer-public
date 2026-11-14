@@ -6,6 +6,7 @@
 #include "Engine/StaticMesh.h"
 #include "Animation/AnimSequence.h"
 #include "Materials/MaterialInterface.h"
+#include "StringerPuppetAnim.h"
 
 AStringerLookWalker::AStringerLookWalker()
 {
@@ -101,12 +102,24 @@ void AStringerLookWalker::DriveAttachedBodies()
 		{
 			continue;
 		}
-		Body->SetAnimationMode(EAnimationMode::AnimationSingleNode);
-		Body->PlayAnimation(Anim, bLoop);
-		Body->SetPlayRate(ClipRate);
 		DrivenBodies.Add(Body);
 		const float Length = Anim->GetPlayLength();
-		Body->SetPosition(bLoop ? FMath::Fmod(StartTime, FMath::Max(Length, KINDA_SMALL_NUMBER)) : FMath::Min(StartTime, Length), false);
+		if (bBlendClips)
+		{
+			Body->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+			Body->SetAnimInstanceClass(UStringerPuppetAnim::StaticClass());
+			if (UStringerPuppetAnim* Puppet = Cast<UStringerPuppetAnim>(Body->GetAnimInstance()))
+			{
+				Puppet->Play(Anim, bLoop, ClipRate, StartTime, ClipRate == 0.f, 0.f);
+			}
+		}
+		else
+		{
+			Body->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+			Body->PlayAnimation(Anim, bLoop);
+			Body->SetPlayRate(ClipRate);
+			Body->SetPosition(bLoop ? FMath::Fmod(StartTime, FMath::Max(Length, KINDA_SMALL_NUMBER)) : FMath::Min(StartTime, Length), false);
+		}
 		for (USkeletalMeshComponent* S : Skels)
 		{
 			if (S != Body && S->GetFName() != TEXT("Face"))
@@ -140,6 +153,22 @@ void AStringerLookWalker::DriveAttachedBodies()
 			{
 				M->SetVisibility(false);
 				M->SetHiddenInGame(true);
+			}
+		}
+		if (bShadowOnly)
+		{
+			// Hair and lashes are cards that shadow badly and cost a lot: the shadow is of a body and a head.
+			for (UMeshComponent* M : Meshes)
+			{
+				const bool bSkin = M->IsA<USkeletalMeshComponent>();
+				M->SetRenderInMainPass(false);
+				M->SetRenderInDepthPass(false);
+				M->SetCastShadow(bSkin);
+				if (!bSkin)
+				{
+					M->SetVisibility(false);
+					M->SetHiddenInGame(true);
+				}
 			}
 		}
 		if (HelmetMesh)
@@ -186,7 +215,13 @@ void AStringerLookWalker::SetClip(UAnimSequence* Clip, bool bLooping, float Rate
 	StartTime = FMath::Min(bHoldEnd ? Clip->GetPlayLength() : bFreeze ? HoldAtSec : StartSec, Clip->GetPlayLength());
 	for (const TWeakObjectPtr<USkeletalMeshComponent>& B : DrivenBodies)    // empty before the first tick, which plays Anim itself
 	{
-		if (USkeletalMeshComponent* Body = B.Get())
+		USkeletalMeshComponent* Body = B.Get();
+		if (UStringerPuppetAnim* Puppet = Body ? Cast<UStringerPuppetAnim>(Body->GetAnimInstance()) : nullptr)
+		{
+			// Going down is sudden; everything else eases across a quarter of a second.
+			Puppet->Play(Clip, bLoop, ClipRate, StartTime, bFreeze, bLoop || bFreeze ? 0.28f : 0.12f);
+		}
+		else if (Body)
 		{
 			Body->PlayAnimation(Clip, bLoop);
 			Body->SetPlayRate(ClipRate);
@@ -194,6 +229,28 @@ void AStringerLookWalker::SetClip(UAnimSequence* Clip, bool bLooping, float Rate
 			{
 				Body->SetPosition(StartTime, false);
 			}
+		}
+	}
+}
+
+void AStringerLookWalker::SetGroundSpeed(float CmPerSec)
+{
+	for (const TWeakObjectPtr<USkeletalMeshComponent>& B : DrivenBodies)
+	{
+		if (UStringerPuppetAnim* Puppet = B.IsValid() ? Cast<UStringerPuppetAnim>(B->GetAnimInstance()) : nullptr)
+		{
+			Puppet->SetGroundSpeed(CmPerSec);
+		}
+	}
+}
+
+void AStringerLookWalker::LookAt(bool bLook, const FVector& World)
+{
+	for (const TWeakObjectPtr<USkeletalMeshComponent>& B : DrivenBodies)
+	{
+		if (UStringerPuppetAnim* Puppet = B.IsValid() ? Cast<UStringerPuppetAnim>(B->GetAnimInstance()) : nullptr)
+		{
+			Puppet->LookAt(bLook, World);
 		}
 	}
 }

@@ -24,6 +24,7 @@ void AStringerHUD::DrawHUD()
 	{
 		return;
 	}
+	Runner->DrawFinder(*this, Canvas->ClipX, Canvas->ClipY);
 	const FLinearColor Ink(0.92f, 0.90f, 0.84f, 0.9f);
 	const float Y = Canvas->ClipY - 46.f;
 	DrawText(Frames, Ink, 24.f, Y, UEngine::GetMediumFont(), 1.5f);
