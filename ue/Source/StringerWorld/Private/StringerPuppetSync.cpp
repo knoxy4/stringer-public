@@ -248,7 +248,7 @@ double UStringerPuppetSync::Lift(double X, double Y)
 		}
 	}
 	// On a pavement, its height; anywhere else, the road's crown and dips (0 off the road).
-	return Top > 3.0 ? Top - 3.0 : Road.IsValid() ? FMath::Max(-2.0, Road->HeightAt(X, Y)) : 0.0;      // in a crater you stand on the earth under the road
+	return Top > 3.0 ? Top - 3.0 : Road.IsValid() ? Road->HeightAt(X, Y) : 0.0;
 }
 
 void UStringerPuppetSync::Sync(const AgentPose* Poses, int32 Count)

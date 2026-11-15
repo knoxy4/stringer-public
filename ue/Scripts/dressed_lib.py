@@ -116,6 +116,117 @@ def world_material():
     return m
 
 
+# The block's surfaces (D58). cm per tile at the size the scans were made, so a block is a block and a crack is a crack,
+# and tints that leave asphalt dark. The G0 street keeps SURF's own figures and M_WorldPBR.
+SIZE2 = {"rough": 220, "paint": 220, "old": 220, "asphalt": 200, "pave": 200, "dirt": 220, "rust": 150}
+TINT2 = {"asphalt": 1.1}
+
+
+def world_material2():
+    """Megascans on anything, laid on from three sides and blended by which way the surface faces (D58). The first
+    material chose one side per face: that turned the scans upside down on walls, mirrored them on opposite faces,
+    stretched them on anything tilted, and lit their bumps by the cube's own axes. Here each projection is the right
+    way up and reads left to right from outside, a tilted face mixes the two it lies between, and the normal map is
+    turned into the world with each projection's own axes."""
+    path = DIR + "/M_WorldTri"
+    if EAL.does_asset_exist(path):
+        return EAL.load_asset(path)
+    m = tools.create_asset("M_WorldTri", DIR, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("tangent_space_normal", False)
+    pos = expr(m, unreal.MaterialExpressionWorldPosition, -2200, 0)
+    nor = expr(m, unreal.MaterialExpressionVertexNormalWS, -2200, 150)
+    size = expr(m, unreal.MaterialExpressionScalarParameter, -2200, 300, parameter_name="Size", default_value=200.0)
+    tint = expr(m, unreal.MaterialExpressionScalarParameter, -700, 700, parameter_name="Tint", default_value=1.0)
+    g1s = expr(m, unreal.MaterialExpressionConstant, -2200, 450, r=1370.0)
+    g2s = expr(m, unreal.MaterialExpressionConstant, -2200, 550, r=3910.0)
+    f2, f3, f1 = unreal.CustomMaterialOutputType.CMOT_FLOAT2, unreal.CustomMaterialOutputType.CMOT_FLOAT3, unreal.CustomMaterialOutputType.CMOT_FLOAT1
+    pns = [("P", pos), ("N", nor), ("S", size)]
+    # V runs down an image, so up the wall is -V; U runs to the right of someone facing the wall.
+    uvx = custom(m, -1900, -200, "return float2(-P.y * (N.x < 0 ? -1.0 : 1.0), -P.z) / S;", f2, pns)
+    uvy = custom(m, -1900, 0, "return float2(P.x * (N.y < 0 ? -1.0 : 1.0), -P.z) / S;", f2, pns)
+    uvz = custom(m, -1900, 200, "return P.xy / S;", f2, pns)
+    big = "float2 t = abs(N.z) > 0.7 ? P.xy : float2(P.x + P.y, -P.z); return t / S;"
+    uv1 = custom(m, -1900, 450, big, f2, [("P", pos), ("N", nor), ("S", g1s)])
+    uv2 = custom(m, -1900, 600, big, f2, [("P", pos), ("N", nor), ("S", g2s)])
+    wgt = custom(m, -1900, 800, "float3 w = pow(abs(N), 6.0); return w / (w.x + w.y + w.z);", f3, [("N", nor)])
+    b, n, o = tex("rough")
+    orm = (unreal.MaterialSamplerType.SAMPLERTYPE_MASKS
+           if o.get_editor_property("compression_settings") == unreal.TextureCompressionSettings.TC_MASKS
+           else unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    grime = tex("old")[0]
+    p2d = unreal.MaterialExpressionTextureSampleParameter2D
+    col = unreal.MaterialSamplerType.SAMPLERTYPE_COLOR
+
+    def three(param, texture, sampler, y):
+        out = []
+        for k, u in enumerate((uvx, uvy, uvz)):
+            s = expr(m, p2d, -1500, y + k * 220, parameter_name=param, texture=texture, sampler_type=sampler)
+            MEL.connect_material_expressions(u, "", s, "UVs")
+            out.append(s)
+        return out
+
+    sb = three("BC", b, col, -900)
+    sn = three("N", n, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -200)
+    so = three("ORM", o, orm, 500)
+    g1 = expr(m, p2d, -1500, 1200, parameter_name="G1", texture=grime, sampler_type=col)
+    g2 = expr(m, p2d, -1500, 1420, parameter_name="G2", texture=grime, sampler_type=col)
+    MEL.connect_material_expressions(uv1, "", g1, "UVs")
+    MEL.connect_material_expressions(uv2, "", g2, "UVs")
+    blend = "return A.rgb * W.x + B.rgb * W.y + C.rgb * W.z;"
+    base = custom(m, -1000, -700, blend, f3, [("A", sb[0]), ("B", sb[1]), ("C", sb[2]), ("W", wgt)])
+    mask = custom(m, -1000, 500, blend, f3, [("A", so[0]), ("B", so[1]), ("C", so[2]), ("W", wgt)])
+    # A tangent normal's x runs along U, its y along V, its z out of the surface: here those are world axes.
+    turn = ("float sx = N.x < 0 ? -1.0 : 1.0; float sy = N.y < 0 ? -1.0 : 1.0; float sz = N.z < 0 ? -1.0 : 1.0;"
+            "float3 nx = float3(A.z * sx, -A.x * sx, -A.y);"
+            "float3 ny = float3(B.x * sy, B.z * sy, -B.y);"
+            "float3 nz = float3(C.x, C.y, C.z * sz);"
+            "return normalize(nx * W.x + ny * W.y + nz * W.z);")
+    wn = custom(m, -1000, -100, turn, f3, [("A", sn[0]), ("B", sn[1]), ("C", sn[2]), ("W", wgt), ("N", nor)])
+    mix = ("float a = dot(G1.rgb, float3(.33,.33,.33)); float b = dot(G2.rgb, float3(.33,.33,.33));"
+           "float h = saturate(P.z / 240.0);"
+           "float k = lerp(0.6, 1.3, saturate((a - 0.12) * 2.4)) * lerp(0.72, 1.18, saturate((b - 0.12) * 2.4)) * lerp(0.74, 1.0, h);"
+           "return A * k * T;")
+    mx = custom(m, -600, -500, mix, f3, [("A", base), ("G1", g1), ("G2", g2), ("P", pos), ("T", tint)])
+    MEL.connect_material_property(mx, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(wn, "", unreal.MaterialProperty.MP_NORMAL)
+    MEL.connect_material_property(custom(m, -600, 450, "return V.g;", f1, [("V", mask)]), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(custom(m, -600, 600, "return V.r;", f1, [("V", mask)]), "", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+    return m
+
+
+NOISE3 = ("struct Fn {"
+          " float h(float3 p) { return frac(sin(dot(p, float3(127.1, 311.7, 74.7))) * 43758.5453); }"
+          " float v(float3 p) { float3 i = floor(p); float3 f = frac(p); f = f * f * (3.0 - 2.0 * f);"
+          "  return lerp(lerp(lerp(h(i), h(i + float3(1, 0, 0)), f.x), lerp(h(i + float3(0, 1, 0)), h(i + float3(1, 1, 0)), f.x), f.y),"
+          "              lerp(lerp(h(i + float3(0, 0, 1)), h(i + float3(1, 0, 1)), f.x), lerp(h(i + float3(0, 1, 1)), h(i + float3(1, 1, 1)), f.x), f.y), f.z); }"
+          " float fbm(float3 p) { return 0.5 * v(p) + 0.25 * v(p * 2.03) + 0.125 * v(p * 4.01) + 0.0625 * v(p * 8.07); }"
+          "}; Fn fn;"
+          "float a = fn.fbm(P / 45.0); float b = saturate((fn.fbm(P / 6.0 + 31.0) - 0.6) * 6.0);")
+
+
+def mottled(name, rgb, rough, spec, skinned=False):
+    """plain(), for things that have been out in a war (D58): the same colour, uneven, with worn and dirty spots, and a
+    surface that isn't one evenness of shine. Worked out from where the thing is, so no texture is needed."""
+    path = f"{DIR}/{name}_m"
+    if EAL.does_asset_exist(path):
+        return EAL.load_asset(path)
+    m = tools.create_asset(name + "_m", DIR, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("used_with_skeletal_mesh", skinned)
+    pos = expr(m, unreal.MaterialExpressionWorldPosition, -900, 0)
+    base = expr(m, unreal.MaterialExpressionConstant3Vector, -900, 200, constant=unreal.LinearColor(*rgb, 1))
+    rg = expr(m, unreal.MaterialExpressionConstant, -900, 350, r=rough)
+    c = custom(m, -500, 0, NOISE3 + "return C * (0.7 + 0.55 * a) * lerp(1.0, 0.5, b);", unreal.CustomMaterialOutputType.CMOT_FLOAT3, [("P", pos), ("C", base)])
+    r = custom(m, -500, 250, NOISE3 + "return saturate(R * (0.82 + 0.34 * a) + b * 0.3);", unreal.CustomMaterialOutputType.CMOT_FLOAT1, [("P", pos), ("R", rg)])
+    MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(expr(m, unreal.MaterialExpressionConstant, -500, 450, r=spec), "", unreal.MaterialProperty.MP_SPECULAR)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+    return m
+
+
 def plain(name, rgb, rough, spec, skinned=False):
     path = f"{DIR}/{name}"
     if EAL.does_asset_exist(path):
@@ -287,7 +398,7 @@ STAINS = {      # name: (wall, flip, strength, tint)
     "hole": (2, 0, 9.0, (0.004, 0.004, 0.004)),           # the dark of a shell hole
     "pock": (2, 0, 6.0, (0.03, 0.028, 0.025)),            # a bullet strike: chipped render
     "brick": (2, 0, 1.5, (0.12, 0.045, 0.028)),
-    "paint": (3, 0, 1.2, (0.30, 0.29, 0.25)),             # road paint: the whole rectangle, worn through by the noise
+    "paint": (3, 0, 1.2, (0.62, 0.60, 0.52)),             # road paint: the whole rectangle, worn through by the noise
     "base": (0, 0, 0.9, (0.10, 0.095, 0.085)),            # the road's pale base showing where the top course has gone           # brick showing where a shell took the render off
 }
 
@@ -337,16 +448,19 @@ def wall_stain(mat, x, y, z_mid, nx, ny, w, h):
     return a
 
 
-def materials():
+def materials(v2=False):
+    """v2: the block's set (D58), on M_WorldTri at SIZE2's scales, as MI2_*. The G0 street's MI_* are left as they are."""
     if not EAL.does_directory_exist(DIR):
         EAL.make_directory(DIR)
-    parent = world_material()
+    parent = world_material2() if v2 else world_material()
     out = {}
     for name, (_, _, _, size, tint) in SURF.items():
-        path = f"{DIR}/MI_{name}"
+        if v2:
+            size, tint = SIZE2.get(name, size), TINT2.get(name, tint)
+        path = f"{DIR}/MI2_{name}" if v2 else f"{DIR}/MI_{name}"
         mi = EAL.load_asset(path) if EAL.does_asset_exist(path) else None
         if not mi:
-            mi = tools.create_asset(f"MI_{name}", DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+            mi = tools.create_asset(path.rsplit("/", 1)[1], DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
         MEL.set_material_instance_parent(mi, parent)
         b, n, o = tex(name)
         MEL.set_material_instance_texture_parameter_value(mi, "BC", b)

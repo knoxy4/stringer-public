@@ -410,7 +410,6 @@ def backdrop(mats, m, size):
     """The city past the map's edge (D53): the ground and the two through streets run on, blocks line them and fill the
     distance, and three fires smoke on the skyline. Nobody goes there; it is what the streets end in."""
     far = 30000
-    rect_box(mats, "dust", (-far, -far, size + far, size + far), -101, -1, label="ground_far")
     # The streets themselves carry on as part of the one road surface (road()).
     keep = [(-far, 8700, size + far, 11300), (8700, -far, 11300, size + far)]       # the through streets stay open
 
@@ -1253,6 +1252,11 @@ CRATERS = ((3600, 9400, 150), (15000, 10560, 135), (10560, 12800, 140), (9480, 4
 ROAD = None                     # the level's AStringerRoad, set by road()
 
 
+def BANKS_Y(size):
+    """Where earth is banked across the market road, past both ends of the block."""
+    return (-1100, size + 1150)
+
+
 def road(mats, m, size):
     """The streets as one crowned, uneven surface (AStringerRoad), carried on past the map's edge the way the boxes were.
     Its height is defined in the actor, once: settle() asks it where things sit, and so does the game for feet."""
@@ -1272,6 +1276,9 @@ def road(mats, m, size):
     ROAD.set_editor_property("rects", rects)
     ROAD.set_editor_property("craters", [unreal.Vector(x, y, r) for x, y, r in CRATERS])
     ROAD.set_editor_property("surface", mats["asphalt"])
+    ROAD.set_editor_property("earth", mats["dirt"])
+    mk = next(s for s in m["streets"] if s["name"] == "market_rd")["rect_cm"]
+    ROAD.set_editor_property("banks", [unreal.Vector4(mk[0], y - 230, mk[2], y + 230) for y in BANKS_Y(size)])
     ROAD.rebuild()
     c = m["zones"]["checkpoint"]
     G.log(f"road: {len(rects)} streets; crown at the crossing {ROAD.height_at(c[0], c[1]):.1f} cm, mid main street {ROAD.height_at(4000, c[1]):.1f}, "
@@ -1452,10 +1459,7 @@ def relief(mats, m, size):
         flags += 1
     note("flagstone", flags)
     # Earth banks pushed across the market road past both ends of the block: where a street stops being anyone's.
-    for by_ in (-1100, size + 1150):
-        for i in range(15):
-            x = market[0] - 250 + i * (market[2] - market[0] + 500) / 14.0
-            mound(mats["dirt"], x + RG.uniform(-40, 40), by_ + RG.uniform(-90, 90), RG.uniform(2.6, 4.0), RG.uniform(2.0, 3.2), RG.uniform(1.2, 2.3), RG.uniform(0, 180))
+    for by_ in BANKS_Y(size):       # the bank itself is part of the road's surface (road()); this is what lies on it
         D.rubble_pile(mats, (market[0] + market[2]) / 2.0, by_ + (220 if by_ < 0 else -220), 600, 16)
         D.shrubs(market[0], market[2], by_ - 150, by_ + 150, 5)
         note("earth bank")
@@ -1488,7 +1492,7 @@ def settle(m):
                 a.add_actor_world_offset(unreal.Vector(0, 0, KERB), False, False)
                 up += 1
         elif low <= 250:        # nothing on a road hangs from anything but the wires, which are higher
-            h = max(-2.0, ROAD.height_at(x, y))         # in a crater things lie on the earth under the road
+            h = ROAD.height_at(x, y)
             if abs(h) > 0.05:
                 a.add_actor_world_offset(unreal.Vector(0, 0, h), False, False)
                 on_road += 1
@@ -1620,9 +1624,16 @@ def main():
     size = m["size_cells"][0] * m["cell_cm"] if isinstance(m["size_cells"], list) else m["size_cells"] * m["cell_cm"]
     G.fresh_level(LEVEL)
     flat = G.materials()           # the red pads and frames stay flat: they're signs, not surfaces
-    mats = D.materials()
+    mats = D.materials(v2=True)
+    D.plain = D.mottled            # every flat colour this script makes from here on is weathered (D58)
 
-    rect_box(mats, "dust", (-2000, -2000, size + 2000, size + 2000), -100, 0, label="ground")      # backdrop() carries it on
+    # The earth, everywhere but under the streets: the road is its own surface there, and a crater goes down through it.
+    # Each piece runs 30 cm in under the road's edge, where the gutter is still above it.
+    F, lo, hi = 30000, 9030, 10970
+    lane = next(s for s in m["streets"] if s["name"] == "lane")["rect_cm"]
+    for k, r in enumerate(((-F, -F, lo, lo), (hi, -F, size + F, lo), (-F, hi, lo, size + F), (hi, hi, size + F, lane[1] + 30),
+                           (hi, lane[3] - 30, size + F, size + F), (size + 8970, lane[1], size + F, lane[3]))):
+        rect_box(mats, "dust", r, -101, -1, label=f"ground_{k}")
     road(mats, m, size)
     pavements(mats, m)
     kerbs(mats, m)
