@@ -26,6 +26,7 @@ AStringerSimViewRunner::AStringerSimViewRunner()
 	Puppets = CreateDefaultSubobject<UStringerPuppetSync>(TEXT("Puppets"));
 	Capture->bCaptureEveryFrame = false;
 	Capture->bCaptureOnMovement = false;
+	Capture->bAlwaysPersistRenderingState = true;
 	Capture->CaptureSource = ESceneCaptureSource::SCS_FinalColorHDR;
 	Capture->ShowFlags.SetMotionBlur(false);
 	Capture->ShowFlags.SetBloom(false);
@@ -138,6 +139,12 @@ void AStringerSimViewRunner::CaptureAll(const TCHAR* Why, uint8 Stage)
 	{
 		Capture->FOVAngle = FMath::RadiansToDegrees(2.f * FMath::Atan(36.f / (2.f * V.FocalMm)));
 		Capture->SetWorldLocationAndRotation(V.Pos, (V.Look - V.Pos).Rotation());
+		// A renderer that builds its light up over frames (Lumen) needs some before the one that is kept.
+		static const int32 Warm = FCString::Atoi(*Stringer::Arg(TEXT("StringerSimViewWarm"), TEXT("0")));
+		for (int32 W = 0; W < Warm; ++W)
+		{
+			Capture->CaptureScene();
+		}
 		Capture->CaptureScene();
 		TArray<FLinearColor> Px;
 		Target->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Px);

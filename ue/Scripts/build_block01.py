@@ -149,6 +149,39 @@ BLOCK = "/Game/Fab/Megascans/3D/Concrete_Brick_vk2pack/Medium/vk2pack_tier_2/Sta
 SHEET = "/Game/Fab/Megascans/3D/Military_Trenches_Sheet_Metal_Corrugated_01_yd0lchcga/Raw/SM_yd0lchcga_tier_0/StaticMeshes/SM_yd0lchcga_tier_0"
 _MESH = {}
 COUNT = {}
+# Two packs copied from CAGED (D60): Meshingun's wasteland props and Quixel's unfinished building. Real meshes for what
+# was being built out of cubes and spheres.
+WL = "/Game/FreeWastelandProps_Meshingun/Environment/Mesh/Prop/SM_"
+RM = random.Random(1960)        # the D60 pass's own stream
+
+
+def ub(name):
+    return f"/Game/Scene_UnfinishedBuilding/Assets/Megascans/3D_Assets/{name}/SM_{name}"
+
+
+CHUNKS = [ub(f"Ind_Rub_Debris_Concrete_Broken_0{k}") for k in range(1, 7)]
+BITS = [ub(f"Ind_Rub_Debris_Concrete_S_0{k}") for k in range(1, 4)]
+CINDER = [ub("Ind_Rub_Block_Cinder_Concrete_Chipped_02"), ub("Ind_Rub_Block_Cinder_Concrete_Chipped_03")]
+BAGS3 = [WL + "Bag_01a", WL + "Bag_01b", WL + "Bag_01c"]
+
+
+def chunk(x, y, big=1.0, kind="rubble"):
+    """One piece of broken concrete, of a size that reads from across a street."""
+    return put(RM.choice(CHUNKS), x, y, s=RM.uniform(1.3, 3.2) * big, pitch=RM.uniform(-12, 12), roll=RM.uniform(-12, 12), kind=kind)
+
+
+def rubble(M, x, y, r, n=14):
+    """dressed_lib.rubble_pile, in scanned pieces: a heap where the pile is big enough for one, gravel under it, broken
+    slab and small bits thrown round it."""
+    if r >= 100:
+        put(ub(RM.choice(("Ind_Rub_Pile_Concrete_M_01", "Ind_Rub_Pile_Concrete_M_05"))), x, y, s=min(1.4, r / RM.uniform(170, 210)), kind="rubble heap")
+    put(ub("Ind_Con_Pile_Rubble_Gravel_Patch_01"), x + RM.uniform(-20, 20), y + RM.uniform(-20, 20), s=r / 110.0, kind="gravel")
+    for _ in range(n):
+        a, d = RM.uniform(0, 6.283), r * RM.random() ** 0.5
+        chunk(x + math.cos(a) * d, y + math.sin(a) * d)
+    for _ in range(n * 2):
+        a, d = RM.uniform(0, 6.283), r * 1.3 * RM.random() ** 0.5
+        put(RM.choice(BITS + CINDER), x + math.cos(a) * d, y + math.sin(a) * d, s=RM.uniform(1.0, 2.2), pitch=RM.uniform(-20, 20), kind="rubble")
 
 
 def put(path, x, y, z=3.5, yaw=None, s=1.0, pitch=0.0, roll=0.0, kind="thing"):
@@ -399,6 +432,8 @@ def air(m):
     ppv = D.eas.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))
     setp(ppv, "unbound", True)
     s = ppv.get_editor_property("settings")
+    # Lumen was tried here through this volume and from the command line (D60): neither changed a frame or the frame time.
+    # Turning it on is a project setting, which would change the G0 street too.
     for name, value in (("ambient_occlusion_intensity", 0.85), ("ambient_occlusion_radius", 160.0), ("ambient_occlusion_power", 2.4)):
         setp(s, "override_" + name, True)
         setp(s, name, value)
@@ -603,7 +638,7 @@ def wartime(mats, m):
     rubbish spilling from the skips. Visual only."""
     S = D.stains()
     ply = D.plain("M_Plywood", (0.30, 0.22, 0.12), 0.85, 0.2)
-    sheet = D.plain("M_PlasticSheet", (0.50, 0.51, 0.49), 0.45, 0.4)
+    sheet = D.plain("M_PlasticSheet2", (0.24, 0.25, 0.24), 0.5, 0.35)
     counts = {}
 
     def note(kind, n=1):
@@ -622,8 +657,9 @@ def wartime(mats, m):
         for k in range(int(length // 55)):
             o = (k - length / 110) * 55 + FX.uniform(-12, 12)
             px, py = kx - ny * o + FX.uniform(-14, 14), ky + nx * o + FX.uniform(-14, 14)
-            D.box(mats[FX.choice(("broken", "broken", "block", "old"))], (px, py, FX.uniform(8, 22)), (FX.uniform(30, 75), FX.uniform(20, 55), FX.uniform(8, 26)),
-                  pitch=FX.uniform(-25, 25), yaw=along + FX.uniform(-40, 40), roll=FX.uniform(-25, 25))
+            chunk(px, py)
+            if FX.random() < 0.5:
+                put(RM.choice(BITS), px + RM.uniform(-30, 30), py + RM.uniform(-30, 30), s=RM.uniform(1.2, 2.4), kind="rubble")
             if FX.random() < 0.4:
                 put(BLOCK, px + FX.uniform(-40, 40), py + FX.uniform(-40, 40), roll=FX.choice((0, 90)), kind="block")
         D.ground_stain(S["damp"], kx, ky, 160, length + 120, along)
@@ -685,8 +721,7 @@ def wartime(mats, m):
     cx, cy = m["zones"]["checkpoint"]
 
     def hedgehog(x, y):
-        for k in range(3):
-            D.box(mats["rust"], (x, y, 52), (9, 9, 150), pitch=52, yaw=k * 120 + FX.uniform(-10, 10))
+        put(WL + "Anti_Tank_Hedge_01b", x, y, yaw=FX.uniform(0, 360), kind="hedgehog")
         note("hedgehog")
 
     for dx, dy in ((-1250, -520), (-1250, 540), (1250, -540), (1250, 520), (-1400, 0), (1400, 60), (-300, 1250), (320, -1250)):
@@ -694,7 +729,8 @@ def wartime(mats, m):
     tyre = unreal.load_asset("/Game/World/Dressed/M_Tyre")
     for dx, dy in ((-1650, -330), (-1650, -250), (-1900, 280), (-1900, 360), (1650, 330), (1650, 250), (1900, -280), (1900, -360)):
         for k in range(FX.randint(1, 3)):
-            D.place(D.CYL, tyre, (cx + dx + FX.uniform(-6, 6), cy + dy + FX.uniform(-6, 6), 12 + k * 21), (0.64, 0.64, 0.2), yaw=FX.uniform(0, 90))
+            put(WL + FX.choice(("Tire_with_disk_01a", "Tire_with_disk_01b", "Tire_Empty_01b")), cx + dx + FX.uniform(-6, 6), cy + dy + FX.uniform(-6, 6),
+                z=3.5 + k * 27, yaw=FX.uniform(0, 90), kind="tyre")
         note("tyre stack")
     # Weeds up through the road, most along its edges where nobody drives.
     streets = [s["rect_cm"] for s in m["streets"]]
@@ -709,6 +745,8 @@ def wartime(mats, m):
     for sx2, sy2 in ((lane[0] + 900, lane[3] + 120), (lane[0] + 2600, lane[3] + 130)):
         for k in range(3):
             heap(sx2 + FX.uniform(-220, 220), sy2 - FX.uniform(60, 200), 0, -1)
+        put(WL + "Garbage_Pile_large_01c", sx2 + RM.uniform(-60, 60), sy2 - 170, kind="garbage pile")
+        put(WL + "Garbage_Pile_Small_01a", sx2 + RM.uniform(120, 260), sy2 - 260, kind="garbage pile")
         note("skip spill")
     G.log("wartime: " + ", ".join(f"{v} {k}" for k, v in sorted(counts.items())))
 
@@ -884,13 +922,7 @@ def stall(mats, wood, cloth, x, y, yaw, down=False):
 
 def jerrycan(mat, cap, x, y, yaw, z=3.5, lying=False):
     """A 20 litre water can: a box, a cap, a handle."""
-    if lying:
-        D.box(mat, (x, y, z + 6.5), (30, 22, 13), yaw=yaw)
-        return
-    P = frame(x, y, yaw)
-    D.box(mat, (x, y, z + 15), (13, 22, 30), yaw=yaw)
-    D.box(mat, P(0, -2, z + 32), (4, 11, 4), yaw=yaw)
-    D.place(D.CYL, cap, P(0, 8, z + 31.5), (0.045, 0.045, 0.03))
+    put(WL + "Gas_Canister_Plastic_01d", x, y, z=z, yaw=yaw, pitch=90 if lying else 0, s=0.8, kind="can")       # the scanned can (D60): mat and cap unused
 
 
 def aftermath(mats, m, size):
@@ -1235,8 +1267,6 @@ def aftermath(mats, m, size):
             D.rod(mats["rust"], (x, ye, h + 150), (x, ye + (-150 if bname == "se_block" else 150), h), 3)
         for z in (h + 40, h + 205):
             D.rod(mats["rust"], (xa, ye, z), (xa + 1320, ye, z), 3.5)
-        for k in RF.sample(range(6), 2):     # two letter panels still up, blank and askew
-            D.box(RF.choice(faded), (xa + 110 + k * 220, ye, h + 122), (150, 3, 150), pitch=RF.uniform(-9, 9))
         note("roof sign frame")
     G.log("aftermath: " + ", ".join(f"{v} {k}" for k, v in sorted(counts.items())))
     G.log("aftermath, where to look: shell holes " + " ".join(f"({s[0]:.0f},{s[1]:.0f},{s[4]:.0f} n{s[2]}/{s[3]})" for s in SHELLS[:5])
@@ -1367,16 +1397,14 @@ def relief(mats, m, size):
         for i in range(RG.randint(40, 55)):
             a = RG.uniform(0, 6.283)
             d = rr * RG.uniform(0.95, 1.45)
-            D.box(mats[RG.choice(("dirt", "dirt", "gravel", "broken"))], (cx + math.cos(a) * d, cy + math.sin(a) * d, RG.uniform(3, 9)),
-                  (RG.uniform(12, 46), RG.uniform(10, 34), RG.uniform(8, 22)), pitch=RG.uniform(-40, 40), yaw=RG.uniform(0, 180), roll=RG.uniform(-40, 40))      # clods: lumps with corners, not eggs
+            put(RM.choice(BITS + CHUNKS), cx + math.cos(a) * d, cy + math.sin(a) * d, s=RM.uniform(1.0, 2.6), pitch=RM.uniform(-25, 25), kind="crater debris")
         D.ground_stain(S["soot"], cx, cy, rr * 5, rr * 5)
         D.ground_stain(S["oil"], cx, cy, rr * 1.7, rr * 1.7)
         if k % 2 == 0:
             D.ground_stain(water, cx, cy, rr * 1.1, rr * 1.2, RG.uniform(0, 180), z=3.4)
         for i in range(RG.randint(14, 22)):
             a, d = RG.uniform(0, 6.283), rr * RG.uniform(0.9, 3.2)
-            D.box(mats["asphalt"], (cx + math.cos(a) * d, cy + math.sin(a) * d, RG.uniform(5, 13)), (RG.uniform(18, 60), RG.uniform(14, 42), RG.uniform(5, 9)),
-                  pitch=RG.uniform(-28, 28), yaw=RG.uniform(0, 180), roll=RG.uniform(-28, 28))
+            chunk(cx + math.cos(a) * d, cy + math.sin(a) * d, big=0.8, kind="crater debris")
         note("crater")
     # Where the top course has gone: ragged strips of the road's base, a finger's depth proud so they catch the light.
     for _ in range(34):
@@ -1615,8 +1643,7 @@ def detail(mats, m, size):
                 for row in range(RD.randint(3, 5)):
                     for k in range(4):
                         o = (k - 1.5) * 54 + (27 if row % 2 else 0)
-                        D.place(D.SPHERE, RD.choice(sacks), (px - ny * o + nx * 30, py + nx * o + ny * 30, 13 + row * 20), (0.62, 0.36, 0.23),
-                                yaw=(0 if ny else 90) + RD.uniform(-7, 7), roll=RD.uniform(-5, 5))
+                        bag(px - ny * o + nx * 30, py + nx * o + ny * 30, row, (0 if ny else 90) + RD.uniform(-7, 7))
                 note("sandbagged window")
             floors_n = int((h - 400) // 300)
             for f in range(floors_n):
@@ -1625,8 +1652,8 @@ def detail(mats, m, size):
                     D.box(RD.choice(blanket), (px - nx * 16, py - ny * 16, zc + 12), (130, 2, 160) if ny else (2, 130, 160))
                     note("blanket in a window")
     # 2. Notices pasted up at head height, in patches, some half torn away.
-    for x, y, nx, ny, b in wall_points(m, 44, margin=200, rng=RD):
-        for k in range(RD.randint(2, 7)):
+    for x, y, nx, ny, b in wall_points(m, 12, margin=200, rng=RD):
+        for k in range(RD.randint(1, 3)):
             o, z = RD.uniform(-90, 90), RD.uniform(105, 215)
             w, hh = RD.uniform(20, 32), RD.uniform(14, 44)
             if ny:
@@ -1643,13 +1670,21 @@ def detail(mats, m, size):
     for a, c in lines:
         n = 12
         pts = [(a[0] + (c[0] - a[0]) * i / n, a[1] + (c[1] - a[1]) * i / n, a[2] + (c[2] - a[2]) * i / n - 42 * (1 - (2.0 * i / n - 1) ** 2)) for i in range(n + 1)]
-        for p, q in zip(pts, pts[1:]):
-            D.rod(mats["wire"], p, q, 1.0)
-            if RD.random() < 0.55:
-                w, hh = RD.uniform(35, 95), RD.uniform(45, 110)
-                D.box(RD.choice(wash), ((p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0, (p[2] + q[2]) / 2.0 - hh / 2.0 - 1.5), (1.2, w, hh),
-                      yaw=RD.uniform(-6, 6), roll=RD.uniform(-3, 3))
-                note("washing")
+        # The scanned rope with clothes on it is 546 cm long and hangs from its far end back along -Y: as many as fit, end to
+        # end in the middle of the span, plain wire to the walls.
+        span = c[1] - a[1]
+        k_n = int(span // 546)
+        y0 = a[1] + (span - k_n * 546) / 2.0
+        z0 = (a[2] + c[2]) / 2.0 - 30
+        D.rod(mats["wire"], a, (a[0], y0, z0), 1.0)
+        D.rod(mats["wire"], (a[0], y0 + k_n * 546, z0), c, 1.0)
+        for k in range(k_n):
+            if RD.random() < 0.25:
+                D.rod(mats["wire"], (a[0], y0 + k * 546, z0), (a[0], y0 + (k + 1) * 546, z0), 1.0)
+                continue
+            mesh = unreal.load_asset(WL + RD.choice(("Rope_With_Cloths_02a", "Rope_With_Cloths_02b")))
+            D.place(mesh, None, (a[0], y0 + (k + 1) * 546, z0), (1, 1, 1))
+            note("washing")
         note("washing line")
     # 4. Street lamps along both through streets, dead; a few knocked out of true.
     main_st = next(s for s in m["streets"] if s["name"] == "main_st")["rect_cm"]
@@ -1675,21 +1710,14 @@ def detail(mats, m, size):
     for x, y, nx, ny, b in wall_points(m, 12, margin=250, rng=RD):
         px, py = x + nx * 55, y + ny * 55
         if RD.random() < 0.3:
-            D.place(D.CYL, mats["rust"], (px + nx * 40, py + ny * 40, 21), (0.42, 0.42, 0.7), pitch=90, yaw=RD.uniform(0, 180))
-            heap(px + nx * 60, py + ny * 60, nx, ny)
+            put(WL + "Barrel_Damaged_01a", px + nx * 40, py + ny * 40, pitch=90, kind="bin")
+            put(WL + RD.choice(("Garbage_Pile_Small_01a", "Garbage_Pile_large_01b")), px + nx * 110, py + ny * 110, kind="garbage pile")
         else:
-            D.place(D.CYL, mats["rust"], (px, py, 35), (0.42, 0.42, 0.7))
-            D.place(D.CYL, mats["dark"], (px, py, 70.3), (0.36, 0.36, 0.006))
+            put(WL + RD.choice(("Barrel_Opened_01a", "Barrel_Damaged_01a1", "Barrel_Closed_01a")), px, py, kind="bin")
         note("bin")
     for x, y, nx, ny, b in wall_points(m, 7, margin=350, rng=RD):
         px, py = x + nx * 50, y + ny * 50
-        broken = RD.random() < 0.35
-        D.box(plank, (px + nx * 6, py + ny * 6, 45 if not broken else 30), (150, 38, 5) if ny else (38, 150, 5), pitch=(14 if (broken and ny) else 0), roll=(14 if (broken and nx) else 0))
-        D.box(plank, (px - nx * 15, py - ny * 15, 76), (150, 5, 36) if ny else (5, 150, 36))
-        for s_ in (-1, 1):
-            if broken and s_ > 0:
-                continue
-            D.box(lampgrey, (px - ny * s_ * 62, py + nx * s_ * 62, 22), (6, 40, 44) if ny else (40, 6, 44))
+        put(WL + "Bench_01a", px, py, yaw=(0 if ny else 90) + RD.uniform(-6, 6), kind="bench")       # the scanned bench is 204 cm along its X
         note("bench")
     for x, y, nx, ny, b in wall_points(m, 2, margin=500, rng=RD, names=BUSY):
         px, py = x + nx * 58, y + ny * 58
@@ -1753,24 +1781,15 @@ def detail(mats, m, size):
     cx, cy = m["zones"]["checkpoint"]
 
     def crate(x, y, z=3.5, yaw=0.0):
-        D.box(olive, (x, y, z + 13), (62, 32, 26), yaw=yaw)
-        D.box(plank, (x, y, z + 27), (64, 34, 2.5), yaw=yaw)
+        put(WL + "Chest_01a", x, y, z=z, yaw=yaw, s=0.55, kind="chest")
         note("ammunition crate")
 
     def chair(x, y, yaw, over=False):
-        P = frame(x, y, yaw)
-        if over:
-            D.box(plank, P(0, 0, 20), (40, 40, 3), yaw=yaw, roll=80)
-            return
-        D.box(plank, P(0, 0, 45), (40, 40, 3), yaw=yaw)
-        D.box(plank, P(-19, 0, 68), (3, 40, 44), yaw=yaw)
-        for sx_ in (-17, 17):
-            for sy_ in (-17, 17):
-                D.rod(plank, P(sx_, sy_, 0), P(sx_, sy_, 44), 3.2)
+        put(WL + "Stool_01a", x, y, yaw=yaw, roll=90 if over else 0, s=0.75, kind="stool")
         note("chair")
 
     def bedroll(x, y, yaw):
-        D.place(D.CYL, RD.choice(blanket), (x, y, 11), (0.2, 0.2, 0.62), pitch=90, yaw=yaw)
+        put(WL + RD.choice(("Rag_Pile_01a", "Rag_Pile_01b")), x, y, yaw=yaw, kind="bedding")
         note("bedroll")
 
     def cases(x, y, n, r):
@@ -1790,17 +1809,19 @@ def detail(mats, m, size):
         else:
             bedroll(x + 60, y - 90, RD.uniform(0, 180))
             bedroll(x + 95, y - 60, RD.uniform(0, 180))
-            D.box(RD.choice(blanket), (x + 20, y - 110, 4.3), (170, 80, 1.5), yaw=RD.uniform(0, 180))
+            put(WL + "LyingCloth_01a", x + 20, y - 110, s=0.6, kind="bedding")
+            put(WL + "Bunk_01a", x + 150, y - 150, yaw=RD.uniform(0, 180), kind="bunk")
     # the fire at the checkpoint has people round it: two chairs, one over, a crate for a table, a kettle and mugs
     fx, fy = cx - 880, cy + 620
     chair(fx - 95, fy - 60, 10)
     chair(fx + 30, fy - 115, 95)
     chair(fx + 125, fy - 40, 200, over=True)
-    crate(fx - 20, fy - 135, yaw=15)
-    D.place(D.CYL, tin, (fx - 30, fy - 135, 3.5 + 28 + 8), (0.16, 0.16, 0.16))
-    D.rod(tin, (fx - 30, fy - 135, 3.5 + 44), (fx - 18, fy - 135, 3.5 + 50), 2)
+    put(WL + "Table_01a", fx - 20, fy - 150, yaw=15, kind="table")
+    put(WL + "Kettle_01a", fx - 35, fy - 150, z=3.5 + 90, yaw=40, kind="kettle")
     for k in range(3):
-        D.place(D.CYL, tin, (fx + RD.uniform(-12, 22), fy - 135 + RD.uniform(-10, 10), 3.5 + 28 + 4), (0.07, 0.07, 0.08))
+        put(WL + RD.choice(("Metal_Cup_01a", "Metal_Cup_01b", "Metal_Cup_01c")), fx - 20 + RD.uniform(-25, 40), fy - 150 + RD.uniform(-25, 25), z=3.5 + 90, kind="cup")
+    put(WL + "Firewood_Small_01b", fx + 150, fy + 10, kind="firewood")
+    put(WL + "Metal_Bucket_01a", fx - 120, fy - 110, kind="bucket")
     note("kettle and mugs")
     # where the army forms up: crates and fuel at the kerb, a stretcher against the wall
     ax_, ay_ = m["zones"]["army_staging"]
@@ -1817,6 +1838,14 @@ def detail(mats, m, size):
     G.log("detail: " + ", ".join(f"{v} {k}" for k, v in sorted(counts.items())))
 
 
+def bag(x, y, row, yaw):
+    """One filled sack in a wall (D60): the scanned bag at half size, which is a sandbag's."""
+    if WL + "Bag_01a" not in _MESH:
+        for p in BAGS3:
+            _MESH[p] = unreal.load_asset(p)
+    return D.place(_MESH[RM.choice(BAGS3)], None, (x, y, 3.0 + row * 16.5), (0.5, 0.5, 0.5), yaw=yaw + RM.choice((0, 180)), roll=RM.uniform(-3, 3))
+
+
 def sandbags(mats, m):
     """Sandbag walls at the checkpoint and the militia's post (D53): squashed spheres in burlap until there is a scanned
     one. Laid in courses, each bag turned a little, the wall four high. Visual only for now."""
@@ -1829,13 +1858,13 @@ def sandbags(mats, m):
     D.plain("M_Tyre", (0.012, 0.012, 0.012), 0.9, 0.15)
     D.glow("M_MuzzleFlash", (1.0, 0.62, 0.25), 60.0)
 
-    def wall(x, y, yaw, bags, courses=4):
+    def wall(x, y, yaw, bags, courses=5):
         c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
         for row in range(courses):
             n = bags - (row % 2)
             for k in range(n):
                 o = (k - (n - 1) / 2) * 58 + FX.uniform(-4, 4)
-                D.place(D.SPHERE, FX.choice(sacks), (x + c * o, y + s * o, 13 + row * 20), (0.62, 0.36, 0.23), yaw=yaw + FX.uniform(-8, 8), roll=FX.uniform(-5, 5))
+                bag(x + c * o, y + s * o, row, yaw + FX.uniform(-8, 8))
 
     cx, cy = m["zones"]["checkpoint"]
     # Not on the north-east corner: that is where the crowd gathers (zone "gather"), and the sim keeps people off these (D55).
@@ -1944,6 +1973,7 @@ def main():
     flat = G.materials()           # the red pads and frames stay flat: they're signs, not surfaces
     mats = D.materials(v2=True)
     D.plain = D.mottled            # every flat colour this script makes from here on is weathered (D58)
+    D.rubble_pile = rubble         # and every rubble pile is scanned concrete, not boxes (D60)
 
     # The earth, everywhere but under the streets: the road is its own surface there, and a crater goes down through it.
     # Each piece runs 30 cm in under the road's edge, where the gutter is still above it.
