@@ -1499,6 +1499,324 @@ def settle(m):
     G.log(f"settle: {up} things lifted {KERB} cm onto the pavements, {on_road} seated on the road's crown and dips")
 
 
+RD = random.Random(1959)        # the D59 pass's own stream
+BUSY = ("b1_fourstorey", "sw_block_n", "se_block", "nw_block_e")
+
+
+def walls(m):
+    """Every outer wall of every building: (building, ax, ay, bx, by, nx, ny, length, bays)."""
+    for b in m["buildings"]:
+        x0, y0, x1, y1 = b["rect_cm"]
+        for ax, ay, bx, by, nx, ny in ((x0, y1, x1, y1, 0, 1), (x0, y0, x1, y0, 0, -1), (x1, y0, x1, y1, 1, 0), (x0, y0, x0, y1, -1, 0)):
+            length = abs(bx - ax) + abs(by - ay)
+            yield b, ax, ay, bx, by, nx, ny, length, max(1, int(length // (340 if b["name"] in BUSY else 400)))
+
+
+def detail(mats, m, size):
+    """The small things a street has that a set does not (D59): rainwater pipes and cable runs on the fronts, a band
+    over the shops and a cornice under the parapet, boards across doors, notices pasted up, blankets in windows,
+    sandbags in ground-floor windows, washing strung across the lane, street lamps, bins, benches, shelters, a phone
+    box, tanks and huts on the roofs, and at the posts what men who stand there all day leave: crates, chairs, a
+    kettle, bedrolls, spent cases. Visual only: nothing here is in the sim."""
+    S = D.stains()
+    counts = {}
+
+    def note(kind, n=1):
+        counts[kind] = counts.get(kind, 0) + n
+
+    def inside(x, y):
+        return any(r[0] + 5 < x < r[2] - 5 and r[1] + 5 < y < r[3] - 5 for r in (o["rect_cm"] for o in m["buildings"]))
+
+    def at(ax, ay, bx, by, t):
+        return ax + (t if bx != ax else 0), ay + (t if by != ay else 0)
+
+    pipe = D.plain("M_PipePaint", (0.075, 0.07, 0.06), 0.7, 0.3)
+    stone = mats["old"]
+    paper = D.plain("M_Notice2", (0.27, 0.25, 0.20), 0.9, 0.1)
+    brass = D.plain("M_Brass", (0.42, 0.30, 0.10), 0.35, 0.6)
+    olive = D.plain("M_KitOlive", (0.07, 0.085, 0.05), 0.8, 0.2)
+    wood = D.plain("M_Plywood", (0.30, 0.22, 0.12), 0.85, 0.2)
+    plank = D.plain("M_Plank", (0.20, 0.15, 0.09), 0.9, 0.15)
+    tin = D.plain("M_Tin", (0.22, 0.22, 0.21), 0.45, 0.5)
+    lampgrey = D.plain("M_LampPost", (0.10, 0.11, 0.10), 0.6, 0.4)
+    wash = [D.plain("M_WashWhite", (0.55, 0.54, 0.50), 0.95, 0.1), D.plain("M_WashWhite", (0.55, 0.54, 0.50), 0.95, 0.1),
+            D.plain("M_WashBlue", (0.10, 0.16, 0.28), 0.95, 0.1), D.plain("M_WashRed", (0.30, 0.07, 0.06), 0.95, 0.1),
+            D.plain("M_WashGrey", (0.20, 0.20, 0.19), 0.95, 0.1), D.plain("M_WashOchre", (0.36, 0.26, 0.10), 0.95, 0.1)]
+    blanket = [D.plain("M_BlanketGrey", (0.13, 0.13, 0.12), 0.98, 0.05), D.plain("M_BlanketBrown", (0.16, 0.11, 0.07), 0.98, 0.05),
+               D.plain("M_BlanketCheck", (0.20, 0.08, 0.07), 0.98, 0.05)]
+    sacks = [D.plain("M_Burlap", (0.30, 0.25, 0.17), 0.95, 0.1), D.plain("M_SackPale", (0.46, 0.44, 0.38), 0.95, 0.1)]
+    door = next(l for l in m["links"] if l["kind"] == "door")["a_pos"]
+
+    # 1. The fronts. A band over the shops and a cornice under the parapet, the length of every wall; rainwater pipes
+    # down the piers between bays, a quarter of them broken off; cable strung from pier to pier; boards across some doors.
+    for b, ax, ay, bx, by, nx, ny, length, bays in walls(m):
+        h = b["height_cm"]
+        mx, my = (ax + bx) / 2.0, (ay + by) / 2.0
+        if inside(mx + nx * 30, my + ny * 30):
+            continue        # the whole wall is against the next wing
+        if h > 500:
+            D.box(stone, (mx + nx * 4, my + ny * 4, 404), (length + 14, 9, 13) if ny else (9, length + 14, 13))
+            note("string course")
+        D.box(stone, (mx + nx * 7, my + ny * 7, h + m["parapet_cm"] - 12), (length + 26, 15, 16) if ny else (15, length + 26, 16))
+        D.box(stone, (mx + nx * 3.5, my + ny * 3.5, h + m["parapet_cm"] - 27), (length + 12, 8, 12) if ny else (8, length + 12, 12))
+        note("cornice")
+        cable_left = RD.randint(3, 9) if (length > 1500 and RD.random() < 0.6) else 0
+        cz = RD.uniform(415, 455)
+        for i in range(1, bays):
+            t = i * length / bays
+            px, py = at(ax, ay, bx, by, t)
+            if inside(px + nx * 30, py + ny * 30):
+                continue
+            if RD.random() < 0.2:
+                ox, oy = px + nx * 9, py + ny * 9
+                top = h + m["parapet_cm"] - 35
+                D.box(pipe, (ox, oy, top + 8), (24, 18, 20) if ny else (18, 24, 20))
+                if RD.random() < 0.25:      # broken off: the wall below is stained, the length lies where it fell
+                    brk = RD.uniform(170, min(360, top - 60))
+                    D.rod(pipe, (ox, oy, brk), (ox, oy, top), 9)
+                    D.wall_stain(S["rust_run"], px, py, brk - 90, nx, ny, 55, 190)
+                    a = RD.uniform(0, 6.283)
+                    fx, fy = px + nx * RD.uniform(60, 200), py + ny * RD.uniform(60, 200)
+                    D.rod(pipe, (fx, fy, 8), (fx + math.cos(a) * 150, fy + math.sin(a) * 150, 8), 9)
+                    low = brk
+                    note("broken pipe")
+                else:
+                    D.rod(pipe, (ox, oy, 22), (ox, oy, top), 9)
+                    D.rod(pipe, (ox, oy, 24), (ox + nx * 14, oy + ny * 14, 8), 9)
+                    low = 22
+                    note("rainwater pipe")
+                z = top - 60
+                while z > low + 40:
+                    D.box(pipe, (px + nx * 5, py + ny * 5, z), (14, 10, 3) if ny else (10, 14, 3))
+                    z -= RD.uniform(170, 230)
+            if cable_left > 0 and h > 500:
+                qx, qy = at(ax, ay, bx, by, min(length, t + length / bays))
+                a0, a1 = (px + nx * 4, py + ny * 4, cz), (qx + nx * 4, qy + ny * 4, cz)
+                mid = ((a0[0] + a1[0]) / 2.0, (a0[1] + a1[1]) / 2.0, cz - RD.uniform(8, 22))
+                D.rod(mats["wire"], a0, mid, 1.3)
+                D.rod(mats["wire"], mid, a1, 1.3)
+                if cable_left == 1 or RD.random() < 0.15:
+                    D.box(tin, (a0[0] + nx * 2, a0[1] + ny * 2, cz + 4), (22, 9, 28) if ny else (9, 22, 28))
+                cable_left -= 1
+                note("cable span")
+        for i in range(bays):
+            px, py = at(ax, ay, bx, by, (i + 0.5) * length / bays)
+            if inside(px + nx * 30, py + ny * 30) or (b["name"] == "b1_fourstorey" and math.hypot(px - door[0], py - door[1]) < 300):
+                continue
+            r = RD.random()
+            if r < 0.1:         # two boards nailed across
+                for tilt in (RD.uniform(22, 38), -RD.uniform(22, 38)):
+                    if ny:
+                        D.box(plank, (px + RD.uniform(-15, 15), py + ny * 5, RD.uniform(170, 230)), (RD.uniform(260, 320), 3, 15), pitch=tilt)
+                    else:
+                        D.box(plank, (px + nx * 5, py + RD.uniform(-15, 15), RD.uniform(170, 230)), (3, RD.uniform(260, 320), 15), roll=tilt)
+                note("boarded front")
+            elif r < 0.16 and b["name"] in BUSY:     # sandbags stacked in a ground-floor opening, to the sill and over
+                for row in range(RD.randint(3, 5)):
+                    for k in range(4):
+                        o = (k - 1.5) * 54 + (27 if row % 2 else 0)
+                        D.place(D.SPHERE, RD.choice(sacks), (px - ny * o + nx * 30, py + nx * o + ny * 30, 13 + row * 20), (0.62, 0.36, 0.23),
+                                yaw=(0 if ny else 90) + RD.uniform(-7, 7), roll=RD.uniform(-5, 5))
+                note("sandbagged window")
+            floors_n = int((h - 400) // 300)
+            for f in range(floors_n):
+                if RD.random() < 0.05:      # a blanket hung inside against the glass going, or the light showing
+                    zc = 400 + f * (h - 400) / floors_n + 185
+                    D.box(RD.choice(blanket), (px - nx * 16, py - ny * 16, zc + 12), (130, 2, 160) if ny else (2, 130, 160))
+                    note("blanket in a window")
+    # 2. Notices pasted up at head height, in patches, some half torn away.
+    for x, y, nx, ny, b in wall_points(m, 44, margin=200, rng=RD):
+        for k in range(RD.randint(2, 7)):
+            o, z = RD.uniform(-90, 90), RD.uniform(105, 215)
+            w, hh = RD.uniform(20, 32), RD.uniform(14, 44)
+            if ny:
+                D.box(paper, (x + o, y + ny * 0.8, z), (w, 0.5, hh), pitch=RD.uniform(-5, 5))
+            else:
+                D.box(paper, (x + nx * 0.8, y + o, z), (0.5, w, hh), roll=RD.uniform(-5, 5))
+            note("notice")
+    # 3. Washing across the lane and the courtyard: it is still someone's home.
+    lane = next(s for s in m["streets"] if s["name"] == "lane")["rect_cm"]
+    court = next(c for c in m.get("courtyards", []) if c["name"] == "courtyard")["rect_cm"]
+    lines = [((x, lane[1] - 500, RD.uniform(400, 460)), (x + RD.uniform(-120, 120), lane[3] + 500, RD.uniform(400, 460)))
+             for x in (lane[0] + 1300, lane[0] + 2800, lane[0] + 5300, lane[0] + 6000, lane[0] + 7600)]
+    lines += [((x, court[1], 430), (x + RD.uniform(-80, 80), court[3], 440)) for x in (court[0] + 700, court[2] - 600)]
+    for a, c in lines:
+        n = 12
+        pts = [(a[0] + (c[0] - a[0]) * i / n, a[1] + (c[1] - a[1]) * i / n, a[2] + (c[2] - a[2]) * i / n - 42 * (1 - (2.0 * i / n - 1) ** 2)) for i in range(n + 1)]
+        for p, q in zip(pts, pts[1:]):
+            D.rod(mats["wire"], p, q, 1.0)
+            if RD.random() < 0.55:
+                w, hh = RD.uniform(35, 95), RD.uniform(45, 110)
+                D.box(RD.choice(wash), ((p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0, (p[2] + q[2]) / 2.0 - hh / 2.0 - 1.5), (1.2, w, hh),
+                      yaw=RD.uniform(-6, 6), roll=RD.uniform(-3, 3))
+                note("washing")
+        note("washing line")
+    # 4. Street lamps along both through streets, dead; a few knocked out of true.
+    main_st = next(s for s in m["streets"] if s["name"] == "main_st")["rect_cm"]
+    market = next(s for s in m["streets"] if s["name"] == "market_rd")["rect_cm"]
+    spots = [(x, main_st[1] - 95, 0, 1) for x in range(2200, int(size), 2400)] + [(x, main_st[3] + 95, 0, -1) for x in range(1000, int(size), 2400)]
+    spots += [(market[0] - 95, y, 1, 0) for y in range(2200, int(size), 2400)] + [(market[2] + 95, y, -1, 0) for y in range(1000, int(size), 2400)]
+    for x, y, tx, ty in spots:
+        if not raised(m, x, y):
+            continue
+        lean = RD.choice((0, 0, 0, 0, 60, 140))
+        la = RD.uniform(0, 6.283)
+        top = (x + math.cos(la) * lean, y + math.sin(la) * lean, 760)
+        D.box(lampgrey, (x, y, 30), (26, 26, 60))
+        D.rod(lampgrey, (x, y, 0), top, 11)
+        end = (top[0] + tx * 170, top[1] + ty * 170, top[2] + 45)
+        D.rod(lampgrey, top, end, 7)
+        D.box(lampgrey, (end[0] + tx * 20, end[1] + ty * 20, end[2] - 4), (26 if ty else 62, 62 if ty else 26, 11))
+        if RD.random() < 0.6:       # the glass is out and on the pavement
+            for k in range(6):
+                D.box(mats["glass"], (end[0] + RD.uniform(-70, 70), end[1] + RD.uniform(-70, 70), 3.7), (RD.uniform(4, 12), RD.uniform(3, 9), 0.7), yaw=RD.uniform(0, 180))
+        note("street lamp")
+    # 5. Against the walls: bins, benches, a phone box; at the kerb, two shelters.
+    for x, y, nx, ny, b in wall_points(m, 12, margin=250, rng=RD):
+        px, py = x + nx * 55, y + ny * 55
+        if RD.random() < 0.3:
+            D.place(D.CYL, mats["rust"], (px + nx * 40, py + ny * 40, 21), (0.42, 0.42, 0.7), pitch=90, yaw=RD.uniform(0, 180))
+            heap(px + nx * 60, py + ny * 60, nx, ny)
+        else:
+            D.place(D.CYL, mats["rust"], (px, py, 35), (0.42, 0.42, 0.7))
+            D.place(D.CYL, mats["dark"], (px, py, 70.3), (0.36, 0.36, 0.006))
+        note("bin")
+    for x, y, nx, ny, b in wall_points(m, 7, margin=350, rng=RD):
+        px, py = x + nx * 50, y + ny * 50
+        broken = RD.random() < 0.35
+        D.box(plank, (px + nx * 6, py + ny * 6, 45 if not broken else 30), (150, 38, 5) if ny else (38, 150, 5), pitch=(14 if (broken and ny) else 0), roll=(14 if (broken and nx) else 0))
+        D.box(plank, (px - nx * 15, py - ny * 15, 76), (150, 5, 36) if ny else (5, 150, 36))
+        for s_ in (-1, 1):
+            if broken and s_ > 0:
+                continue
+            D.box(lampgrey, (px - ny * s_ * 62, py + nx * s_ * 62, 22), (6, 40, 44) if ny else (40, 6, 44))
+        note("bench")
+    for x, y, nx, ny, b in wall_points(m, 2, margin=500, rng=RD, names=BUSY):
+        px, py = x + nx * 58, y + ny * 58
+        for sx_ in (-1, 1):
+            for sy_ in (-1, 1):
+                D.box(lampgrey, (px + sx_ * 44, py + sy_ * 44, 115), (6, 6, 230))
+        D.box(lampgrey, (px, py, 233), (100, 100, 8))
+        D.box(lampgrey, (px, py, 4), (100, 100, 6))
+        D.box(lampgrey, (px - nx * 44, py - ny * 44, 115), (94, 3, 222) if ny else (3, 94, 222))
+        D.box(mats["glass"], (px - ny * 45, py + nx * 45, 150), (2, 86, 150) if ny else (86, 2, 150))
+        D.box(mats["dark"], (px - nx * 36, py - ny * 36, 135), (30, 12, 40) if ny else (12, 30, 40))
+        D.rod(mats["wire"], (px - nx * 30, py - ny * 30, 120), (px - nx * 22 + RD.uniform(-10, 10), py - ny * 22 + RD.uniform(-10, 10), 55), 1.6)      # the handset hanging
+        for k in range(14):
+            D.box(mats["glass"], (px + RD.uniform(-110, 110), py + RD.uniform(-110, 110), 3.7), (RD.uniform(4, 14), RD.uniform(3, 10), 0.7), yaw=RD.uniform(0, 180))
+        note("phone box")
+    for x, y, ty in ((15600, main_st[3] + 150, -1), (5200, main_st[1] - 150, 1)):       # ty: which way the street lies
+        for sx_ in (-150, 0, 150):
+            D.box(lampgrey, (x + sx_, y - ty * 50, 115), (6, 6, 230))
+        for sx_ in (-150, 150):
+            D.box(lampgrey, (x + sx_, y + ty * 50, 115), (6, 6, 230))
+        D.box(lampgrey, (x, y, 233), (320, 125, 7), roll=3 * ty)
+        D.box(mats["glass"], (x - 75, y - ty * 50, 130), (144, 2, 170))        # one pane of the back still in
+        D.rod(lampgrey, (x - 150, y - ty * 50, 45), (x + 150, y - ty * 50, 45), 4)
+        D.box(plank, (x, y - ty * 28, 47), (260, 34, 5))
+        for sx_ in (-110, 110):
+            D.box(lampgrey, (x + sx_, y - ty * 28, 23), (6, 34, 44))
+        D.rod(lampgrey, (x + 190, y + ty * 40, 0), (x + 190, y + ty * 40, 250), 6)
+        D.box(D.plain("M_SignCream", (0.42, 0.38, 0.28), 0.8, 0.2), (x + 190, y + ty * 40, 228), (40, 2, 40))
+        for k in range(22):
+            D.box(mats["glass"], (x + RD.uniform(0, 150), y - ty * 50 + RD.uniform(-70, 70), 3.7), (RD.uniform(4, 14), RD.uniform(3, 10), 0.7), yaw=RD.uniform(0, 180))
+        note("shelter")
+    # 6. Roofs: tanks on frames, stair huts, vent pipes.
+    for b in m["buildings"]:
+        if b["name"] in ("ne_warehouse", "b1_fourstorey"):
+            continue
+        x0, y0, x1, y1 = b["rect_cm"]
+        h = b["height_cm"] + 3
+        if min(x1 - x0, y1 - y0) < 900:
+            continue
+        for k in range(RD.randint(0, 2)):
+            x, y = RD.uniform(x0 + 300, x1 - 300), RD.uniform(y0 + 300, y1 - 300)
+            for sx_ in (-1, 1):
+                for sy_ in (-1, 1):
+                    D.rod(mats["rust"], (x + sx_ * 55, y + sy_ * 55, h), (x + sx_ * 48, y + sy_ * 48, h + 70), 6)
+            D.place(D.CYL, mats["rust"], (x, y, h + 150), (1.5, 1.5, 1.6))
+            D.rod(mats["rust"], (x + 70, y, h + 80), (x + 70, y, h), 5)
+            note("roof tank")
+        if RD.random() < 0.7:
+            x, y = RD.uniform(x0 + 350, x1 - 350), RD.uniform(y0 + 350, y1 - 350)
+            D.box(mats["block"], (x, y, h + 110), (260, 210, 220))
+            D.box(mats["old"], (x, y, h + 224), (290, 240, 9))
+            D.box(mats["dark"], (x + 131, y, h + 100), (2, 86, 196))
+            note("stair hut")
+        for k in range(RD.randint(2, 5)):
+            x, y = RD.uniform(x0 + 150, x1 - 150), RD.uniform(y0 + 150, y1 - 150)
+            top = RD.uniform(60, 150)
+            D.rod(mats["rust"], (x, y, h), (x, y, h + top), RD.uniform(9, 18))
+            D.place(D.CYL, mats["rust"], (x, y, h + top + 4), (0.3, 0.3, 0.05))
+            note("vent pipe")
+    # 7. The posts. What men who stand somewhere all day bring to it and leave on it.
+    cx, cy = m["zones"]["checkpoint"]
+
+    def crate(x, y, z=3.5, yaw=0.0):
+        D.box(olive, (x, y, z + 13), (62, 32, 26), yaw=yaw)
+        D.box(plank, (x, y, z + 27), (64, 34, 2.5), yaw=yaw)
+        note("ammunition crate")
+
+    def chair(x, y, yaw, over=False):
+        P = frame(x, y, yaw)
+        if over:
+            D.box(plank, P(0, 0, 20), (40, 40, 3), yaw=yaw, roll=80)
+            return
+        D.box(plank, P(0, 0, 45), (40, 40, 3), yaw=yaw)
+        D.box(plank, P(-19, 0, 68), (3, 40, 44), yaw=yaw)
+        for sx_ in (-17, 17):
+            for sy_ in (-17, 17):
+                D.rod(plank, P(sx_, sy_, 0), P(sx_, sy_, 44), 3.2)
+        note("chair")
+
+    def bedroll(x, y, yaw):
+        D.place(D.CYL, RD.choice(blanket), (x, y, 11), (0.2, 0.2, 0.62), pitch=90, yaw=yaw)
+        note("bedroll")
+
+    def cases(x, y, n, r):
+        for k in range(n):
+            a, d = RD.uniform(0, 6.283), r * RD.random() ** 0.6
+            D.place(D.CYL, brass, (x + math.cos(a) * d, y + math.sin(a) * d, 3.3), (0.012, 0.012, 0.042), pitch=90, yaw=RD.uniform(0, 180))
+        note("spent case", n)
+
+    posts = [(cx - 900, cy - 540), (cx - 760, cy + 480), (cx + 900, cy - 540), (cx + 900, cy + 540),
+             (m["zones"]["militia_post"][0] - 580, m["zones"]["militia_post"][1] + 100), (m["zones"]["militia_post"][0] + 580, m["zones"]["militia_post"][1] - 100)]
+    for k, (x, y) in enumerate(posts):
+        cases(x + RD.uniform(-40, 40), y + RD.uniform(-40, 40), RD.randint(30, 55), 110)
+        if k % 2 == 0:
+            crate(x - 70, y + 90, yaw=RD.uniform(-20, 20))
+            crate(x - 66, y + 92, z=31, yaw=RD.uniform(-20, 20))
+            crate(x + 10, y + 120, yaw=RD.uniform(60, 110))
+        else:
+            bedroll(x + 60, y - 90, RD.uniform(0, 180))
+            bedroll(x + 95, y - 60, RD.uniform(0, 180))
+            D.box(RD.choice(blanket), (x + 20, y - 110, 4.3), (170, 80, 1.5), yaw=RD.uniform(0, 180))
+    # the fire at the checkpoint has people round it: two chairs, one over, a crate for a table, a kettle and mugs
+    fx, fy = cx - 880, cy + 620
+    chair(fx - 95, fy - 60, 10)
+    chair(fx + 30, fy - 115, 95)
+    chair(fx + 125, fy - 40, 200, over=True)
+    crate(fx - 20, fy - 135, yaw=15)
+    D.place(D.CYL, tin, (fx - 30, fy - 135, 3.5 + 28 + 8), (0.16, 0.16, 0.16))
+    D.rod(tin, (fx - 30, fy - 135, 3.5 + 44), (fx - 18, fy - 135, 3.5 + 50), 2)
+    for k in range(3):
+        D.place(D.CYL, tin, (fx + RD.uniform(-12, 22), fy - 135 + RD.uniform(-10, 10), 3.5 + 28 + 4), (0.07, 0.07, 0.08))
+    note("kettle and mugs")
+    # where the army forms up: crates and fuel at the kerb, a stretcher against the wall
+    ax_, ay_ = m["zones"]["army_staging"]
+    for k in range(5):
+        crate(market[0] + 60 + RD.uniform(-10, 10), ay_ - 220 + k * 75, yaw=90 + RD.uniform(-12, 12))
+    for k in range(4):
+        jerrycan(olive, tin, market[0] + 130 + RD.uniform(-8, 8), ay_ + 220 + k * 30, RD.uniform(-20, 20))
+        note("fuel can")
+    wx = next(b for b in m["buildings"] if b["name"] == "sw_block_s")["rect_cm"][2]
+    for o in (-28, 28):
+        D.rod(plank, (wx + 60, ay_ - 400 + o, 3), (wx + 8, ay_ - 400 + o, 210), 4)
+    D.box(blanket[0], (wx + 36, ay_ - 400, 105), (3, 54, 170), pitch=-14)
+    note("stretcher")
+    G.log("detail: " + ", ".join(f"{v} {k}" for k, v in sorted(counts.items())))
+
+
 def sandbags(mats, m):
     """Sandbag walls at the checkpoint and the militia's post (D53): squashed spheres in burlap until there is a scanned
     one. Laid in courses, each bag turned a little, the wall four high. Visual only for now."""
@@ -1656,6 +1974,7 @@ def main():
     backdrop(mats, m, size)
     aftermath(mats, m, size)
     relief(mats, m, size)
+    detail(mats, m, size)
     settle(m)
     for name, p in m.get("zones", {}).items():
         tp = G.eas.spawn_actor_from_class(unreal.TargetPoint, unreal.Vector(p[0], p[1], 0))

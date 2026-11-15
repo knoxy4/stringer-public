@@ -397,7 +397,7 @@ STAINS = {      # name: (wall, flip, strength, tint)
     "scorch": (2, 0, 2.6, (0.01, 0.009, 0.008)),          # a round burn or blast mark on a wall
     "hole": (2, 0, 9.0, (0.004, 0.004, 0.004)),           # the dark of a shell hole
     "pock": (2, 0, 6.0, (0.03, 0.028, 0.025)),            # a bullet strike: chipped render
-    "brick": (2, 0, 1.5, (0.12, 0.045, 0.028)),
+    "brick": (2, 0, 0.9, (0.085, 0.04, 0.028)),
     "paint": (3, 0, 1.2, (0.62, 0.60, 0.52)),             # road paint: the whole rectangle, worn through by the noise
     "base": (0, 0, 0.9, (0.10, 0.095, 0.085)),            # the road's pale base showing where the top course has gone           # brick showing where a shell took the render off
 }
