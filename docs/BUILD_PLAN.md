@@ -78,6 +78,7 @@ Rule: adding here is cheap; pulling anything out is a decision gated on M1 provi
 | Faction memory / reputation | Militia remembers your face; army embeds you | Needs multi-day | Campaign green-lit |
 | Embed vs unilateral | Choose access with restrictions vs freedom with risk | Second strategic layer | Campaign green-lit |
 | Fixer NPC | Local who gets you places, can be burned | Narrative + sim coupling | Faction memory exists |
+| Rival stringer | Another photographer walking the block, always a step closer; a moving cue (D63) | A new faction competing for the player's spots | Day 01's six threads read in free roam |
 | Editor taste model | Learnable desk preferences across days | Needs ≥3 days of data | Campaign |
 | Multiple film stocks / lenses | Palette and reach as loadout: three bodies, stocks, filters (`docs/BANK_SHUTTER_SPEED.md` §2-3) | Variety, not proof | Scoring feels right |
 | Motor drive | Hold to burn frames at about 6 fps | The capture path blocks per shot; needs render-by-replay (bank §2) | Scoring feels right + capture cost measured |
