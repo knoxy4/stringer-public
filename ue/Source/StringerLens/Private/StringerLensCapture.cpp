@@ -26,7 +26,12 @@ UStringerLensCapture::UStringerLensCapture()
 	PP.FilmGrainIntensity = 0.f;
 	PP.bOverride_DepthOfFieldSensorWidth = true;
 	PP.DepthOfFieldSensorWidth = 36.f;
-	// No GI: this is what seats a figure's feet in shade, where the sun's shadow can't.
+	// The engine turns Lumen off in every scene capture unless the component asks for it (D61). Without this the finder
+	// shows bounce light and the photograph doesn't.
+	PP.bOverride_DynamicGlobalIlluminationMethod = true;
+	PP.DynamicGlobalIlluminationMethod = EDynamicGlobalIlluminationMethod::Lumen;
+	PP.bOverride_ReflectionMethod = true;
+	PP.ReflectionMethod = EReflectionMethod::Lumen;
 	PP.bOverride_AmbientOcclusionIntensity = true;
 	PP.AmbientOcclusionIntensity = 0.85f;
 	PP.bOverride_AmbientOcclusionRadius = true;
@@ -66,6 +71,20 @@ FRotator UStringerLensCapture::Shake(double T, int32 Seed, float Amplitude)
 
 void UStringerLensCapture::CaptureInto(TArray<FLinearColor>& Out, bool bAdd)
 {
+	// Lumen builds its light up over frames, and this camera's last frame may be from the other end of the street. When
+	// it has jumped, render some frames that are thrown away before the one that is kept.
+	const FVector Here = GetComponentLocation();
+	const FRotator Facing = GetComponentRotation();
+	if (!bAdd && (!bWarmed || FVector::DistSquared(Here, WarmAt) > FMath::Square(60.0) || !Facing.Equals(WarmFacing, 6.0)))
+	{
+		for (int32 i = 0; i < WarmFrames; ++i)
+		{
+			CaptureScene();
+		}
+	}
+	bWarmed = true;
+	WarmAt = Here;
+	WarmFacing = Facing;
 	CaptureScene();
 	TArray<FLinearColor> Full;
 	FTextureRenderTargetResource* Res = Target->GameThread_GetRenderTargetResource();

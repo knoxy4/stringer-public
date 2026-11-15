@@ -411,11 +411,11 @@ def air(m):
                 setp(c, "light_source_angle", 1.2)
                 setp(c, "dynamic_shadow_distance_movable_light", 12000.0)
             else:
-                setp(c, "intensity", 0.7)
-                setp(c, "light_color", unreal.Color(r=255, g=226, b=190, a=255))    # the fill is light off the road, and the road is warm
+                setp(c, "intensity", 0.25)     # Lumen bounces the sun now (D61): what is left of the fill only lifts the deepest shade
+                setp(c, "light_color", unreal.Color(r=255, g=226, b=190, a=255))
         elif isinstance(a, unreal.SkyLight):
             c = a.get_component_by_class(unreal.SkyLightComponent)
-            setp(c, "intensity", 2.5)
+            setp(c, "intensity", 3.0)
             setp(c, "occlusion_max_distance", 1000.0)
             setp(c, "min_occlusion", 0.03)
         elif isinstance(a, unreal.ExponentialHeightFog):
@@ -432,8 +432,7 @@ def air(m):
     ppv = D.eas.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))
     setp(ppv, "unbound", True)
     s = ppv.get_editor_property("settings")
-    # Lumen was tried here through this volume and from the command line (D60): neither changed a frame or the frame time.
-    # Turning it on is a project setting, which would change the G0 street too.
+    # Lumen is the project's setting now (D61), so nothing here asks for it. The occlusion below still seats small things.
     for name, value in (("ambient_occlusion_intensity", 0.85), ("ambient_occlusion_radius", 160.0), ("ambient_occlusion_power", 2.4)):
         setp(s, "override_" + name, True)
         setp(s, name, value)

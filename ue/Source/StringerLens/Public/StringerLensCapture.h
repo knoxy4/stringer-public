@@ -27,8 +27,13 @@ public:
 	int32 Width = 1800;
 	int32 Height = 1200;
 	static constexpr int32 Supersample = 2;
+	// Frames rendered and thrown away when the camera has jumped since its last capture, so Lumen has light to show (D61).
+	int32 WarmFrames = 6;
 
 private:
 	UPROPERTY()
 	TObjectPtr<UTextureRenderTarget2D> Target;
+	bool bWarmed = false;
+	FVector WarmAt = FVector::ZeroVector;
+	FRotator WarmFacing = FRotator::ZeroRotator;
 };

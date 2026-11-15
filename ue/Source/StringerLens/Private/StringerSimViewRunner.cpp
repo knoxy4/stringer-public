@@ -32,6 +32,10 @@ AStringerSimViewRunner::AStringerSimViewRunner()
 	Capture->ShowFlags.SetBloom(false);
 	Capture->ShowFlags.SetEyeAdaptation(false);
 	FPostProcessSettings& PP = Capture->PostProcessSettings;
+	PP.bOverride_DynamicGlobalIlluminationMethod = true;      // off in scene captures unless asked for (D61)
+	PP.DynamicGlobalIlluminationMethod = EDynamicGlobalIlluminationMethod::Lumen;
+	PP.bOverride_ReflectionMethod = true;
+	PP.ReflectionMethod = EReflectionMethod::Lumen;
 	PP.bOverride_AutoExposureMethod = true;
 	PP.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
 	PP.bOverride_AutoExposureBias = true;
@@ -140,7 +144,7 @@ void AStringerSimViewRunner::CaptureAll(const TCHAR* Why, uint8 Stage)
 		Capture->FOVAngle = FMath::RadiansToDegrees(2.f * FMath::Atan(36.f / (2.f * V.FocalMm)));
 		Capture->SetWorldLocationAndRotation(V.Pos, (V.Look - V.Pos).Rotation());
 		// A renderer that builds its light up over frames (Lumen) needs some before the one that is kept.
-		static const int32 Warm = FCString::Atoi(*Stringer::Arg(TEXT("StringerSimViewWarm"), TEXT("0")));
+		static const int32 Warm = FCString::Atoi(*Stringer::Arg(TEXT("StringerSimViewWarm"), TEXT("12")));
 		for (int32 W = 0; W < Warm; ++W)
 		{
 			Capture->CaptureScene();
