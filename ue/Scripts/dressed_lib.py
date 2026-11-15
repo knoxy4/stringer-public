@@ -461,6 +461,8 @@ def materials(v2=False):
         mi = EAL.load_asset(path) if EAL.does_asset_exist(path) else None
         if not mi:
             mi = tools.create_asset(path.rsplit("/", 1)[1], DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        if not mi:      # carrying on would build and save a level with no surfaces (it happened once, D58)
+            raise RuntimeError(f"could not make or load {path}")
         MEL.set_material_instance_parent(mi, parent)
         b, n, o = tex(name)
         MEL.set_material_instance_texture_parameter_value(mi, "BC", b)
