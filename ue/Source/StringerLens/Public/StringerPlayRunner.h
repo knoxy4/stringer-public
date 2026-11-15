@@ -104,6 +104,7 @@ private:
 	uint32 AdvanceAt = 0;         // when the film advance sounds
 	TArray<uint8> AdvancePcm;
 	double FocusNow = 0.0;        // where the finder's focus has got to on its way to the ring's setting
+	double EyeLift = 0.0;         // cm the ground under the photographer stands above the road, eased (D57)
 	FVector2D LastEyeAt = FVector2D::ZeroVector;
 	TArray<uint32> ShotsDue;      // ticks at which the rounds of a burst sound
 	FVector2D LastStepAt = FVector2D::ZeroVector;

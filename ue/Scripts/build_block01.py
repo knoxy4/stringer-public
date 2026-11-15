@@ -411,16 +411,7 @@ def backdrop(mats, m, size):
     distance, and three fires smoke on the skyline. Nobody goes there; it is what the streets end in."""
     far = 30000
     rect_box(mats, "dust", (-far, -far, size + far, size + far), -101, -1, label="ground_far")
-    for s in m["streets"]:
-        x0, y0, x1, y1 = s["rect_cm"]
-        if x0 <= 0 and x1 >= size:      # runs the map's width: carry it on east and west
-            rect_box(mats, "asphalt", (-far, y0, 0, y1), -8, 2, label=s["name"] + "_far_w")
-            rect_box(mats, "asphalt", (size, y0, size + far, y1), -8, 2, label=s["name"] + "_far_e")
-        elif y0 <= 0 and y1 >= size:
-            rect_box(mats, "asphalt", (x0, -far, x1, 0), -8, 2, label=s["name"] + "_far_s")
-            rect_box(mats, "asphalt", (x0, size, x1, size + far), -8, 2, label=s["name"] + "_far_n")
-        elif x1 >= size:                # the lane runs out east
-            rect_box(mats, "asphalt", (size, y0, size + 9000, y1), -8, 2, label=s["name"] + "_far_e")
+    # The streets themselves carry on as part of the one road surface (road()).
     keep = [(-far, 8700, size + far, 11300), (8700, -far, 11300, size + far)]       # the through streets stay open
 
     def clear(r):
@@ -933,16 +924,23 @@ def aftermath(mats, m, size):
 
     # 1. Wrecks. Six in the block, at the kerbs; four more and two buses and a tram where the streets leave it.
     for x, y, yaw, paint, burnt, side in WRECKS:
+        n0 = len(D.PLACED)
         wreck(mats, paints[paint], tyre, x, y, yaw, burnt, side)
+        group(D.PLACED[n0:], x, y)
         note("car wreck")
     for x, y, yaw, paint, burnt, side in ((-900, 9160, 8, "white", True, False), (size + 1500, 10850, 170, "red", True, True),
                                           (9150, size + 1800, 90, "white", False, False), (10840, -1500, 88, "blue", True, False),
                                           (size + 3300, 9600, 30, "white", True, False), (-3600, 10700, -160, "red", True, False)):
+        n0 = len(D.PLACED)
         wreck(mats, paints[paint], tyre, x, y, yaw, burnt, side)
+        group(D.PLACED[n0:], x, y)
         note("car wreck")
-    hulk(mats, size + 900, 9520, 84, 1150, 250, 38)         # two buses across the main street's east end, as a screen
-    hulk(mats, size + 1250, 10560, 108, 1150, 250, 38)
-    hulk(mats, -1900, 10350, 0, 1400, 225, 12)              # a tram dead on its rails west of the block
+    for hx, hy, hyaw, hl, hw, hs in ((size + 900, 9520, 84, 1150, 250, 38),     # two buses across the main street's east end, as a screen
+                                     (size + 1250, 10560, 108, 1150, 250, 38),
+                                     (-1900, 10350, 0, 1400, 225, 12)):          # a tram dead on its rails west of the block
+        n0 = len(D.PLACED)
+        hulk(mats, hx, hy, hyaw, hl, hw, hs)
+        group(D.PLACED[n0:], hx, hy + (0 if hyaw == 0 else 480 * (1 if hy > 10000 else -1)))      # a bus across the crown rests on its gutter end
     D.rod(mats["rust"], (-1900, 10350, 282), (-1840, 10350, 400), 4)
     D.rod(mats["rust"], (-1780, 10350, 282), (-1840, 10350, 400), 4)
     note("bus or tram", 3)
@@ -952,7 +950,8 @@ def aftermath(mats, m, size):
     tracks = (main_st[1] + 650, main_st[3] - 650)
     for ty in tracks:
         for dy in (-71.5, 71.5):
-            D.box(mats["rust"], (size / 2.0, ty + dy, 3.2), (size + 18000, 7, 2.6)).set_actor_label("tram_rail")
+            for x in range(-9000, int(size) + 9000, 250):       # short lengths: each sits on the crown where it is
+                D.box(mats["rust"], (x + 125, ty + dy, 3.2), (252, 7, 2.6))
     spans = (2500, 5700, 8300, 11700, 14300, 16300, 18900)
     for x in spans:
         a, c = (x, main_st[1] - 500, 565), (x, main_st[3] + 500, 565)
@@ -1245,6 +1244,257 @@ def aftermath(mats, m, size):
           + "; empty windows " + " ".join(f"({g[0]:.0f},{g[1]:.0f},{g[4]:.0f} n{g[2]}/{g[3]})" for g in gone[:5]))
 
 
+RG = random.Random(1957)        # the D57 pass's own stream
+KERB = 12                       # cm the pavements and the courtyard stand above the road
+RAISED = []                     # their rects, filled by main(); StringerPuppetSync::Lift reads the same boxes off the level
+CRATERS = ((3600, 9400, 150), (15000, 10560, 135), (10560, 12800, 140), (9480, 4000, 150), (16800, 15330, 120))     # x, y, rim radius; also map props
+
+
+ROAD = None                     # the level's AStringerRoad, set by road()
+
+
+def road(mats, m, size):
+    """The streets as one crowned, uneven surface (AStringerRoad), carried on past the map's edge the way the boxes were.
+    Its height is defined in the actor, once: settle() asks it where things sit, and so does the game for feet."""
+    global ROAD
+    far = 30000
+    rects = []
+    for s in m["streets"]:
+        x0, y0, x1, y1 = s["rect_cm"]
+        if x0 <= 0 and x1 >= size:
+            rects.append(unreal.Vector4(-far, y0, size + far, y1))
+        elif y0 <= 0 and y1 >= size:
+            rects.append(unreal.Vector4(x0, -far, x1, size + far))
+        else:
+            rects.append(unreal.Vector4(x0, y0, size + 9000 if x1 >= size else x1, y1))
+    ROAD = D.eas.spawn_actor_from_class(unreal.load_class(None, "/Script/StringerWorld.StringerRoad"), unreal.Vector(0, 0, 0))
+    ROAD.set_actor_label("road")
+    ROAD.set_editor_property("rects", rects)
+    ROAD.set_editor_property("craters", [unreal.Vector(x, y, r) for x, y, r in CRATERS])
+    ROAD.set_editor_property("surface", mats["asphalt"])
+    ROAD.rebuild()
+    c = m["zones"]["checkpoint"]
+    G.log(f"road: {len(rects)} streets; crown at the crossing {ROAD.height_at(c[0], c[1]):.1f} cm, mid main street {ROAD.height_at(4000, c[1]):.1f}, "
+          f"its gutter {ROAD.height_at(4000, 9010):.1f}, a crater's middle {ROAD.height_at(CRATERS[0][0], CRATERS[0][1]):.1f}")
+
+
+def group(actors, x, y):
+    """Several parts that are one thing (a car, a bus): settle() moves them together, by where the thing stands."""
+    for a in actors:
+        a.set_editor_property("tags", [unreal.Name(f"grp:{x:.0f}:{y:.0f}")])
+
+
+def raised(m, x, y):
+    """Is (x, y) on a pavement or in the courtyard, and not under a building?"""
+    if any(r[0] - 1 < x < r[2] + 1 and r[1] - 1 < y < r[3] + 1 for r in (b["rect_cm"] for b in m["buildings"])):
+        return False
+    return any(r[0] <= x <= r[2] and r[1] <= y <= r[3] for r in RAISED)
+
+
+def pavements(mats, m):
+    """Pavements as a ring of slabs round each building, 12 cm above the road, and the courtyard at the same height.
+    Tagged, so the game can find them: the sim's street is flat, and feet are lifted onto these when drawn."""
+    def slab(r, label):
+        a = rect_box(mats, "concrete", r, -6, 3 + KERB, label=label)
+        a.set_editor_property("tags", [unreal.Name("StringerGround")])
+        RAISED.append(tuple(r))
+    for b in m["buildings"]:
+        x0, y0, x1, y1 = b["rect_cm"]
+        slab((x0 - 440, y1, x1 + 440, y1 + 440), b["name"] + "_pavement_n")
+        slab((x0 - 440, y0 - 440, x1 + 440, y0), b["name"] + "_pavement_s")
+        slab((x0 - 440, y0, x0, y1), b["name"] + "_pavement_w")
+        slab((x1, y0, x1 + 440, y1), b["name"] + "_pavement_e")
+    for c in m.get("courtyards", []):
+        slab(c["rect_cm"], c["name"])
+
+
+def kerbs(mats, m):
+    """Kerb stones wherever a pavement's edge meets lower ground: a metre and a half each, a few gone, a few lying in the road."""
+    n = gone = 0
+    for b in m["buildings"]:
+        x0, y0, x1, y1 = (b["rect_cm"][0] - 440, b["rect_cm"][1] - 440, b["rect_cm"][2] + 440, b["rect_cm"][3] + 440)
+        for ax, ay, bx, by, nx, ny in ((x0, y1, x1, y1, 0, 1), (x0, y0, x1, y0, 0, -1), (x1, y0, x1, y1, 1, 0), (x0, y0, x0, y1, -1, 0)):
+            length = abs(bx - ax) + abs(by - ay)
+            k = 0
+            while k * 150 < length:
+                t = min(k * 150 + 75, length - 1)
+                k += 1
+                px, py = ax + (t if bx != ax else 0), ay + (t if by != ay else 0)
+                ox, oy = px + nx * 25, py + ny * 25
+                if raised(m, ox, oy) or any(r[0] <= ox <= r[2] and r[1] <= oy <= r[3] for r in (o["rect_cm"] for o in m["buildings"])):
+                    continue        # the next pavement carries on from here: no edge
+                roll = RG.random()
+                if roll < 0.035:
+                    gone += 1
+                    continue
+                size = (148 if ny else 15, 15 if ny else 148, 22)
+                if roll < 0.07:     # knocked out, lying in the road
+                    a = D.box(mats["old"], (px + nx * RG.uniform(40, 160), py + ny * RG.uniform(40, 160), 9), size, yaw=RG.uniform(-50, 50), roll=RG.uniform(-12, 12))
+                else:
+                    a = D.box(mats["old"], (px - nx * 7.5, py - ny * 7.5, 5 + KERB), size, yaw=RG.uniform(-0.8, 0.8))
+                a.set_editor_property("tags", [unreal.Name("StringerKerb")])
+                n += 1
+    G.log(f"kerbs: {n} stones, {gone} gaps")
+
+
+def relief(mats, m, size):
+    """What stops a road being a plane (D57): shell craters with thrown-up rims, strips where the asphalt is down to its
+    base, worn paint, manholes and drains, dirt drifted against the kerbs, flagstones heaved or missing, earth banks
+    across the streets where they leave the block. Visual, except that the craters are in the map's props."""
+    S = D.stains()
+    water = D.puddle_material()
+    counts = {}
+
+    def note(kind, n=1):
+        counts[kind] = counts.get(kind, 0) + n
+
+    streets = {s["name"]: s["rect_cm"] for s in m["streets"]}
+    main_st, market = streets["main_st"], streets["market_rd"]
+    ix = m["intersection"]["rect_cm"]
+
+    def mound(mat, x, y, sx, sy, sz, yaw):
+        return D.place(D.SPHERE, mat, (x, y, 2.0), (sx, sy, sz), yaw=yaw)
+
+    # Shell craters: a rim of thrown earth and broken road, a burnt hollow, slabs of asphalt lying where they landed.
+    for k, (cx, cy, rr) in enumerate(CRATERS):
+        for i in range(RG.randint(40, 55)):
+            a = RG.uniform(0, 6.283)
+            d = rr * RG.uniform(0.95, 1.45)
+            D.box(mats[RG.choice(("dirt", "dirt", "gravel", "broken"))], (cx + math.cos(a) * d, cy + math.sin(a) * d, RG.uniform(3, 9)),
+                  (RG.uniform(12, 46), RG.uniform(10, 34), RG.uniform(8, 22)), pitch=RG.uniform(-40, 40), yaw=RG.uniform(0, 180), roll=RG.uniform(-40, 40))      # clods: lumps with corners, not eggs
+        D.ground_stain(S["soot"], cx, cy, rr * 5, rr * 5)
+        D.ground_stain(S["oil"], cx, cy, rr * 1.7, rr * 1.7)
+        if k % 2 == 0:
+            D.ground_stain(water, cx, cy, rr * 1.1, rr * 1.2, RG.uniform(0, 180), z=3.4)
+        for i in range(RG.randint(14, 22)):
+            a, d = RG.uniform(0, 6.283), rr * RG.uniform(0.9, 3.2)
+            D.box(mats["asphalt"], (cx + math.cos(a) * d, cy + math.sin(a) * d, RG.uniform(5, 13)), (RG.uniform(18, 60), RG.uniform(14, 42), RG.uniform(5, 9)),
+                  pitch=RG.uniform(-28, 28), yaw=RG.uniform(0, 180), roll=RG.uniform(-28, 28))
+        note("crater")
+    # Where the top course has gone: ragged strips of the road's base, a finger's depth proud so they catch the light.
+    for _ in range(34):
+        x0, y0, x1, y1 = RG.choice(list(streets.values()))
+        x, y = RG.uniform(x0 + 150, x1 - 150), RG.uniform(y0 + 150, y1 - 150)
+        if ix[0] - 100 < x < ix[2] + 100 and ix[1] - 100 < y < ix[3] + 100:
+            continue
+        for i in range(RG.randint(1, 3)):       # stains, so they lie on the crown whatever its slope
+            D.ground_stain(S["base"], x + RG.uniform(-120, 120), y + RG.uniform(-120, 120), RG.uniform(200, 620), RG.uniform(160, 460), RG.uniform(0, 180))
+        note("worn patch")
+    # Paint: a centre line in dashes and bars at the crossing, most of it worn away.
+    def bar(x, y, lx, ly):
+        if RG.random() < 0.3:
+            return
+        D.ground_stain(S["paint"], x, y, lx, ly)      # a stain: the noise in it is the wear, and it follows the crown
+        note("paint")
+    for x in range(-5800, int(size) + 5800, 900):
+        if not ix[0] - 500 < x < ix[2] + 500:
+            bar(x, (main_st[1] + main_st[3]) / 2.0, 300, 12)
+    for y in range(-5800, int(size) + 5800, 900):
+        if not ix[1] - 500 < y < ix[3] + 500:
+            bar((market[0] + market[2]) / 2.0, y, 12, 300)
+    for k in range(9):
+        o = ix[0] + 190 + k * 200
+        bar(o, ix[1] - 260, 50, 300)
+        bar(o, ix[3] + 260, 50, 300)
+        bar(ix[0] - 260, o - ix[0] + ix[1], 300, 50)
+        bar(ix[2] + 260, o - ix[0] + ix[1], 300, 50)
+    # Ironwork: manhole covers in the road, drain grates at the kerb foot.
+    for _ in range(16):
+        x0, y0, x1, y1 = RG.choice(list(streets.values()))
+        x, y = RG.uniform(x0 + 300, x1 - 300), RG.uniform(y0 + 300, y1 - 300)
+        D.place(D.CYL, mats["old"], (x, y, 2.2), (0.86, 0.86, 0.012))
+        D.place(D.CYL, mats["rust"], (x, y, 2.5), (0.66, 0.66, 0.014))
+        if RG.random() < 0.15:      # the cover gone: a black hole with the lid beside it
+            D.place(D.CYL, mats["dark"], (x, y, 2.9), (0.6, 0.6, 0.01))
+            D.place(D.CYL, mats["rust"], (x + RG.uniform(60, 110), y + RG.uniform(-60, 60), 6), (0.66, 0.66, 0.04), pitch=RG.uniform(4, 9))
+        note("manhole")
+    for sname, r in streets.items():
+        along_x = (r[2] - r[0]) > (r[3] - r[1])
+        t = (r[0] if along_x else r[1]) + 700.0
+        while t < (r[2] if along_x else r[3]) - 300:
+            for edge in ((r[1], 1), (r[3], -1)) if along_x else ((r[0], 1), (r[2], -1)):
+                x, y = (t, edge[0] + edge[1] * 20) if along_x else (edge[0] + edge[1] * 20, t)
+                if not (ix[0] < x < ix[2] or ix[1] < y < ix[3]):
+                    D.box(mats["dark"], (x, y, 2.4), (52, 30, 0.8) if along_x else (30, 52, 0.8))
+                    for j in range(5):
+                        D.box(mats["rust"], (x - 22 + j * 11, y, 2.9) if along_x else (x, y - 22 + j * 11, 2.9), (4, 32, 1) if along_x else (32, 4, 1))
+                    note("drain")
+            t += RG.uniform(2200, 3000)
+    # Dirt and sand drifted along the foot of the kerbs, and banked against things left in the road.
+    n = 0
+    for _ in range(400):
+        if n >= 90:
+            break
+        b = RG.choice(m["buildings"])
+        x0, y0, x1, y1 = (b["rect_cm"][0] - 440, b["rect_cm"][1] - 440, b["rect_cm"][2] + 440, b["rect_cm"][3] + 440)
+        ax, ay, bx, by, nx, ny = RG.choice(((x0, y1, x1, y1, 0, 1), (x0, y0, x1, y0, 0, -1), (x1, y0, x1, y1, 1, 0), (x0, y0, x0, y1, -1, 0)))
+        t = RG.uniform(0, abs(bx - ax) + abs(by - ay))
+        px, py = ax + (t if bx != ax else 0) + nx * RG.uniform(15, 45), ay + (t if by != ay else 0) + ny * RG.uniform(15, 45)
+        if raised(m, px, py) or any(r[0] <= px <= r[2] and r[1] <= py <= r[3] for r in (o["rect_cm"] for o in m["buildings"])):
+            continue
+        mound(mats["dirt"], px, py, RG.uniform(1.6, 4.2), RG.uniform(0.5, 1.0), RG.uniform(0.05, 0.13), (0 if ny else 90) + RG.uniform(-6, 6))
+        if RG.random() < 0.5:
+            D.weeds(px - 60, px + 60, py - 20, py + 20, 1)
+        n += 1
+    note("kerb drift", n)
+    # Flagstones: some heaved up at a corner, some gone to the dirt under them. Built at the old height; settle() lifts them.
+    flags = 0
+    for x, y, nx, ny, b in wall_points(m, 70, margin=200, rng=RG):
+        px, py = x + nx * RG.uniform(70, 370), y + ny * RG.uniform(70, 370)
+        if not raised(m, px, py):
+            continue
+        if RG.random() < 0.45:
+            D.box(mats["dirt"], (px, py, 3.3), (RG.uniform(90, 230), RG.uniform(90, 230), 1.4), yaw=RG.choice((0, 0, 90)))
+            if RG.random() < 0.6:
+                D.weeds(px - 50, px + 50, py - 50, py + 50, 2)
+        else:
+            D.box(mats["pave"], (px, py, 5.5), (RG.uniform(80, 130), RG.uniform(80, 130), 7), pitch=RG.uniform(-7, 7), roll=RG.uniform(-7, 7), yaw=RG.choice((0, 0, 90)) + RG.uniform(-4, 4))
+        flags += 1
+    note("flagstone", flags)
+    # Earth banks pushed across the market road past both ends of the block: where a street stops being anyone's.
+    for by_ in (-1100, size + 1150):
+        for i in range(15):
+            x = market[0] - 250 + i * (market[2] - market[0] + 500) / 14.0
+            mound(mats["dirt"], x + RG.uniform(-40, 40), by_ + RG.uniform(-90, 90), RG.uniform(2.6, 4.0), RG.uniform(2.0, 3.2), RG.uniform(1.2, 2.3), RG.uniform(0, 180))
+        D.rubble_pile(mats, (market[0] + market[2]) / 2.0, by_ + (220 if by_ < 0 else -220), 600, 16)
+        D.shrubs(market[0], market[2], by_ - 150, by_ + 150, 5)
+        note("earth bank")
+    G.log("relief: " + ", ".join(f"{v} {k}" for k, v in sorted(counts.items())))
+
+
+def settle(m):
+    """Everything was placed for a flat block. Whatever stands or lies on a pavement or in the courtyard goes up with it."""
+    up = on_road = 0
+    for a in D.eas.get_all_level_actors():
+        if a.actor_has_tag("StringerGround") or a.actor_has_tag("StringerKerb"):
+            continue
+        if isinstance(a, (unreal.StaticMeshActor, unreal.SkeletalMeshActor)):
+            org, ext = a.get_actor_bounds(False)
+            if max(ext.x, ext.y) > 1500:
+                continue
+            x, y, low = org.x, org.y, org.z - ext.z
+        elif isinstance(a, (unreal.DecalActor, unreal.Emitter, unreal.PointLight)):
+            loc = a.get_actor_location()
+            x, y, low = loc.x, loc.y, loc.z - 105       # so the same limits read as 150 and 355 for these
+        else:
+            continue
+        for t in a.tags:
+            t = str(t)
+            if t.startswith("grp:"):
+                x, y = float(t.split(":")[1]), float(t.split(":")[2])
+                low = 0
+        if raised(m, x, y):
+            if low <= 45:       # above that it hangs on a wall, and walls didn't move
+                a.add_actor_world_offset(unreal.Vector(0, 0, KERB), False, False)
+                up += 1
+        elif low <= 250:        # nothing on a road hangs from anything but the wires, which are higher
+            h = max(-2.0, ROAD.height_at(x, y))         # in a crater things lie on the earth under the road
+            if abs(h) > 0.05:
+                a.add_actor_world_offset(unreal.Vector(0, 0, h), False, False)
+                on_road += 1
+    G.log(f"settle: {up} things lifted {KERB} cm onto the pavements, {on_road} seated on the road's crown and dips")
+
+
 def sandbags(mats, m):
     """Sandbag walls at the checkpoint and the militia's post (D53): squashed spheres in burlap until there is a scanned
     one. Laid in courses, each bag turned a little, the wall four high. Visual only for now."""
@@ -1364,6 +1614,7 @@ def fab_props(m):
 
 
 def main():
+    D.STAIN_DEPTH = 14.0        # a stain that lies across a kerb has to reach both levels
     with open(MAP, encoding="utf-8") as f:
         m = json.load(f)
     size = m["size_cells"][0] * m["cell_cm"] if isinstance(m["size_cells"], list) else m["size_cells"] * m["cell_cm"]
@@ -1372,15 +1623,13 @@ def main():
     mats = D.materials()
 
     rect_box(mats, "dust", (-2000, -2000, size + 2000, size + 2000), -100, 0, label="ground")      # backdrop() carries it on
-    for s in m["streets"]:
-        rect_box(mats, "asphalt", s["rect_cm"], -8, 2, label=s["name"])
-    rect_box(mats, "asphalt", m["intersection"]["rect_cm"], -8, 3, label=m["intersection"]["name"])
-    for c in m.get("courtyards", []):
-        rect_box(mats, "concrete", c["rect_cm"], -8, 1, label=c["name"])
+    road(mats, m, size)
+    pavements(mats, m)
+    kerbs(mats, m)
     for b in m["buildings"]:
         wall = WALLS[b["id"] % len(WALLS)]
         x0, y0, x1, y1 = b["rect_cm"]
-        rect_box(mats, "concrete", (x0 - 440, y0 - 440, x1 + 440, y1 + 440), -6, 3, label=b["name"] + "_pavement")
+        rect_box(mats, "concrete", (x0, y0, x1, y1), -6, 3, label=b["name"] + "_footing")
         fronts(mats, b, wall)
         rect_box(mats, "gravel", (x0 + WALL_T, y0 + WALL_T, x1 - WALL_T, y1 - WALL_T), b["height_cm"], b["height_cm"] + 3)
         parapet(mats, b["rect_cm"], b["height_cm"], m["parapet_cm"])
@@ -1395,6 +1644,8 @@ def main():
     wartime(mats, m)
     backdrop(mats, m, size)
     aftermath(mats, m, size)
+    relief(mats, m, size)
+    settle(m)
     for name, p in m.get("zones", {}).items():
         tp = G.eas.spawn_actor_from_class(unreal.TargetPoint, unreal.Vector(p[0], p[1], 0))
         tp.set_actor_label(f"zone_{name}")

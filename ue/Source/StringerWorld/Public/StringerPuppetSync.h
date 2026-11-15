@@ -31,6 +31,9 @@ public:
 	// The photographer's own shadow: a body that follows the player and is drawn only as a shadow.
 	void SyncPhotographer(const FVector& Feet, double YawDeg, double SpeedCmS, uint8 Posture);
 	const TArray<AgentPose>& Poses() const { return LastPoses; }
+	// How far the ground at (X, Y) stands above the road, in cm (D57): the level's kerbed pavements, which the sim's
+	// flat street knows nothing of. Cosmetic: where feet, the eye and the camera sit, never sim state.
+	double Lift(double X, double Y);
 
 private:
 	UPROPERTY()
@@ -64,4 +67,8 @@ private:
 
 	TArray<uint16> PuppetAnim;
 	TArray<AgentPose> LastPoses;
+	TArray<FBox> Ground;            // the level's actors tagged StringerGround, as boxes
+	TWeakObjectPtr<class AStringerRoad> Road;     // the level's road surface, if it has one
+	bool bGroundRead = false;
+	TArray<float> PuppetLift;       // parallel to Puppets: eased, so a kerb is a step and not a jump
 };

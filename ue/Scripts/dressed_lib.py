@@ -205,10 +205,10 @@ def garment_in(name, parent, param, tex):
 def stain_material():
     """A deferred decal that only darkens: a ragged patch on the ground, or runs down a wall. Its breakup is noise worked
     out from the world position, so no two stains match and nothing depends on how bright some texture happens to be."""
-    path = DIR + "/M_Grime2"      # 2: three shapes (ground patch, wall run, wall patch)
+    path = DIR + "/M_Grime3"      # 3: four shapes (ground patch, wall run, wall patch, worn paint)
     if EAL.does_asset_exist(path):
         return EAL.load_asset(path)
-    m = tools.create_asset("M_Grime2", DIR, unreal.Material, unreal.MaterialFactoryNew())
+    m = tools.create_asset("M_Grime3", DIR, unreal.Material, unreal.MaterialFactoryNew())
     m.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     pos = expr(m, unreal.MaterialExpressionWorldPosition, -1600, 0)
@@ -225,7 +225,7 @@ def stain_material():
             "  return lerp(lerp(h(i), h(i + float2(1, 0)), f.x), lerp(h(i + float2(0, 1)), h(i + float2(1, 1)), f.x), f.y); }"
             " float fbm(float2 p) { return 0.5 * v(p) + 0.25 * v(p * 2.03) + 0.125 * v(p * 4.01) + 0.0625 * v(p * 8.07); }"
             "}; Fn fn;"
-            "float2 q = W > 1.5 ? float2(P.x + P.y, P.z) / 38.0 : W > 0.5 ? float2((P.x + P.y) / 45.0, P.z / 500.0) : P.xy / 75.0;"
+            "float2 q = W > 2.5 ? P.xy / 24.0 : W > 1.5 ? float2(P.x + P.y, P.z) / 38.0 : W > 0.5 ? float2((P.x + P.y) / 45.0, P.z / 500.0) : P.xy / 75.0;"
             "float n = saturate((fn.fbm(q) - 0.3) * 3.0);"
             "float2 c = UV - 0.5;"
             "float r = length(c) * 2.0;"
@@ -233,7 +233,7 @@ def stain_material():
             "float side = saturate((0.5 - abs(c.y)) * 6.0);"
             "float down = F > 0.5 ? 1.0 - UV.x : UV.x;"
             "float run = side * pow(saturate(down), 0.8) * saturate(n * 1.8);"
-            "return saturate(((W > 0.5 && W < 1.5) ? run : blob) * S);")
+            "return saturate((W > 2.5 ? saturate(n * 1.5) : (W > 0.5 && W < 1.5) ? run : blob) * S);")
     op = custom(m, -900, 100, code, unreal.CustomMaterialOutputType.CMOT_FLOAT1,
                 [("P", pos), ("UV", uv), ("W", wall), ("F", flip), ("S", strength)])
     MEL.connect_material_property(tint, "", unreal.MaterialProperty.MP_BASE_COLOR)
@@ -286,7 +286,9 @@ STAINS = {      # name: (wall, flip, strength, tint)
     "scorch": (2, 0, 2.6, (0.01, 0.009, 0.008)),          # a round burn or blast mark on a wall
     "hole": (2, 0, 9.0, (0.004, 0.004, 0.004)),           # the dark of a shell hole
     "pock": (2, 0, 6.0, (0.03, 0.028, 0.025)),            # a bullet strike: chipped render
-    "brick": (2, 0, 1.5, (0.12, 0.045, 0.028)),           # brick showing where a shell took the render off
+    "brick": (2, 0, 1.5, (0.12, 0.045, 0.028)),
+    "paint": (3, 0, 1.2, (0.30, 0.29, 0.25)),             # road paint: the whole rectangle, worn through by the noise
+    "base": (0, 0, 0.9, (0.10, 0.095, 0.085)),            # the road's pale base showing where the top course has gone           # brick showing where a shell took the render off
 }
 
 
@@ -313,13 +315,16 @@ def stains():
     return out
 
 
+STAIN_DEPTH = 7.0       # half the depth a ground stain reaches through; a level with kerbs sets it deeper
+
+
 def ground_stain(mat, x, y, w, l, yaw=0.0, z=3.0):
     """A patch w by l cm on the ground. Thin, so it marks the road and the soles of shoes, not legs.
     A decal projects along its X. The component is the actor's root, so the rotation given here is the whole of it."""
     a = eas.spawn_actor_from_class(unreal.DecalActor, unreal.Vector(x, y, z), unreal.Rotator(0, -90, yaw))
     d = a.get_component_by_class(unreal.DecalComponent)
     d.set_decal_material(mat)
-    d.set_editor_property("decal_size", unreal.Vector(7, l / 2.0, w / 2.0))
+    d.set_editor_property("decal_size", unreal.Vector(STAIN_DEPTH, l / 2.0, w / 2.0))
     return a
 
 
@@ -370,6 +375,9 @@ def materials():
 FRAME = None
 
 
+PLACED = []     # every actor place() has made, in order: a caller can take a slice to treat several parts as one thing
+
+
 def place(mesh, mat, center, scale, pitch=0.0, yaw=0.0, roll=0.0):
     if FRAME:
         ox, oy, deg = FRAME
@@ -377,6 +385,7 @@ def place(mesh, mat, center, scale, pitch=0.0, yaw=0.0, roll=0.0):
         center = (ox + center[0] * c - center[1] * s, oy + center[0] * s + center[1] * c, center[2])
         yaw += deg
     a = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(*center), unreal.Rotator(roll, pitch, yaw))
+    PLACED.append(a)
     c = a.static_mesh_component
     c.set_static_mesh(mesh)
     if mat:

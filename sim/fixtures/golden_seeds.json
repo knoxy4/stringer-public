@@ -37,10 +37,10 @@
         0
       ]
     ],
-    "final_hash": "e3cecd0503c76f7d",
+    "final_hash": "58e53249083f5ad2",
     "flags": 8,
     "jitter_s": -60,
-    "score_sum": 18217,
+    "score_sum": 18089,
     "seed": 1,
     "shots": 30,
     "site": "site_courtyard",
@@ -110,10 +110,10 @@
         0
       ]
     ],
-    "final_hash": "5549f08b28428f27",
+    "final_hash": "8b6370b9dedf31c2",
     "flags": 8,
     "jitter_s": 8,
-    "score_sum": 14356,
+    "score_sum": 14210,
     "seed": 2,
     "shots": 27,
     "site": "site_main_west",
@@ -183,12 +183,12 @@
         2
       ]
     ],
-    "final_hash": "3d1c242063741320",
+    "final_hash": "790e21b327fbe3e8",
     "flags": 8,
     "jitter_s": 37,
-    "score_sum": 5031,
+    "score_sum": 6061,
     "seed": 3,
-    "shots": 18,
+    "shots": 19,
     "site": "site_b1_front",
     "stage_ticks": [
       [
@@ -256,10 +256,10 @@
         0
       ]
     ],
-    "final_hash": "31e1f4fb77c4fc8b",
+    "final_hash": "6cb09c929a601421",
     "flags": 8,
     "jitter_s": 46,
-    "score_sum": 14228,
+    "score_sum": 13739,
     "seed": 4,
     "shots": 24,
     "site": "site_courtyard",
@@ -329,10 +329,10 @@
         1
       ]
     ],
-    "final_hash": "c5a44139591a860b",
+    "final_hash": "c08a558e9e1fb1a5",
     "flags": 8,
     "jitter_s": -47,
-    "score_sum": 17598,
+    "score_sum": 18199,
     "seed": 5,
     "shots": 30,
     "site": "site_courtyard",
@@ -402,12 +402,12 @@
         0
       ]
     ],
-    "final_hash": "211a59047a739fd2",
+    "final_hash": "40d5b705a090c4fa",
     "flags": 8,
     "jitter_s": 44,
-    "score_sum": 14074,
+    "score_sum": 12782,
     "seed": 6,
-    "shots": 25,
+    "shots": 24,
     "site": "site_courtyard",
     "stage_ticks": [
       [
@@ -475,10 +475,10 @@
         1
       ]
     ],
-    "final_hash": "f044e656aa7aaff6",
+    "final_hash": "253ee6a962834c6d",
     "flags": 8,
     "jitter_s": -26,
-    "score_sum": 5666,
+    "score_sum": 5353,
     "seed": 7,
     "shots": 20,
     "site": "site_b1_front",
@@ -548,10 +548,10 @@
         0
       ]
     ],
-    "final_hash": "0b4a4f50019f01c7",
+    "final_hash": "e90cba880559863f",
     "flags": 8,
     "jitter_s": -2,
-    "score_sum": 6426,
+    "score_sum": 6452,
     "seed": 8,
     "shots": 20,
     "site": "site_b1_front",
@@ -621,10 +621,10 @@
         1
       ]
     ],
-    "final_hash": "6253ca69984bd996",
+    "final_hash": "888e7fd6de82a9bd",
     "flags": 8,
     "jitter_s": 23,
-    "score_sum": 13748,
+    "score_sum": 13809,
     "seed": 9,
     "shots": 26,
     "site": "site_main_west",
@@ -694,12 +694,12 @@
         0
       ]
     ],
-    "final_hash": "24ef02ead5e3887e",
+    "final_hash": "7272391ab3f60c57",
     "flags": 24,
     "jitter_s": -1,
-    "score_sum": 2423,
+    "score_sum": 2476,
     "seed": 10,
-    "shots": 10,
+    "shots": 11,
     "site": "site_b1_front",
     "stage_ticks": [
       [

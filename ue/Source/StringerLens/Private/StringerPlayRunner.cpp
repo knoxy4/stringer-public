@@ -283,7 +283,9 @@ void AStringerPlayRunner::Tick(float DeltaSeconds)
 	AgentPose Poses[STRINGER_MAX_AGENTS];
 	const int32 Count = FMath::Min(Api.Poses(Sim, Poses, STRINGER_MAX_AGENTS), STRINGER_MAX_AGENTS);
 	StreetSound(Out, Poses, Count);
-	const FVector Feet(Out.player_x, Out.player_y, Out.player_z);
+	// The pavement stands above the road (D57): the eye, the shadow and the photograph ride up the kerb with the feet.
+	EyeLift += ((Out.player_z < 50 ? Puppets->Lift(Out.player_x, Out.player_y) : 0.0) - EyeLift) * 0.3;
+	const FVector Feet(Out.player_x, Out.player_y, Out.player_z + EyeLift);
 	const FVector Eye = Feet + FVector(0.0, 0.0, AStringerPlayerPawn::EyeCm(Out.player_posture));
 	Puppets->SetAttention(Eye, (Out.flags & STRINGER_OUT_GUNFIRE) != 0 && bGunPlaced, GunAt);
 	Puppets->Sync(Poses, Count);
@@ -292,6 +294,7 @@ void AStringerPlayRunner::Tick(float DeltaSeconds)
 	LastEyeAt = EyeAt;
 	Puppets->SyncPhotographer(Feet, Out.player_yaw_md / 1000.0, Speed, Out.player_posture);
 	Pawn->ApplySim(Out, In.roll_md);
+	Pawn->AddActorWorldOffset(FVector(0.0, 0.0, EyeLift));
 	if (!bBot)
 	{
 		// The eye rides the body: a breath, and a dip with each step. A centimetre or so, and never in a photograph:
@@ -729,7 +732,7 @@ void AStringerPlayRunner::CaptureShot(uint32 ShotId, const InputFrame& In, const
 	const int32 Den = FMath::Max(1, S.shutter_denom);
 	const double Exposure = 1.0 / Den;
 	const int32 Subs = FMath::Clamp<int32>(int32(FMath::RoundToDouble(240.0 / Den)), 1, 32);
-	const FVector Pos(S.cam_x, S.cam_y, S.cam_z);
+	const FVector Pos(S.cam_x, S.cam_y, S.cam_z + EyeLift);
 	const FRotator Base(S.pitch_md / 1000.0, S.yaw_md / 1000.0, In.roll_md / 1000.0);
 	Capture->ConfigureLens(S.focal_mm, S.aperture_x10 / 10.f, S.focus_cm);
 	for (int32 k = 0; k < Subs; ++k)

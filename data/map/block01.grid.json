@@ -111,6 +111,11 @@
     {"name": "market_stall_1", "pos": [8730, 5000], "radius_cm": 115},
     {"name": "market_stall_2", "pos": [8730, 5480], "radius_cm": 115},
     {"name": "market_stall_3", "pos": [8730, 7000], "radius_cm": 115},
-    {"name": "market_stall_4", "pos": [8730, 7480], "radius_cm": 115}
+    {"name": "market_stall_4", "pos": [8730, 7480], "radius_cm": 115},
+    {"name": "crater_1", "pos": [3600, 9400], "radius_cm": 150},
+    {"name": "crater_2", "pos": [15000, 10560], "radius_cm": 135},
+    {"name": "crater_3", "pos": [10560, 12800], "radius_cm": 140},
+    {"name": "crater_4", "pos": [9480, 4000], "radius_cm": 150},
+    {"name": "crater_5", "pos": [16800, 15330], "radius_cm": 120}
   ]
 }

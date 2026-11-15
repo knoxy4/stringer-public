@@ -1,5 +1,6 @@
 #include "StringerPuppetSync.h"
 #include "StringerLookWalker.h"
+#include "StringerRoad.h"
 #include "StringerCore.h"
 #include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -9,6 +10,7 @@
 #include "Engine/StaticMeshActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -220,6 +222,35 @@ AActor* UStringerPuppetSync::SpawnVehicle()
 	return V;
 }
 
+double UStringerPuppetSync::Lift(double X, double Y)
+{
+	if (!bGroundRead)
+	{
+		bGroundRead = true;
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			if (It->ActorHasTag(TEXT("StringerGround")))
+			{
+				Ground.Add(It->GetComponentsBoundingBox());
+			}
+			if (AStringerRoad* R = Cast<AStringerRoad>(*It))
+			{
+				Road = R;
+			}
+		}
+	}
+	double Top = 3.0;       // where the level's flat ground was before pavements were raised
+	for (const FBox& B : Ground)
+	{
+		if (X >= B.Min.X && X <= B.Max.X && Y >= B.Min.Y && Y <= B.Max.Y)
+		{
+			Top = FMath::Max(Top, B.Max.Z);
+		}
+	}
+	// On a pavement, its height; anywhere else, the road's crown and dips (0 off the road).
+	return Top > 3.0 ? Top - 3.0 : Road.IsValid() ? FMath::Max(-2.0, Road->HeightAt(X, Y)) : 0.0;      // in a crater you stand on the earth under the road
+}
+
 void UStringerPuppetSync::Sync(const AgentPose* Poses, int32 Count)
 {
 	for (int32 i = 0; i < Count; ++i)
@@ -231,13 +262,15 @@ void UStringerPuppetSync::Sync(const AgentPose* Poses, int32 Count)
 			Puppets.Add(bVehicle ? nullptr : SpawnPerson(P));
 			Vehicles.Add(bVehicle ? SpawnVehicle() : nullptr);
 			PuppetAnim.Add(bVehicle ? 0xFFFF : P.anim);
+			PuppetLift.Add(P.z < 50 ? float(Lift(P.x, P.y)) : 0.f);
 		}
+		PuppetLift[i] += ((P.z < 50 ? float(Lift(P.x, P.y)) : 0.f) - PuppetLift[i]) * 0.3f;      // upper floors are the sim's own heights
 		const bool bActive = (P.flags & STRINGER_AGENT_ACTIVE) != 0;
 		const FRotator Facing(0.0, P.yaw_md / 1000.0, 0.0);
 		if (AActor* V = Vehicles[i])
 		{
 			V->SetActorHiddenInGame(!bActive);
-			V->SetActorLocationAndRotation(FVector(P.x, P.y, P.z), Facing);
+			V->SetActorLocationAndRotation(FVector(P.x, P.y, P.z + PuppetLift[i]), Facing);
 			continue;
 		}
 		AStringerLookWalker* W = Puppets[i];
@@ -246,7 +279,7 @@ void UStringerPuppetSync::Sync(const AgentPose* Poses, int32 Count)
 		{
 			continue;
 		}
-		W->SetActorLocationAndRotation(FVector(P.x, P.y, P.z), Facing);
+		W->SetActorLocationAndRotation(FVector(P.x, P.y, P.z + PuppetLift[i]), Facing);
 		if (PuppetAnim[i] != P.anim && AnimByIndex.IsValidIndex(P.anim) && AnimByIndex[P.anim])
 		{
 			const FClip& Clip = ClipByIndex[P.anim];
@@ -317,7 +350,7 @@ void UStringerPuppetSync::Offset(double Seconds)
 		const AgentPose& P = LastPoses[i];
 		if ((P.flags & STRINGER_AGENT_ACTIVE) && Puppets[i])
 		{
-			Puppets[i]->SetActorLocation(FVector(P.x + P.vx_cm_s * Seconds, P.y + P.vy_cm_s * Seconds, P.z));
+			Puppets[i]->SetActorLocation(FVector(P.x + P.vx_cm_s * Seconds, P.y + P.vy_cm_s * Seconds, P.z + PuppetLift[i]));
 		}
 	}
 }
