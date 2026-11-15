@@ -37,10 +37,10 @@
         0
       ]
     ],
-    "final_hash": "26c59532de45e96b",
+    "final_hash": "e3cecd0503c76f7d",
     "flags": 8,
     "jitter_s": -60,
-    "score_sum": 18237,
+    "score_sum": 18217,
     "seed": 1,
     "shots": 30,
     "site": "site_courtyard",
@@ -110,10 +110,10 @@
         0
       ]
     ],
-    "final_hash": "f5309233d6d34b98",
+    "final_hash": "5549f08b28428f27",
     "flags": 8,
     "jitter_s": 8,
-    "score_sum": 13943,
+    "score_sum": 14356,
     "seed": 2,
     "shots": 27,
     "site": "site_main_west",
@@ -183,10 +183,10 @@
         2
       ]
     ],
-    "final_hash": "941e94dd854f32fc",
+    "final_hash": "3d1c242063741320",
     "flags": 8,
     "jitter_s": 37,
-    "score_sum": 4264,
+    "score_sum": 5031,
     "seed": 3,
     "shots": 18,
     "site": "site_b1_front",
@@ -256,10 +256,10 @@
         0
       ]
     ],
-    "final_hash": "c85d7941035b0f6a",
+    "final_hash": "31e1f4fb77c4fc8b",
     "flags": 8,
     "jitter_s": 46,
-    "score_sum": 14109,
+    "score_sum": 14228,
     "seed": 4,
     "shots": 24,
     "site": "site_courtyard",
@@ -329,10 +329,10 @@
         1
       ]
     ],
-    "final_hash": "7b5d4cba3714e0f9",
+    "final_hash": "c5a44139591a860b",
     "flags": 8,
     "jitter_s": -47,
-    "score_sum": 18280,
+    "score_sum": 17598,
     "seed": 5,
     "shots": 30,
     "site": "site_courtyard",
@@ -475,7 +475,7 @@
         1
       ]
     ],
-    "final_hash": "346ff20cce3ce31e",
+    "final_hash": "f044e656aa7aaff6",
     "flags": 8,
     "jitter_s": -26,
     "score_sum": 5666,
@@ -548,12 +548,12 @@
         0
       ]
     ],
-    "final_hash": "ede1ef31524e1bd5",
+    "final_hash": "0b4a4f50019f01c7",
     "flags": 8,
     "jitter_s": -2,
-    "score_sum": 8710,
+    "score_sum": 6426,
     "seed": 8,
-    "shots": 21,
+    "shots": 20,
     "site": "site_b1_front",
     "stage_ticks": [
       [
@@ -621,10 +621,10 @@
         1
       ]
     ],
-    "final_hash": "57b547a2ee339feb",
+    "final_hash": "6253ca69984bd996",
     "flags": 8,
     "jitter_s": 23,
-    "score_sum": 13862,
+    "score_sum": 13748,
     "seed": 9,
     "shots": 26,
     "site": "site_main_west",
@@ -694,10 +694,10 @@
         0
       ]
     ],
-    "final_hash": "a7377229d28ad271",
+    "final_hash": "24ef02ead5e3887e",
     "flags": 24,
     "jitter_s": -1,
-    "score_sum": 1496,
+    "score_sum": 2423,
     "seed": 10,
     "shots": 10,
     "site": "site_b1_front",

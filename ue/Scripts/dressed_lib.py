@@ -243,6 +243,37 @@ def stain_material():
     return m
 
 
+def puddle_material():
+    """Standing water as a decal: dark, flat and smooth, with a ragged edge worked out from the world position."""
+    path = DIR + "/M_Puddle"
+    if EAL.does_asset_exist(path):
+        return EAL.load_asset(path)
+    m = tools.create_asset("M_Puddle", DIR, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    pos = expr(m, unreal.MaterialExpressionWorldPosition, -1600, 0)
+    uv = expr(m, unreal.MaterialExpressionTextureCoordinate, -1600, 200)
+    code = ("struct Fn {"
+            " float h(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }"
+            " float v(float2 p) { float2 i = floor(p); float2 f = frac(p); f = f * f * (3.0 - 2.0 * f);"
+            "  return lerp(lerp(h(i), h(i + float2(1, 0)), f.x), lerp(h(i + float2(0, 1)), h(i + float2(1, 1)), f.x), f.y); }"
+            " float fbm(float2 p) { return 0.5 * v(p) + 0.25 * v(p * 2.03) + 0.125 * v(p * 4.01); }"
+            "}; Fn fn;"
+            "float r = length(UV - 0.5) * 2.0;"
+            "return saturate((0.3 + fn.fbm(P.xy / 55.0) * 1.2 - r * 1.25) * 9.0) * 0.93;")
+    op = custom(m, -900, 100, code, unreal.CustomMaterialOutputType.CMOT_FLOAT1, [("P", pos), ("UV", uv)])
+    col = expr(m, unreal.MaterialExpressionConstant3Vector, -900, 300, constant=unreal.LinearColor(0.014, 0.013, 0.012, 1))
+    rough = expr(m, unreal.MaterialExpressionConstant, -900, 420, r=0.05)
+    flat = expr(m, unreal.MaterialExpressionConstant3Vector, -900, 520, constant=unreal.LinearColor(0, 0, 1, 1))
+    MEL.connect_material_property(col, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(flat, "", unreal.MaterialProperty.MP_NORMAL)
+    MEL.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+    return m
+
+
 # Wall strengths are over 1 on purpose: measured in a frame, a wall decal at 0.8 darkened the wall by about a tenth.
 STAINS = {      # name: (wall, flip, strength, tint)
     "oil": (0, 0, 0.95, (0.006, 0.006, 0.007)),
@@ -255,6 +286,7 @@ STAINS = {      # name: (wall, flip, strength, tint)
     "scorch": (2, 0, 2.6, (0.01, 0.009, 0.008)),          # a round burn or blast mark on a wall
     "hole": (2, 0, 9.0, (0.004, 0.004, 0.004)),           # the dark of a shell hole
     "pock": (2, 0, 6.0, (0.03, 0.028, 0.025)),            # a bullet strike: chipped render
+    "brick": (2, 0, 1.5, (0.12, 0.045, 0.028)),           # brick showing where a shell took the render off
 }
 
 

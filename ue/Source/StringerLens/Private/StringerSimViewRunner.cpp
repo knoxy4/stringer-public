@@ -84,6 +84,24 @@ void AStringerSimViewRunner::BeginPlay()
 		{ TEXT("street_gather"), Cm(11900, 10500, 160), Cm(10000, 10100, 140), 35.f },
 		{ TEXT("high_wide"), Cm(11520, 14480, 1480), Cm(12500, 17500, 0), 28.f },
 	};
+	// More vantages, for checking dressing: -StringerSimViewAt=name/x/y/z/lookx/looky/lookz/mm:name/... (slashes and
+	// colons, because a comma or a space ends an argument's value).
+	TArray<FString> More;
+	Stringer::Arg(TEXT("StringerSimViewAt")).ParseIntoArray(More, TEXT(":"));
+	for (const FString& One : More)
+	{
+		TArray<FString> F;
+		One.ParseIntoArray(F, TEXT("/"));
+		if (F.Num() == 8)
+		{
+			Vantages.Add({ F[0], FVector(FCString::Atod(*F[1]), FCString::Atod(*F[2]), FCString::Atod(*F[3])),
+				FVector(FCString::Atod(*F[4]), FCString::Atod(*F[5]), FCString::Atod(*F[6])), FCString::Atof(*F[7]) });
+		}
+		else
+		{
+			UE_LOG(LogStringer, Warning, TEXT("STRINGER simview: skipped vantage '%s' (want 8 fields)"), *One);
+		}
+	}
 	UE_LOG(LogStringer, Display, TEXT("STRINGER simview: seed=%llu max_ticks=%u every=%u out=%s"), Seed, MaxTicks, EveryTicks, *OutDir);
 }
 

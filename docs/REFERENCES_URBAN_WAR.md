@@ -61,22 +61,22 @@ For a shorter list, the rows with the least street detail are 6, 12, 20, 21, 22,
 
 | # | Element | What it looks like | On L_Block01 |
 |---|---|---|---|
-| 1 | Empty window openings with soot fans | Frames and glass gone, a black opening, soot 1-2 m up the wall above it. Burnt and unburnt side by side | Soot plumes above 25 windows (D53). The windows behind them still have their glass |
-| 2 | Pocked render | Small arms: 3-10 cm craters in clusters round windows and corners. Shells: bites of 0.5-2 m with a ragged brick edge. Patchy, never even | Bullet strikes in clusters, 16 shell holes (D53), as dark marks: no exposed brick |
-| 3 | Roofs stripped to battens | Tiles gone, timber skeleton, chimneys standing | No. The block's roofs are flat |
-| 4 | Wrecked civilian cars | Stripped, rust-orange if burnt, pushed to the kerb or a wall, sometimes on their side | No car mesh on disk except one fracture rig |
+| 1 | Empty window openings with soot fans | Frames and glass gone, a black opening, soot 1-2 m up the wall above it. Burnt and unburnt side by side | Soot plumes above 25 windows (D53). D56 empties those windows and others: a black opening, a stub of frame, a hanging sash, sometimes a curtain blown out |
+| 2 | Pocked render | Small arms: 3-10 cm craters in clusters round windows and corners. Shells: bites of 0.5-2 m with a ragged brick edge. Patchy, never even | Bullet strikes in clusters, 16 shell holes (D53). D56 rings each hole in red brick, with bricks standing proud of its edge and fallen at its foot. The wall itself is still not cut |
+| 3 | Roofs stripped to battens | Tiles gone, timber skeleton, chimneys standing | D56: the warehouse's roof is burnt to its trusses, with brick gables. The other roofs are flat and get aerials and chimney stacks |
+| 4 | Wrecked civilian cars | Stripped, rust-orange if burnt, pushed to the kerb or a wall, sometimes on their side | D56: twelve saloons built from plain shapes (burnt, stripped, one on its side), six of them in the block at the kerbs, plus two burnt buses across the main street's east end and a dead tram to the west. Shapes, not models |
 | 5 | Debris raked into lines | Rubble, tile and glass in a strip 0.3-1 m high along the kerb or the building line, one lane left clear | D54 |
 | 6 | Shutters down, glass meshed or boarded | Ribbed shutters along a whole row; display windows under mesh, plywood or sheet; torn awnings | Shutters and awnings yes; boards and sheet D54 |
 | 7 | Plastic sheet and plywood in window bays | Milky sheet taped into frames, mixed with plywood and surviving glass | D54 |
 | 8 | Screens against snipers at street ends | Containers two high; 3 m panels on raking props; burnt buses across the road | D54, with the container and sheet panels |
-| 9 | Hanging or missing wires | Wires in loops from standing poles, cables fallen to the ground, leaning poles | D54 |
+| 9 | Hanging or missing wires | Wires in loops from standing poles, cables fallen to the ground, leaning poles | D54. D56 adds tram rails down the main street and their overhead wire, broken over the crossing |
 | 10 | Sandbags at doorways and corners | 1.5-2 m high, two or three bags thick, bags of different sacks and colours | Walls at the checkpoint in one colour (D53); mixed colours D54 |
 | 11 | Uncollected rubbish | Dumpsters buried under a spill a metre deep, running into the road | Heaps against walls (D52); spills at the skips D54 |
-| 12 | Water containers and queues | White 5-20 litre jerrycans, trolleys, sleds, queues of 20-50 | No jerrycan mesh, and a queue is a sim behaviour |
-| 13 | Street trees cut for fuel | Stumps, lopped limbs | No trees on the block |
+| 12 | Water containers and queues | White 5-20 litre jerrycans, trolleys, sleds, queues of 20-50 | D56: cans from shapes, left in a line at a standpipe in the courtyard, in clusters by doorways, and on two trolleys. Nobody queues: that is a sim behaviour |
+| 13 | Street trees cut for fuel | Stumps, lopped limbs | D56: tree pits along the main street with stumps, chips, a few lopped trunks still standing |
 | 14 | White UN vehicles | White carriers with black "UN" | No vehicle mesh |
-| 15 | Dead street furniture still standing | Dark traffic lights, unlit lamps, bent or shot road signs, planters used as barriers | D54: traffic lights and signs are on disk, unused |
-| 16 | Plants taking back the road | Waist-high weeds, shrubs and saplings through asphalt and medians | Weeds at wall feet only; D54 puts them in the road's cracks |
+| 15 | Dead street furniture still standing | Dark traffic lights, unlit lamps, bent or shot road signs, planters used as barriers | D54: traffic lights and signs. D56: railings at the crossing (some flat), concrete planters with dead shrubs, two burnt kiosks, four market stalls on the market road |
+| 16 | Plants taking back the road | Waist-high weeds, shrubs and saplings through asphalt and medians | Weeds at wall feet; D54 puts them in the road's cracks; D56 puts scrub on the streets past the block's edge |
 | 17 | Checkpoint hardware | Painted tyres as a chicane, steel hedgehogs of three beams about 1 m, a flag, a sandbag sentry box | D54: hedgehogs and a tyre chicane from shapes |
 | 18 | Signs that survived | Rooftop letters on frames, fascia lettering, bracket signs, painted warnings, banners | Blank fascia boards only: the words are Knox's |
 | 19 | Civilians using the street, fast | Coats and headscarves, bags, close to walls, running across open junctions | The crowd walks and runs; nobody keeps to the walls |

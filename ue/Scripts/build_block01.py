@@ -472,8 +472,9 @@ def backdrop(mats, m, size):
     G.log(f"backdrop: {count} blocks, {near} with windows")
 
 
-def wall_points(m, n, margin=250, names=None):
-    """n random points on the buildings' outer walls: (x, y, nx, ny, building)."""
+def wall_points(m, n, margin=250, names=None, rng=None):
+    """n random points on the buildings' outer walls: (x, y, nx, ny, building). rng: whose draws (the D53 stream's unless told)."""
+    FX = rng or globals()["FX"]
     sides = []
     for b in m["buildings"]:
         if names and b["name"] not in names:
@@ -515,6 +516,7 @@ def damage(mats, m):
         r = FX.uniform(70, 150)
         D.wall_stain(S["scorch"], x, y, z, nx, ny, r * 5.5, r * 5.5)
         D.wall_stain(S["hole"], x, y, z, nx, ny, r * 2, r * 2)
+        SHELLS.append((x, y, nx, ny, z, r))
         D.wall_stain(S["run"], x, y, z - r * 2.2, nx, ny, r * 2.4, r * 3.4)
         D.rubble_pile(mats, x + nx * 90, y + ny * 90, r * 1.2, FX.randint(8, 14))
         D.ground_stain(S["soot"], x + nx * 150, y + ny * 150, r * 5, r * 5)
@@ -544,6 +546,7 @@ def damage(mats, m):
                     if not any(r[0] + 5 < px + nx * 30 < r[2] - 5 and r[1] + 5 < py + ny * 30 < r[3] - 5 for r in (o["rect_cm"] for o in m["buildings"])):
                         D.wall_stain(S["plume"], px, py, top - 40 + hh / 2, nx, ny, FX.uniform(170, 260), hh)
                         D.wall_stain(S["scorch"], px, py, top - 95, nx, ny, 260, 300)
+                        BURNT.append((px, py, nx, ny, top - 95))
                         note("burnt window")
     # Bullet strikes in clusters, where the day's shooting is: the checkpoint, the courtyard, the lane.
     for cx, cy in (m["zones"]["checkpoint"], m["zones"]["site_courtyard"], m["zones"]["site_lane"], m["zones"]["site_b1_front"], m["zones"]["gather"]):
@@ -720,6 +723,528 @@ def wartime(mats, m):
     G.log("wartime: " + ", ".join(f"{v} {k}" for k, v in sorted(counts.items())))
 
 
+RF = random.Random(1956)        # the D56 pass draws from its own stream, so everything before it stays where it was
+SHELLS = []                     # damage() notes its shell holes and burnt windows here, for aftermath()
+BURNT = []
+# Things aftermath() stands in the street that people must walk round. data/map/block01.grid.json carries the same
+# places as "props" (D55): move one here and move it there.
+WRECKS = (      # x, y, yaw, paint, burnt, on its side
+    (2700, 9140, 4, "white", True, False),
+    (7300, 10860, 183, "white", False, False),
+    (13900, 9150, -6, "red", False, True),
+    (17600, 10880, 172, "blue", True, False),
+    (9140, 6200, 92, "blue", False, False),
+    (10860, 14200, -86, "red", True, False),
+)
+KIOSKS = ((6200, 11270, 180), (16600, 8740, 0))             # x, y, yaw; the hatch is on its own +Y
+STALLS = ((8730, 5000, -90, False), (8730, 5480, -90, False), (8730, 7000, -90, True), (8730, 7480, -90, False))
+
+
+def frame(ox, oy, deg):
+    """Local to world for something built at (ox, oy) and turned deg."""
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    return lambda x, y, z: (ox + x * c - y * s, oy + x * s + y * c, z)
+
+
+def wreck(mats, paint, tyre, x, y, yaw, burnt=False, side=False):
+    """A saloon from plain shapes (no car mesh is on disk): sills, boot, pillars, roof, what is left of the seats and
+    wheels. Burnt = rust all over, on its rims. side = lying on its left side."""
+    P = frame(x, y, yaw)
+    if side:
+        def T(px, py, pz):
+            return P(px, 70 - pz, py + 83)
+
+        def Z(sx, sy, sz):
+            return (sx, sz, sy)
+    else:
+        T = P
+
+        def Z(sx, sy, sz):
+            return (sx, sy, sz)
+    body = mats["rust"] if burnt else paint
+    inner = mats["rust"] if burnt else mats["dark"]
+
+    def b(mat, c, size):
+        return D.box(mat, T(*c), Z(*size), yaw=yaw)
+
+    def r(a, c, dia=6.5):
+        return D.rod(body, T(*a), T(*c), dia)
+
+    b(body, (0, 0, 45), (425, 164, 40))
+    b(body, (-166, 0, 71), (92, 158, 13))
+    # The underside, which is what a car on its side shows the street: a dark pan, two axles, the exhaust.
+    b(mats["dark"], (0, 0, 24), (415, 156, 2.5))
+    for wx in (138, -130):
+        D.rod(mats["rust"], T(wx, -74, 21), T(wx, 74, 21), 7)
+    D.rod(mats["rust"], T(120, 28, 20), T(-205, 34, 20), 5)
+    b(mats["rust"], (-150, 34, 19), (55, 16, 9))
+    if burnt or RF.random() < 0.6:      # bonnet gone, the engine bay open and black
+        b(mats["dark"], (152, 0, 66.5), (104, 138, 4))
+        for sy in (-1, 1):
+            b(body, (152, sy * 76, 70), (118, 10, 12))
+    else:
+        b(body, (152, 0, 71), (120, 158, 13))
+    b(mats["dark"], (-18, 0, 66.5), (150, 140, 4))
+    b(inner, (-72, 0, 86), (14, 132, 36))
+    for sy in (-1, 1):
+        b(inner, (8, sy * 38, 84), (13, 48, 34))
+        r((95, sy * 78, 64), (58, sy * 71, 116))
+        r((-18, sy * 79, 64), (-18, sy * 72, 116))
+        r((-122, sy * 78, 64), (-92, sy * 71, 116))
+    b(body, (-18, 0, 118), (156, 146, 5))
+    for wx in (138, -130):
+        for sy in (-1, 1):
+            if not burnt and RF.random() < 0.3:     # taken, the hub left standing on blocks
+                if not side:
+                    D.box(mats["block"], P(wx, sy * 66, 13.5), (40, 20, 22), yaw=yaw)
+                continue
+            rad = 21 if burnt else 29
+            D.place(D.CYL, mats["rust"] if burnt else tyre, T(wx, sy * 76, rad), (rad / 50.0, rad / 50.0, 0.17), yaw=yaw, roll=0 if side else 90)
+    if not side and RF.random() < 0.7:       # the driver's door left open
+        D.box(body, P(88 - 44 * math.cos(math.radians(55)), -82 - 44 * math.sin(math.radians(55)), 62), (88, 4, 46), yaw=yaw + 55)
+    St = D.stains()
+    D.ground_stain(St["soot" if burnt else "oil"], x, y, 600 if burnt else 260, 600 if burnt else 260)
+    for _ in range(12):
+        gx, gy = P(RF.uniform(-240, 240), RF.uniform(-130, 130), 0)[:2]
+        D.box(mats["glass"], (gx, gy, 3.6), (RF.uniform(5, 16), RF.uniform(4, 12), 0.8), yaw=RF.uniform(0, 180))
+
+
+def hulk(mats, x, y, yaw, length, width, skirt):
+    """A burnt-out bus or tram: floor, sides up to the waist, window pillars, roof, wheels. All rust."""
+    P = frame(x, y, yaw)
+    R = mats["rust"]
+    hw = width / 2.0
+
+    def b(mat, c, size):
+        return D.box(mat, P(*c), size, yaw=yaw)
+
+    b(mats["dark"], (0, 0, 52), (length - 6, width - 6, 6))
+    n = max(4, int(length // 150))
+    for sy in (-1, 1):
+        b(R, (0, sy * hw, (skirt + 150) / 2.0), (length, 4, 150 - skirt))
+        b(R, (0, sy * hw, 268), (length, 5, 14))
+        for i in range(n + 1):
+            if 0 < i < n and RF.random() < 0.12:
+                continue
+            b(R, (-length / 2.0 + i * length / n, sy * hw, 207), (8, 5, 114))
+    for sx in (-1, 1):
+        b(R, (sx * length / 2.0, 0, (skirt + 150) / 2.0), (4, width, 150 - skirt))
+        for sy in (-1, 1):
+            b(R, (sx * length / 2.0, sy * (hw - 4), 207), (6, 8, 114))
+    b(R, (0, 0, 278), (length + 4, width + 4, 8))
+    for wx in (length * 0.33, -length * 0.33):
+        for sy in (-1, 1):
+            D.place(D.CYL, R, P(wx, sy * (hw - 14), 36), (0.72, 0.72, 0.22), yaw=yaw, roll=90)
+    D.ground_stain(D.stains()["soot"], x, y, length + 300, length + 300)
+
+
+def kiosk(mats, x, y, yaw):
+    """A street kiosk, burnt and rusted: sheet walls on a frame, the hatch's shutter half down."""
+    P = frame(x, y, yaw)
+    R = mats["rust"]
+
+    def b(mat, c, size, pitch=0.0):
+        return D.box(mat, P(*c), size, yaw=yaw, pitch=pitch)
+
+    b(mats["old"], (0, 0, 6), (250, 190, 8))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b(R, (sx * 118, sy * 88, 122), (6, 6, 224))
+    b(R, (0, -90, 122), (236, 3, 224))
+    b(R, (-119, 0, 122), (3, 176, 224))
+    b(R, (119, 0, 70), (3, 176, 120))
+    b(R, (0, 90, 55), (236, 4, 90))
+    b(mats["board"], (0, 100, 102), (240, 30, 4))
+    b(R, (0, 90, 198), (236, 3, 72))
+    for k in range(5):
+        b(R, (0, 92, 166 + k * 14), (236, 3, 2.5))
+    b(R, (0, 8, 240), (290, 240, 5), pitch=3)
+    St = D.stains()
+    D.ground_stain(St["soot"], x, y, 420, 420)
+    wx, wy = P(0, 60, 0)[:2]
+    D.rubble_pile(mats, wx, wy, 70, 5)
+
+
+def stall(mats, wood, cloth, x, y, yaw, down=False):
+    """A market stall nobody came back to: four poles, a canvas, a trestle table, what was under it."""
+    P = frame(x, y, yaw)
+    if down:
+        D.box(cloth, P(10, 0, 38), (240, 170, 2), yaw=yaw + 12, pitch=11, roll=7)
+        for k in range(4):
+            a = RF.uniform(0, 360)
+            px, py = P(RF.uniform(-90, 90), RF.uniform(-70, 70), 0)[:2]
+            D.rod(wood, (px, py, 5), (px + 200 * math.cos(math.radians(a)), py + 200 * math.sin(math.radians(a)), 5 + RF.uniform(0, 30)), 5)
+        D.box(wood, P(-20, 30, 36), (200, 4, 72), yaw=yaw + 8)
+    else:
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                D.rod(wood, P(sx * 112, sy * 78, 0), P(sx * 112 + RF.uniform(-5, 5), sy * 78 + RF.uniform(-5, 5), 208), 5)
+        D.box(cloth, P(0, 0, 209), (246, 178, 2), yaw=yaw)
+        D.box(cloth, P(0, 91, 196), (246, 2, 26), yaw=yaw)
+        D.box(wood, P(0, 20, 79), (200, 76, 4), yaw=yaw)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                D.rod(wood, P(sx * 90, 20 + sy * 30, 0), P(sx * 90, 20 + sy * 30, 77), 4.5)
+    for k in range(RF.randint(2, 5)):
+        px, py = P(RF.uniform(-110, 110), RF.uniform(-80, 60), 0)[:2]
+        put(RF.choice(CARTONS + CRUSHED), px, py, kind="stall carton")
+    px, py = P(RF.choice((-170, 170)), RF.uniform(-30, 30), 0)[:2]
+    put("/Game/Construction_VOL1/Meshes/SM_woodenpalette_01", px, py, yaw=yaw + RF.uniform(-20, 20), kind="pallet")
+
+
+def jerrycan(mat, cap, x, y, yaw, z=3.5, lying=False):
+    """A 20 litre water can: a box, a cap, a handle."""
+    if lying:
+        D.box(mat, (x, y, z + 6.5), (30, 22, 13), yaw=yaw)
+        return
+    P = frame(x, y, yaw)
+    D.box(mat, (x, y, z + 15), (13, 22, 30), yaw=yaw)
+    D.box(mat, P(0, -2, z + 32), (4, 11, 4), yaw=yaw)
+    D.place(D.CYL, cap, P(0, 8, z + 31.5), (0.045, 0.045, 0.03))
+
+
+def aftermath(mats, m, size):
+    """The second pass from the reference photographs (D56, docs/REFERENCES_URBAN_WAR.md): wrecked cars, burnt buses
+    and a tram, tram rails and their wires, windows with nothing left in them, brick showing at the shell holes, a roof
+    burnt to its trusses, aerials and chimneys, water cans, cut street trees, kiosks, market stalls, railings, planters,
+    swept glass. Visual only; the wrecks, kiosks and stalls are in the map's props so people walk round them."""
+    S = D.stains()
+    counts = {}
+
+    def note(kind, n=1):
+        counts[kind] = counts.get(kind, 0) + n
+
+    def inside(x, y):
+        return any(r[0] + 5 < x < r[2] - 5 and r[1] + 5 < y < r[3] - 5 for r in (o["rect_cm"] for o in m["buildings"]))
+
+    paints = {"white": D.plain("M_CarWhite2", (0.30, 0.30, 0.28), 0.7, 0.3), "red": D.plain("M_CarRed2", (0.10, 0.028, 0.022), 0.7, 0.3),
+              "blue": D.plain("M_CarBlue2", (0.035, 0.055, 0.10), 0.7, 0.3)}
+    tyre = unreal.load_asset("/Game/World/Dressed/M_Tyre")
+    wood = D.plain("M_Plywood", (0.30, 0.22, 0.12), 0.85, 0.2)
+    bark = D.plain("M_Bark", (0.045, 0.034, 0.025), 0.95, 0.1)
+    cut = D.plain("M_CutWood", (0.42, 0.31, 0.17), 0.85, 0.15)
+    char = D.plain("M_Char", (0.012, 0.011, 0.010), 0.95, 0.05)
+    brick = D.plain("M_BrickRed2", (0.11, 0.045, 0.03), 0.9, 0.15)
+    cloths = [D.plain("M_StallBlue", (0.08, 0.12, 0.20), 0.9, 0.15), D.plain("M_StallTan", (0.36, 0.30, 0.20), 0.9, 0.15),
+              D.plain("M_StallStripe", (0.30, 0.10, 0.08), 0.9, 0.15)]
+    cans = [D.plain("M_CanWhite", (0.62, 0.62, 0.57), 0.45, 0.4), D.plain("M_CanWhite", (0.62, 0.62, 0.57), 0.45, 0.4),
+            D.plain("M_CanBlue", (0.04, 0.10, 0.26), 0.45, 0.4), D.plain("M_CanYellow", (0.50, 0.37, 0.04), 0.45, 0.4)]
+    cap = D.plain("M_CanCap", (0.02, 0.02, 0.02), 0.5, 0.4)
+
+    # 1. Wrecks. Six in the block, at the kerbs; four more and two buses and a tram where the streets leave it.
+    for x, y, yaw, paint, burnt, side in WRECKS:
+        wreck(mats, paints[paint], tyre, x, y, yaw, burnt, side)
+        note("car wreck")
+    for x, y, yaw, paint, burnt, side in ((-900, 9160, 8, "white", True, False), (size + 1500, 10850, 170, "red", True, True),
+                                          (9150, size + 1800, 90, "white", False, False), (10840, -1500, 88, "blue", True, False),
+                                          (size + 3300, 9600, 30, "white", True, False), (-3600, 10700, -160, "red", True, False)):
+        wreck(mats, paints[paint], tyre, x, y, yaw, burnt, side)
+        note("car wreck")
+    hulk(mats, size + 900, 9520, 84, 1150, 250, 38)         # two buses across the main street's east end, as a screen
+    hulk(mats, size + 1250, 10560, 108, 1150, 250, 38)
+    hulk(mats, -1900, 10350, 0, 1400, 225, 12)              # a tram dead on its rails west of the block
+    D.rod(mats["rust"], (-1900, 10350, 282), (-1840, 10350, 400), 4)
+    D.rod(mats["rust"], (-1780, 10350, 282), (-1840, 10350, 400), 4)
+    note("bus or tram", 3)
+
+    # 2. Tram rails down the main street, two tracks, and what is left of the wire over them.
+    main_st = next(s for s in m["streets"] if s["name"] == "main_st")["rect_cm"]
+    tracks = (main_st[1] + 650, main_st[3] - 650)
+    for ty in tracks:
+        for dy in (-71.5, 71.5):
+            D.box(mats["rust"], (size / 2.0, ty + dy, 3.2), (size + 18000, 7, 2.6)).set_actor_label("tram_rail")
+    spans = (2500, 5700, 8300, 11700, 14300, 16300, 18900)
+    for x in spans:
+        a, c = (x, main_st[1] - 500, 565), (x, main_st[3] + 500, 565)
+        pts = [(x, a[1] + (c[1] - a[1]) * i / 8.0, 565 - 35 * (1 - (2 * i / 8.0 - 1) ** 2)) for i in range(9)]
+        for p, q in zip(pts, pts[1:]):
+            D.rod(mats["wire"], p, q, 1.5)
+    for k, ty in enumerate(tracks):
+        for i, (xa, xb) in enumerate(zip(spans, spans[1:])):
+            if (k, i) == (0, 5):
+                continue                    # this length is gone altogether
+            if (k, i) == (1, 2):            # broken over the crossing: one end on the road, the other hanging
+                D.rod(mats["wire"], (xa, ty, 532), (xa + 420, ty + 30, 260), 1.5)
+                D.rod(mats["wire"], (xa + 420, ty + 30, 260), (xa + 760, ty + 90, 4), 1.5)
+                D.rod(mats["wire"], (xa + 760, ty + 90, 4), (xa + 1150, ty + 40, 4), 1.5)
+                D.rod(mats["wire"], (xb, ty, 532), (xb - 60, ty - 20, 330), 1.5)
+                continue
+            pts = [(xa + (xb - xa) * j / 4.0, ty, 532 - 14 * (1 - (2 * j / 4.0 - 1) ** 2)) for j in range(5)]
+            for p, q in zip(pts, pts[1:]):
+                D.rod(mats["wire"], p, q, 1.5)
+    note("tram track", 2)
+
+    # 3. Windows with nothing left in them: the burnt ones damage() sooted, and others that just lost their glass.
+    gone = list(BURNT)
+    for b in m["buildings"]:
+        x0, y0, x1, y1 = b["rect_cm"]
+        h = b["height_cm"]
+        floors_n = int((h - 400) // 300)
+        if floors_n < 1:
+            continue
+        floor_h = (h - 400) / floors_n
+        busy = b["name"] in ("b1_fourstorey", "sw_block_n", "se_block", "nw_block_e")
+        for ax, ay, bx, by, nx, ny in ((x0, y1, x1, y1, 0, 1), (x0, y0, x1, y0, 0, -1), (x1, y0, x1, y1, 1, 0), (x0, y0, x0, y1, -1, 0)):
+            length = abs(bx - ax) + abs(by - ay)
+            bays = max(1, int(length // (340 if busy else 400)))
+            for i in range(bays):
+                for f in range(floors_n):
+                    if RF.random() < 0.07:
+                        t = (i + 0.5) * length / bays
+                        px, py = ax + (t if bx != ax else 0), ay + (t if by != ay else 0)
+                        if not inside(px + nx * 30, py + ny * 30):
+                            gone.append((px, py, nx, ny, 400 + f * floor_h + 185))
+    for px, py, nx, ny, zc in gone:
+        def w(a, z, out):
+            return (px - ny * a + nx * out, py + nx * a + ny * out, z)
+        D.box(mats["dark"], w(0, zc, -13), (2, 139, 192) if nx else (139, 2, 192))
+        D.rod(mats["rust"], w(-64, zc - 94, 1), w(-64 + RF.uniform(-6, 22), zc + RF.uniform(-20, 70), 5), 4)        # a stub of frame
+        if RF.random() < 0.6:
+            a = RF.uniform(-50, 50)
+            D.rod(mats["rust"], w(a, zc + 94, 2), w(a + RF.uniform(-30, 30), zc + 94 - RF.uniform(40, 120), RF.uniform(6, 22)), 3.5)   # a sash hanging
+        if RF.random() < 0.3:
+            a = RF.uniform(-40, 40)
+            D.box(mats["curtain"], w(a, zc - 96 - 38, 3), (2, 46, 96) if nx else (46, 2, 96))     # a curtain blown out over the sill
+        note("empty window")
+
+    # 4. Brick showing where the render went: a red ring at every shell hole, bricks standing proud of its edge, bricks at its foot.
+    for x, y, nx, ny, z, r in SHELLS:
+        a = D.wall_stain(S["brick"], x, y, z, nx, ny, r * 2.7, r * 2.7)
+        a.get_component_by_class(unreal.DecalComponent).set_editor_property("sort_order", 1)
+        a = D.wall_stain(S["hole"], x, y, z, nx, ny, r * 1.8, r * 1.8)
+        a.get_component_by_class(unreal.DecalComponent).set_editor_property("sort_order", 2)
+        for k in range(RF.randint(5, 8)):
+            ang, rr = RF.uniform(0, 6.283), r * RF.uniform(0.9, 1.15)
+            ca, cz = math.cos(ang) * rr, z + math.sin(ang) * rr
+            D.box(brick, (x - ny * ca + nx * 1.5, y + nx * ca + ny * 1.5, cz), (5, 24, 8) if nx else (24, 5, 8))
+        for k in range(RF.randint(6, 12)):
+            D.box(brick, (x + nx * RF.uniform(30, 260) - ny * RF.uniform(-160, 160), y + ny * RF.uniform(30, 260) + nx * RF.uniform(-160, 160), RF.uniform(6, 9)),
+                  (22, 10, 7), pitch=RF.uniform(-30, 30), yaw=RF.uniform(0, 180), roll=RF.uniform(-30, 30))
+        note("brick edge")
+
+    # 5. Roofs. The warehouse's is burnt to its trusses; the others get the aerials and chimney stacks a skyline has.
+    wh = next(b for b in m["buildings"] if b["name"] == "ne_warehouse")
+    x0, y0, x1, y1 = wh["rect_cm"]
+    base, ym, rise = wh["height_cm"] + m["parapet_cm"], (wh["rect_cm"][1] + wh["rect_cm"][3]) / 2.0, 620
+    n = int((x1 - x0) // 375)
+    stand = []
+    for i in range(n + 1):
+        x = x0 + 20 + i * (x1 - x0 - 40) / float(n)
+        whole = RF.random() < 0.7
+        stand.append((x, whole))
+        D.rod(char, (x, y0 + 12, base), (x, y1 - 12, base), 11)
+        if whole:
+            D.rod(char, (x, y0 + 12, base), (x, ym, base + rise), 12)
+            D.rod(char, (x, y1 - 12, base), (x, ym, base + rise), 12)
+            D.rod(char, (x, ym, base), (x, ym, base + rise), 9)
+        else:
+            D.rod(char, (x, y0 + 12, base), (x, y0 + 12 + (ym - y0) * 0.55, base + rise * 0.55), 12)
+            D.rod(char, (x + RF.uniform(-80, 80), ym - 500, wh["height_cm"] + 9), (x + RF.uniform(-80, 80), ym + 700, wh["height_cm"] + 9), 12)
+    for (xa, wa), (xb, wb) in zip(stand, stand[1:]):
+        if wa and wb:
+            D.rod(char, (xa, ym, base + rise), (xb, ym, base + rise), 10)
+            for f in (0.3, 0.62):
+                for ye in (y0 + 12, y1 - 12):
+                    if RF.random() < 0.7:
+                        yy = ye + (ym - ye) * f
+                        D.rod(char, (xa, yy, base + rise * f), (xb, yy, base + rise * f), 7)
+    for xe in (x0 + 55, x1 - 55):
+        D.box(brick, (xe, ym, wh["height_cm"] + (rise + 240) / 2.0), (75, 110, rise + 240))
+    for k in range(7):
+        x = x0 + 300 + k * (x1 - x0 - 600) / 6.0
+        D.wall_stain(S["plume"], x, y0, wh["height_cm"] - 110, 0, -1, RF.uniform(260, 420), 420)
+    D.ground_stain(S["soot"], (x0 + x1) / 2.0, (y0 + y1) / 2.0, (x1 - x0) * 0.9, (y1 - y0) * 0.9, z=wh["height_cm"] + 4)
+    note("burnt roof")
+    for b in m["buildings"]:
+        if b["name"] in ("ne_warehouse", "b1_fourstorey"):      # b1's roof is somewhere people stand
+            continue
+        x0, y0, x1, y1 = b["rect_cm"]
+        h = b["height_cm"] + 3
+
+        def edge():
+            d = RF.uniform(70, 230)
+            return RF.choice(((RF.uniform(x0 + 100, x1 - 100), y0 + d), (RF.uniform(x0 + 100, x1 - 100), y1 - d),
+                              (x0 + d, RF.uniform(y0 + 100, y1 - 100)), (x1 - d, RF.uniform(y0 + 100, y1 - 100))))
+        for _ in range(2 + int((x1 - x0) * (y1 - y0) / 6.0e6)):
+            x, y = edge()
+            top, lean = RF.uniform(230, 380), RF.choice((0, 0, 0, 45))
+            tx, ty = x + lean, y + lean * 0.4
+            D.rod(mats["steel"], (x, y, h), (tx, ty, h + top), 3.5)
+            a = math.radians(RF.uniform(0, 180))
+            c, s = math.cos(a), math.sin(a)
+            D.rod(mats["steel"], (tx - c * 55, ty - s * 55, h + top - 6), (tx + c * 55, ty + s * 55, h + top - 6), 2.2)
+            for j in range(5):
+                o, half = -50 + j * 25, 34 - j * 4
+                D.rod(mats["steel"], (tx + c * o + s * half, ty + s * o - c * half, h + top - 6), (tx + c * o - s * half, ty + s * o + c * half, h + top - 6), 1.4)
+            note("aerial")
+        for _ in range(1 + int((x1 - x0) * (y1 - y0) / 1.4e7)):
+            x, y = edge()
+            turn = RF.choice((0, 90))
+            D.box(brick, (x, y, h + 72), (62, 96, 144), yaw=turn)
+            D.box(mats["old"], (x, y, h + 147), (74, 108, 6), yaw=turn)
+            note("chimney")
+
+    # 6. Water. Cans left in a line to hold places at a standpipe, cans by doorways, two trolleys.
+    court = next(c for c in m.get("courtyards", []) if c["name"] == "courtyard")["rect_cm"]
+    sx, sy = court[0] + 45, court[3] - 320
+    D.rod(mats["rust"], (sx, sy, 0), (sx, sy, 105), 5)
+    D.rod(mats["rust"], (sx, sy, 100), (sx + 22, sy, 96), 3)
+    D.ground_stain(S["damp"], sx + 80, sy - 60, 420, 520)
+    for k in range(14):
+        jerrycan(RF.choice(cans), cap, sx + 60 + RF.uniform(-9, 9), sy - 60 - k * 46 + RF.uniform(-8, 8), RF.uniform(-25, 25), lying=RF.random() < 0.12)
+        note("water can")
+    for x, y, nx, ny, b in wall_points(m, 9, margin=260, rng=RF):
+        for k in range(RF.randint(2, 6)):
+            jerrycan(RF.choice(cans), cap, x + nx * RF.uniform(35, 120) - ny * RF.uniform(-90, 90), y + ny * RF.uniform(35, 120) + nx * RF.uniform(-90, 90),
+                     RF.uniform(0, 180), lying=RF.random() < 0.2)
+            note("water can")
+    for x, y, yaw in ((sx + 190, sy - 760, 20), (m["zones"]["site_b1_front"][0] - 900, m["zones"]["site_b1_front"][1] + 190, 100)):
+        P = frame(x, y, yaw)
+        for s in (-1, 1):
+            D.place(D.CYL, tyre, P(0, s * 24, 12), (0.24, 0.24, 0.05), yaw=yaw, roll=90)
+            D.rod(mats["steel"], P(-8, s * 20, 14), P(-38, s * 20, 98), 2.2)
+        D.rod(mats["steel"], P(-38, -20, 98), P(-38, 20, 98), 2.2)
+        D.box(mats["steel"], P(14, 0, 13), (46, 40, 2), yaw=yaw)
+        for cx_, cz_ in ((4, 14), (20, 14), (4, 45)):
+            jerrycan(RF.choice(cans), cap, *P(cx_, 0, 0)[:2], yaw, z=cz_)
+            note("water can")
+        note("water trolley")
+
+    # 7. Street trees cut for firewood: stumps in their pits along the main street, two trunks still up with the limbs off.
+    for side, y in ((-1, main_st[1] - 70), (1, main_st[3] + 70)):
+        for x in range(1300, int(size), 1450):
+            x += RF.uniform(-150, 150)
+            if inside(x, y + side * 500) is False:
+                continue                    # no building behind this stretch: it is a street mouth
+            D.box(mats["dirt"], (x, y, 3.3), (125, 125, 1.6))
+            D.weeds(x - 45, x + 45, y - 45, y + 45, 2)
+            r_ = RF.random()
+            if r_ < 0.2:
+                note("empty tree pit")
+                continue
+            d = RF.uniform(26, 44)
+            if r_ < 0.4:                    # still standing, lopped
+                top = (x + RF.uniform(-12, 12), y + RF.uniform(-12, 12), RF.uniform(250, 340))
+                D.rod(bark, (x, y, 0), top, d * 0.8)
+                D.place(D.CYL, cut, (top[0], top[1], top[2] + 0.6), (d * 0.0076, d * 0.0076, 0.012))
+                for k in range(RF.randint(2, 4)):
+                    a, z0 = RF.uniform(0, 6.283), RF.uniform(150, top[2] - 20)
+                    D.rod(bark, (x, y, z0), (x + math.cos(a) * 45, y + math.sin(a) * 45, z0 + 38), 9)
+                note("lopped trunk")
+            else:
+                hh = RF.uniform(18, 60)
+                D.place(D.CYL, bark, (x, y, hh / 2.0), (d / 100.0, d / 100.0, hh / 100.0))
+                D.place(D.CYL, cut, (x, y, hh + 0.6), (d * 0.0094, d * 0.0094, 0.012))
+                note("stump")
+            for k in range(RF.randint(4, 10)):      # chips, and a limb or two nobody carried off
+                D.box(cut, (x + RF.uniform(-90, 90), y + RF.uniform(-90, 90), 4.3), (RF.uniform(4, 11), RF.uniform(2, 5), 1), yaw=RF.uniform(0, 180))
+            if RF.random() < 0.5:
+                a = RF.uniform(0, 6.283)
+                bx_, by_ = x + RF.uniform(-80, 80), y + RF.uniform(-80, 80)
+                D.rod(bark, (bx_, by_, 7), (bx_ + math.cos(a) * 130, by_ + math.sin(a) * 130, 9), 8)
+
+    # 8. Kiosks and market stalls.
+    for x, y, yaw in KIOSKS:
+        kiosk(mats, x, y, yaw)
+        note("kiosk")
+    for x, y, yaw, down in STALLS:
+        stall(mats, wood, RF.choice(cloths), x, y, yaw, down)
+        note("market stall")
+
+    # 9. Railings at three corners of the crossing, some knocked flat; concrete planters by the walls, their shrubs dead.
+    ix = m["intersection"]["rect_cm"]
+    for cx_, cy_, dx, dy in ((ix[0] - 60, ix[1] - 60, -1, -1), (ix[2] + 60, ix[1] - 60, 1, -1), (ix[0] - 60, ix[3] + 60, -1, 1)):
+        for run in ((dx, 0), (0, dy)):
+            for k in range(3):
+                ax, ay = cx_ + run[0] * (60 + k * 205), cy_ + run[1] * (60 + k * 205)
+                bx_, by_ = ax + run[0] * 195, ay + run[1] * 195
+                if RF.random() < (0.9 if dy > 0 else 0.25):     # flat: at the blown corner nearly all of them
+                    ox, oy = RF.uniform(-40, 40), RF.uniform(-40, 40)
+                    for o in (0, 46):
+                        D.rod(mats["steel"], (ax + ox + run[1] * o, ay + oy + run[0] * o, 5), (bx_ + ox + run[1] * o + RF.uniform(-25, 25), by_ + oy + run[0] * o + RF.uniform(-25, 25), 5), 4.5)
+                else:
+                    for px, py in ((ax, ay), (bx_, by_)):
+                        D.rod(mats["steel"], (px, py, 0), (px, py, 100), 4.5)
+                    for z in (97, 52):
+                        D.rod(mats["steel"], (ax, ay, z), (bx_, by_, z), 4.5)
+                note("railing")
+    for x, y, nx, ny, b in wall_points(m, 10, margin=300, rng=RF):
+        px, py = x + nx * 85, y + ny * 85
+        D.place(D.CYL, mats["old"], (px, py, 27), (1.1, 1.1, 0.54))
+        D.place(D.CYL, mats["dirt"], (px, py, 54.5), (0.96, 0.96, 0.012))
+        if RF.random() < 0.7:
+            s = RF.uniform(0.5, 0.9)
+            D.place(RF.choice(D.SHRUB), None, (px, py, 54), (s, s, s), yaw=RF.uniform(0, 360))
+        note("planter")
+
+    # 10. Glass swept into a bank along two fronts, and scrub taking the streets back past the block.
+    for bname, n in (("b1_fourstorey", 70), ("se_block", 60)):
+        r = next(b for b in m["buildings"] if b["name"] == bname)["rect_cm"]
+        gx0 = RF.uniform(r[0] + 300, r[2] - 1500)
+        gy, sgn = (r[1] - 150, -1) if bname == "b1_fourstorey" else (r[3] + 150, 1)
+        for k in range(n):
+            t = RF.uniform(0, 1100)
+            off = RF.gauss(0, 22)
+            D.box(mats["glass"], (gx0 + t, gy + off, 4 + max(0.0, 16 - abs(off) * 0.6) * RF.random()), (RF.uniform(8, 30), RF.uniform(6, 20), 0.9),
+                  pitch=RF.uniform(-35, 35), yaw=RF.uniform(0, 180), roll=RF.uniform(-35, 35))
+        D.ground_stain(S["damp"], gx0 + 550, gy, 140, 1250, 90)
+        note("glass bank")
+    for x0, x1, y0, y1, k in ((-6000, -2800, 9200, 10800, 10), (size + 2200, size + 6500, 9200, 10800, 12), (9200, 10800, -6000, -1800, 10),
+                              (9200, 10800, size + 2300, size + 6500, 10), (size + 150, size + 3000, 15100, 15900, 6)):
+        D.shrubs(x0, x1, y0, y1, k)
+        D.weeds(x0, x1, y0, y1, k * 3)
+        note("scrub patch")
+    # 11. Standing water: at the standpipe, along the kerbs, in the low places of the road.
+    water = D.puddle_material()
+    D.ground_stain(water, sx + 110, sy - 40, 260, 330, RF.uniform(0, 180), z=3.4)
+    streets = [s["rect_cm"] for s in m["streets"]]
+    for _ in range(22):
+        x0, y0, x1, y1 = RF.choice(streets)
+        x, y = RF.uniform(x0, x1), RF.uniform(y0, y1)
+        if (x1 - x0) > (y1 - y0):       # two in three lie in the gutter
+            y = RF.choice((y0 + RF.uniform(40, 220), y1 - RF.uniform(40, 220), y))
+        else:
+            x = RF.choice((x0 + RF.uniform(40, 220), x1 - RF.uniform(40, 220), x))
+        D.ground_stain(water, x, y, RF.uniform(150, 420), RF.uniform(220, 700), RF.uniform(0, 180), z=3.4)
+        D.ground_stain(S["damp"], x, y, 700, 800, RF.uniform(0, 180))
+        if counts.get("puddle", 0) < 3:
+            G.log(f"aftermath, a puddle at ({x:.0f},{y:.0f})")
+        note("puddle")
+    # 12. Signs with nothing on them: boards on brackets over the pavement, some hanging by one fixing, and two frames
+    # on roofs whose letters are gone. What they said is Knox's to write.
+    faded = [D.plain("M_SignCream", (0.42, 0.38, 0.28), 0.8, 0.2), D.plain("M_SignGreen", (0.06, 0.13, 0.09), 0.8, 0.2),
+             D.plain("M_SignRust", (0.25, 0.09, 0.04), 0.85, 0.2), D.plain("M_SignBlue", (0.07, 0.11, 0.20), 0.8, 0.2)]
+    for x, y, nx, ny, b in wall_points(m, 16, margin=300, names=("b1_fourstorey", "sw_block_n", "se_block", "nw_block_e", "court_w_wing", "sw_block_s"), rng=RF):
+        z, reach = RF.uniform(330, 380), RF.uniform(80, 110)
+        D.rod(mats["rust"], (x, y, z), (x + nx * reach, y + ny * reach, z), 3)
+        D.rod(mats["rust"], (x, y, z + 40), (x + nx * reach * 0.8, y + ny * reach * 0.8, z), 2.2)
+        wd, ht = reach - 22, RF.uniform(40, 70)
+        mx, my = x + nx * (reach / 2.0 + 8), y + ny * (reach / 2.0 + 8)
+        if RF.random() < 0.25:          # hanging by one fixing
+            D.box(RF.choice(faded), (mx + nx * wd * 0.3, my + ny * wd * 0.3, z - wd / 2.0 - 6), (ht, 3, wd) if nx else (3, ht, wd), yaw=RF.uniform(-12, 12))
+        else:
+            D.box(RF.choice(faded), (mx, my, z - ht / 2.0 - 5), (wd, 3, ht) if nx else (3, wd, ht))
+        note("bracket sign")
+    for bname in ("se_block", "nw_block_e"):
+        r = next(b for b in m["buildings"] if b["name"] == bname)
+        x0, y0, x1, y1 = r["rect_cm"]
+        h = r["height_cm"] + m["parapet_cm"]
+        ye = y1 - 20 if bname == "se_block" else y0 + 20        # the edge over the main street
+        xa = RF.uniform(x0 + 600, x1 - 2200)
+        for k in range(7):
+            x = xa + k * 220
+            D.rod(mats["rust"], (x, ye, h), (x, ye, h + 210), 4)
+            D.rod(mats["rust"], (x, ye, h + 150), (x, ye + (-150 if bname == "se_block" else 150), h), 3)
+        for z in (h + 40, h + 205):
+            D.rod(mats["rust"], (xa, ye, z), (xa + 1320, ye, z), 3.5)
+        for k in RF.sample(range(6), 2):     # two letter panels still up, blank and askew
+            D.box(RF.choice(faded), (xa + 110 + k * 220, ye, h + 122), (150, 3, 150), pitch=RF.uniform(-9, 9))
+        note("roof sign frame")
+    G.log("aftermath: " + ", ".join(f"{v} {k}" for k, v in sorted(counts.items())))
+    G.log("aftermath, where to look: shell holes " + " ".join(f"({s[0]:.0f},{s[1]:.0f},{s[4]:.0f} n{s[2]}/{s[3]})" for s in SHELLS[:5])
+          + "; empty windows " + " ".join(f"({g[0]:.0f},{g[1]:.0f},{g[4]:.0f} n{g[2]}/{g[3]})" for g in gone[:5]))
+
+
 def sandbags(mats, m):
     """Sandbag walls at the checkpoint and the militia's post (D53): squashed spheres in burlap until there is a scanned
     one. Laid in courses, each bag turned a little, the wall four high. Visual only for now."""
@@ -869,6 +1394,7 @@ def main():
     sandbags(mats, m)
     wartime(mats, m)
     backdrop(mats, m, size)
+    aftermath(mats, m, size)
     for name, p in m.get("zones", {}).items():
         tp = G.eas.spawn_actor_from_class(unreal.TargetPoint, unreal.Vector(p[0], p[1], 0))
         tp.set_actor_label(f"zone_{name}")

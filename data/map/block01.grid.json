@@ -93,6 +93,24 @@
     {"name": "sniper_screen_panels", "pos": [19260, 15720], "radius_cm": 60},
     {"name": "sniper_screen_panels", "pos": [19260, 15860], "radius_cm": 60},
     {"name": "lane_dumpster", "pos": [11900, 16120], "radius_cm": 95},
-    {"name": "lane_garbage_container", "pos": [13600, 16130], "radius_cm": 110}
+    {"name": "lane_garbage_container", "pos": [13600, 16130], "radius_cm": 110},
+    {"name": "car_wreck_1", "pos": [2595, 9133], "radius_cm": 105},
+    {"name": "car_wreck_1", "pos": [2805, 9147], "radius_cm": 105},
+    {"name": "car_wreck_2", "pos": [7405, 10865], "radius_cm": 105},
+    {"name": "car_wreck_2", "pos": [7195, 10855], "radius_cm": 105},
+    {"name": "car_wreck_3", "pos": [13796, 9161], "radius_cm": 105},
+    {"name": "car_wreck_3", "pos": [14004, 9139], "radius_cm": 105},
+    {"name": "car_wreck_4", "pos": [17704, 10865], "radius_cm": 105},
+    {"name": "car_wreck_4", "pos": [17496, 10895], "radius_cm": 105},
+    {"name": "car_wreck_5", "pos": [9144, 6095], "radius_cm": 105},
+    {"name": "car_wreck_5", "pos": [9136, 6305], "radius_cm": 105},
+    {"name": "car_wreck_6", "pos": [10853, 14305], "radius_cm": 105},
+    {"name": "car_wreck_6", "pos": [10867, 14095], "radius_cm": 105},
+    {"name": "kiosk_1", "pos": [6200, 11270], "radius_cm": 130},
+    {"name": "kiosk_2", "pos": [16600, 8740], "radius_cm": 130},
+    {"name": "market_stall_1", "pos": [8730, 5000], "radius_cm": 115},
+    {"name": "market_stall_2", "pos": [8730, 5480], "radius_cm": 115},
+    {"name": "market_stall_3", "pos": [8730, 7000], "radius_cm": 115},
+    {"name": "market_stall_4", "pos": [8730, 7480], "radius_cm": 115}
   ]
 }
