@@ -1,6 +1,6 @@
 # Where STRINGER stands, for the next session
 
-Written 2026-11-15 by stringer-spec at the end of a long session on `L_Block01`. Replace this file when it goes stale; the record is `docs/DECISIONS.md` (D52 to D67; D62 to D64 are the day 01 story, another session's) and the board.
+Written 2026-11-15 by stringer-spec at the end of a long session on `L_Block01`. Replace this file when it goes stale; the record is `docs/DECISIONS.md` (D52 to D68; D62 to D64 are the day 01 story, another session's) and the board.
 
 ## State
 
@@ -23,13 +23,14 @@ Written 2026-11-15 by stringer-spec at the end of a long session on `L_Block01`.
 | D65 | Eight shell holes through upper-floor fronts, each with a wrecked room behind it |
 | D66 | The north-west block's blown corner made real: a hole in each face into one gutted room |
 | D67 | Dirt on the ground: gutter silt, dust, mud tracks, brick under hit walls, loose stone |
+| D68 | The dirt in the road's own surface: mud in the gutters and dips, wet where lowest, dust on the crown |
 
 ## What is still wrong, worst first
 
 1. **Wall damage is eight holes and one blown corner (D65, D66).** They go through, with broken brick edges and a room behind each. Everything else on a wall is still a stain: no missing floors, no fallen roofs, no pocked render. `Scene_UnfinishedBuilding` (in `ue/Content`) has wall, pillar, beam and stair pieces at 4 m modules for a gutted building.
 2. **The buildings are boxes.** One gutted building from the pack's pieces would be the next step.
 3. **Still built from plain shapes:** cars, buses, the tram, kiosks, stalls, shelters, phone boxes, lamps, the truck. No mesh for them is on disk. City Sample Vehicles is in Knox's Fab library; he downloads Fab items himself.
-4. **The ground is still too clean at eye level (D67).** Dust, silt, mud tracks, brick and stone are down, and read from above. Stain decals nearly vanish at a glancing angle: the dirt has to go into the road's own material next.
+4. **The ground (D67, D68).** The road surface carries mud, wet mud and dust, and reads at eye level in the gutters and near ground; the broad crown of main street toward the sun still looks clean. Pavements and the courtyard have only decals.
 5. **The light is a low sun; the references are flat overcast.** An overcast, wet variant is Knox's call and has not been asked for.
 6. **Nobody does anything but walk.** Queueing at the standpipe, keeping to walls and running the open crossings are sim behaviour and change what G2 measures: Knox's call.
 7. **The player walks through everything.** Stopping him changes where a photographer can stand, which G2 scores: Knox's call.
