@@ -560,11 +560,15 @@ def window(M, yw, n, x0, x1, z0, z1, t):
         wbox(M["frame"], xc, yw - n * 20, z, w, 6, 5)
 
 
-def facade(M, mat, yw, n, x0, x1, h, bay=340, shops=("shut", "dark"), balconies=False, depth=1400, parapet=True, exact=False, roof=True):
+def facade(M, mat, yw, n, x0, x1, h, bay=340, shops=("shut", "dark"), balconies=False, depth=1400, parapet=True, exact=False, roof=True,
+           breaches=()):
     """A street front: ground floor of shutters, doors and shop glass, upper floors of cut-in windows, a solid core behind.
     The roof deck sits at 400 + floors * 330. parapet=False leaves a low kerb, so a camera on the roof sees the street.
     exact=True makes the wall exactly h tall, stretching the upper floors to fit (the sim's buildings have their own
-    heights); roof=False leaves the parapet, deck and roof plant to the caller."""
+    heights); roof=False leaves the parapet, deck and roof plant to the caller.
+    breaches: shell holes through the wall, each (x, z, radius, half, phase1, phase2) in the wall's own plane (D65). Inside
+    `half` of one the wall is laid as bricks, so the hole has a stepped, broken edge; the ring round it is bare brick where
+    the render came off; a window the hole swallows is not built. With none, the wall is exactly what it always was."""
     t, ground, floor_h, win_w, win_h, sill = 40, 400, 330, 135, 190, 90
     count = max(1, int((x1 - x0) // bay))
     bay = (x1 - x0) / count
@@ -573,8 +577,73 @@ def facade(M, mat, yw, n, x0, x1, h, bay=340, shops=("shut", "dark"), balconies=
     if exact:
         floors = int((h - ground) // 300)
         floor_h = (h - ground) / floors if floors else 0
+    brick = M.get("brick", M["rust"])
+
+    def edge(b, th):
+        return b[2] * (0.84 + 0.2 * math.sin(3 * th + b[4]) + 0.1 * math.sin(5 * th + b[5]))
+
+    def lost(b, x, z, grow=0.0):
+        return math.hypot(x - b[0], z - b[1]) < edge(b, math.atan2(z - b[1], x - b[0])) + grow
+
+    def bricks(b, c0, c1, za, zb):
+        """This piece of wall, c0..c1 by za..zb, in courses 9 high and bricks 24 long: gone inside the hole, bare brick
+        set back in a ring round it, render beyond that (laid in runs, so it is not thousands of boxes)."""
+        CH, BL = 9.0, 24.0
+        rnd = random.Random(int(b[0] * 7 + b[1] * 13 + c0 + za))
+        row = int(math.floor(za / CH))
+        while row * CH < zb:
+            z0_, z1_ = max(za, row * CH), min(zb, row * CH + CH)
+            row += 1
+            if z1_ - z0_ < 0.5:
+                continue
+            zc_ = (z0_ + z1_) / 2
+            col = int(math.floor(c0 / BL - (0.5 if row % 2 else 0.0)))
+            run = None
+            while True:
+                xs = (col + (0.5 if row % 2 else 0.0)) * BL
+                col += 1
+                if xs >= c1:
+                    break
+                a0, a1 = max(c0, xs), min(c1, xs + BL)
+                if a1 - a0 < 0.5:
+                    continue
+                xm = (a0 + a1) / 2
+                if lost(b, xm, zc_) or (lost(b, xm, zc_, 16) and rnd.random() < 0.45):
+                    kind = None
+                elif lost(b, xm, zc_, 42 + 14 * math.sin(xm / 31.0 + zc_ / 17.0)):
+                    kind = "brick"
+                else:
+                    kind = "render"
+                if kind != "render" and run:
+                    wbox(mat, (run[0] + run[1]) / 2, yw - n * t / 2, zc_, run[1] - run[0], t, z1_ - z0_)
+                    run = None
+                if kind == "render":
+                    run = [run[0] if run else a0, a1]
+                elif kind == "brick":
+                    out = rnd.choice((0, 0, 0, 0, 3, 9))       # a few knocked proud of the rest
+                    wbox(brick, xm, yw - n * (t / 2 + 3 - out), zc_, a1 - a0 - 1.2, t - 6, z1_ - z0_ - 1.2, yaw=rnd.uniform(-9, 9) if out else 0.0)
+            if run:
+                wbox(mat, (run[0] + run[1]) / 2, yw - n * t / 2, zc_, run[1] - run[0], t, z1_ - z0_)
+
     def wall(xc, lx, zc, lz):
-        wbox(mat, xc, yw - n * t / 2, zc, lx, t, lz)
+        xa, xb, za, zb = xc - lx / 2, xc + lx / 2, zc - lz / 2, zc + lz / 2
+        hits = [b for b in breaches if xa < b[0] + b[3] and xb > b[0] - b[3] and za < b[1] + b[3] and zb > b[1] - b[3]]
+        if not hits:
+            wbox(mat, xc, yw - n * t / 2, zc, lx, t, lz)
+            return
+        cuts = sorted({xa, xb} | {min(max(b[0] - b[3], xa), xb) for b in hits} | {min(max(b[0] + b[3], xa), xb) for b in hits})
+        for c0, c1 in zip(cuts, cuts[1:]):
+            if c1 - c0 < 0.5:
+                continue
+            mid = (c0 + c1) / 2
+            zone = next((b for b in hits if b[0] - b[3] <= mid <= b[0] + b[3]), None)
+            if zone is None:
+                wbox(mat, mid, yw - n * t / 2, zc, c1 - c0, t, lz)
+            else:
+                bricks(zone, c0, c1, za, zb)
+
+    def swallowed(x, z):
+        return any(math.hypot(x - b[0], z - b[1]) < b[2] * 0.95 for b in breaches)
     wall((x0 + x1) / 2, x1 - x0, ground - 35, 70)
     for i in range(count):
         xb = x0 + i * bay
@@ -606,6 +675,8 @@ def facade(M, mat, yw, n, x0, x1, h, bay=340, shops=("shut", "dark"), balconies=
             wall(xb + pier / 4, pier / 2, z0 + sill + win_h / 2, win_h)
             wall(xb + bay - pier / 4, pier / 2, z0 + sill + win_h / 2, win_h)
             w0, w1 = xb + pier / 2, xb + bay - pier / 2
+            if swallowed((w0 + w1) / 2, z0 + sill + win_h / 2):
+                continue
             window(M, yw, n, w0, w1, z0 + sill, z0 + sill + win_h, t)
             wbox(mat, (w0 + w1) / 2, yw + n * 4, z0 + sill - 4, win_w + 18, 14, 8)
             wbox(mat, (w0 + w1) / 2, yw + n * 2, z0 + sill + win_h + 6, win_w + 12, 8, 12)
@@ -619,7 +690,16 @@ def facade(M, mat, yw, n, x0, x1, h, bay=340, shops=("shut", "dark"), balconies=
     if exact and floors == 0 and h > ground:       # a single storey taller than its shopfronts: plain wall above them
         wall((x0 + x1) / 2, x1 - x0, (ground + h) / 2, h - ground)
     # solid core behind the rooms; parapet, cornice and deck
-    wbox(mat, (x0 + x1) / 2, yw - n * (t + 48 + depth / 2), h / 2, x1 - x0, depth, h)
+    gaps = sorted((b[0] - b[6] / 2, b[0] + b[6] / 2, b[7], b[8]) for b in breaches if len(b) > 8)
+    if not gaps:
+        wbox(mat, (x0 + x1) / 2, yw - n * (t + 48 + depth / 2), h / 2, x1 - x0, depth, h)
+    else:       # left open behind each hole, across the room's width and its floor's height
+        xs = sorted({x0, x1} | {g[0] for g in gaps} | {g[1] for g in gaps})
+        for xa, xb in zip(xs, xs[1:]):
+            g = next((g for g in gaps if g[0] <= (xa + xb) / 2 <= g[1]), None)
+            for za, zb in (((0, h),) if g is None else ((0, g[2]), (g[3], h))):
+                if xb - xa > 0.5 and zb - za > 0.5:
+                    wbox(mat, (xa + xb) / 2, yw - n * (t + 48 + depth / 2), (za + zb) / 2, xb - xa, depth, zb - za)
     # a downpipe at each end, the gable's one feature
     for xe, s in ((x0, -1), (x1, 1)):
         rod(M["rust"], (xe + s * 7, yw - n * 70, 0), (xe + s * 7, yw - n * 70, h - 20), 9)

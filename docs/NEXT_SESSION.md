@@ -1,6 +1,6 @@
 # Where STRINGER stands, for the next session
 
-Written 2026-11-15 by stringer-spec at the end of a long session on `L_Block01`. Replace this file when it goes stale; the record is `docs/DECISIONS.md` (D52 to D61) and the board.
+Written 2026-11-15 by stringer-spec at the end of a long session on `L_Block01`. Replace this file when it goes stale; the record is `docs/DECISIONS.md` (D52 to D65; D62 to D64 are the day 01 story, another session's) and the board.
 
 ## State
 
@@ -20,11 +20,12 @@ Written 2026-11-15 by stringer-spec at the end of a long session on `L_Block01`.
 | D59 | Detail on fronts, walls, roofs and at the posts |
 | D60 | Real meshes from two CAGED packs for rubble, hedgehogs, tyres, sandbags, cans, the posts' kit, washing; flat cards cut |
 | D61 | Lumen on for the whole project (Knox: "Yes, turn it on"), and asked for in every scene capture so photographs match the finder |
+| D65 | Eight shell holes through upper-floor fronts, each with a wrecked room behind it |
 
 ## What is still wrong, worst first
 
-1. **Wall damage is painted.** Every wall is whole; holes are stains. `Scene_UnfinishedBuilding` (in `ue/Content`) has wall, window, pillar, beam and stair pieces at 4 m modules. Building one front from them with a real hole in it is the next piece of work, and the largest.
-2. **The buildings are boxes.** Same fix as 1, building by building.
+1. **Wall damage is eight holes (D65).** They go through, with broken brick edges and a room behind each. Everything else on a wall is still a stain: no collapsed corners, no missing floors, no pocked render. `Scene_UnfinishedBuilding` (in `ue/Content`) has wall, pillar, beam and stair pieces at 4 m modules for a gutted building.
+2. **The buildings are boxes.** One gutted building from the pack's pieces would be the next step.
 3. **Still built from plain shapes:** cars, buses, the tram, kiosks, stalls, shelters, phone boxes, lamps, the truck. No mesh for them is on disk. City Sample Vehicles is in Knox's Fab library; he downloads Fab items himself.
 4. **The ground is clean asphalt.** The references have mud, rubble fields and rubbish in depth.
 5. **The light is a low sun; the references are flat overcast.** An overcast, wet variant is Knox's call and has not been asked for.
@@ -47,6 +48,6 @@ Written 2026-11-15 by stringer-spec at the end of a long session on `L_Block01`.
 
 ## Good next moves
 
-1. Build one front from the unfinished-building pieces with a shell hole you can see into, shoot it beside reference 3 on the page, and show Knox before doing the rest.
+1. Knox has the D65 hole frames; wait for his word on them before cutting more.
 2. Re-shoot the comparison page from the current level.
 3. Run the perfaudit with Lumen on.

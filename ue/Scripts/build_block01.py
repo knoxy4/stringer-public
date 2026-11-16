@@ -62,12 +62,21 @@ def fronts(mats, b, wall):
     shops = ("shut", "shop", "dark", "shut") if busy else ("dark", "shut")
     # (origin x, origin y, degrees, length): north, south, east, west
     sides = ((x0, y1, 0.0, x1 - x0), (x1, y0, 180.0, x1 - x0), (x1, y1, -90.0, y1 - y0), (x0, y0, 90.0, y1 - y0))
-    for ox, oy, deg, length in sides:
+    holes = breaches_for(b)
+    rooms = []
+    for k, (ox, oy, deg, length) in enumerate(sides):
         D.FRAME = (ox, oy, deg)
         D.facade(mats, mats[wall], 0, 1, 0, length, h, bay=340 if busy else 400, shops=shops, balconies=h >= 900, depth=1,
-                 exact=True, roof=False)
+                 exact=True, roof=False, breaches=[br[:6] + (ROOM_W, br[6], br[7]) for br in holes.get(k, [])])
+        P = frame(ox, oy, deg)
+        for br in holes.get(k, []):         # the room behind it, in this wall's frame, and its place in the world for core()
+            room(mats, br)
+            HOLES.append(P(br[0], 0, 0)[:2] + (br[1], br[2]))
+            ax, ay = P(br[0] - ROOM_W / 2, -INSET, 0)[:2]
+            bx, by = P(br[0] + ROOM_W / 2, -(INSET + ROOM_D), 0)[:2]
+            rooms.append((min(ax, bx), min(ay, by), max(ax, bx), max(ay, by), br[6], br[7]))
     D.FRAME = None
-    rect_box(mats, wall, (x0 + INSET, y0 + INSET, x1 - INSET, y1 - INSET), 0, h, label=b["name"])
+    core(mats, wall, b, rooms)
 
 
 def parapet(mats, r, h, ph):
@@ -539,8 +548,7 @@ def damage(mats, m):
         z = FX.uniform(230, max(260, h - 180))
         r = FX.uniform(70, 150)
         D.wall_stain(S["scorch"], x, y, z, nx, ny, r * 5.5, r * 5.5)
-        D.wall_stain(S["hole"], x, y, z, nx, ny, r * 2, r * 2)
-        SHELLS.append((x, y, nx, ny, z, r))
+        SHELLS.append((x, y, nx, ny, z, r))      # a scar, not a hole: the holes that go through are BREACHES (D65)
         D.wall_stain(S["run"], x, y, z - r * 2.2, nx, ny, r * 2.4, r * 3.4)
         D.rubble_pile(mats, x + nx * 90, y + ny * 90, r * 1.2, FX.randint(8, 14))
         D.ground_stain(S["soot"], x + nx * 150, y + ny * 150, r * 5, r * 5)
@@ -679,7 +687,7 @@ def wartime(mats, m):
                     continue
                 for f in range(floors_n):
                     r = FX.random()
-                    if r < 0.2:
+                    if r < 0.2 and not breached(px, py, 400 + f * (h - 400) / floors_n + 185):
                         floor_h = (h - 400) / floors_n
                         zc = 400 + f * floor_h + 90 + 95
                         mat = ply if r < 0.08 else sheet
@@ -1024,6 +1032,9 @@ def aftermath(mats, m, size):
                         if not inside(px + nx * 30, py + ny * 30):
                             gone.append((px, py, nx, ny, 400 + f * floor_h + 185))
     for px, py, nx, ny, zc in gone:
+        if breached(px, py, zc):
+            continue
+
         def w(a, z, out):
             return (px - ny * a + nx * out, py + nx * a + ny * out, z)
         D.box(mats["dark"], w(0, zc, -13), (2, 139, 192) if nx else (139, 2, 192))
@@ -1037,7 +1048,7 @@ def aftermath(mats, m, size):
         note("empty window")
 
     # 4. Brick showing where the render went: a red ring at every shell hole, bricks standing proud of its edge, bricks at its foot.
-    for x, y, nx, ny, z, r in SHELLS:
+    for x, y, nx, ny, z, r in ():           # D65: brick shows at the real holes now, as bricks
         a = D.wall_stain(S["brick"], x, y, z, nx, ny, r * 2.7, r * 2.7)
         a.get_component_by_class(unreal.DecalComponent).set_editor_property("sort_order", 1)
         a = D.wall_stain(S["hole"], x, y, z, nx, ny, r * 1.8, r * 1.8)
@@ -1646,7 +1657,7 @@ def detail(mats, m, size):
                 note("sandbagged window")
             floors_n = int((h - 400) // 300)
             for f in range(floors_n):
-                if RD.random() < 0.05:      # a blanket hung inside against the glass going, or the light showing
+                if RD.random() < 0.05 and not breached(px, py, 400 + f * (h - 400) / floors_n + 185):      # a blanket hung inside
                     zc = 400 + f * (h - 400) / floors_n + 185
                     D.box(RD.choice(blanket), (px - nx * 16, py - ny * 16, zc + 12), (130, 2, 160) if ny else (2, 130, 160))
                     note("blanket in a window")
@@ -1845,6 +1856,99 @@ def bag(x, y, row, yaw):
     return D.place(_MESH[RM.choice(BAGS3)], None, (x, y, 3.0 + row * 16.5), (0.5, 0.5, 0.5), yaw=yaw + RM.choice((0, 180)), roll=RM.uniform(-3, 3))
 
 
+RB = random.Random(1962)        # the D65 pass's own stream
+# Shell holes that go through the wall (D65): building, side (0 north, 1 south, 2 east, 3 west), how far along that
+# side's own run, radius. Each is centred on an upper window where the building has one. Not the tall building: people
+# go inside it.
+BREACHES = (
+    ("nw_block_e", 1, 0.30, 150), ("nw_block_e", 2, 0.55, 125),
+    ("se_block", 0, 0.25, 135), ("se_block", 3, 0.60, 120),
+    ("court_w_wing", 1, 0.50, 150), ("court_n_wing", 1, 0.40, 130),
+    ("sw_block_s", 2, 0.40, 140), ("sw_block_n", 0, 0.60, 85),
+)
+ROOM_W, ROOM_D = 400.0, 330.0   # the room behind a hole: along the wall, back from it
+HOLES = []                      # each hole's place in the world as (x, y, z, radius), noted by fronts()
+
+
+def breached(x, y, z):
+    """Is this point on a wall inside one of the holes? Nothing gets hung, boarded or painted there."""
+    return any(math.hypot(math.hypot(x - h[0], y - h[1]), z - h[2]) < h[3] * 1.25 for h in HOLES)
+
+
+def breaches_for(b):
+    """This building's holes: {side: [(x along the wall, z, radius, half, phase, phase, floor z0, floor z1)]}."""
+    out = {}
+    x0, y0, x1, y1 = b["rect_cm"]
+    h = b["height_cm"]
+    for name, side, frac, r in BREACHES:
+        if name != b["name"]:
+            continue
+        length = (x1 - x0) if side < 2 else (y1 - y0)
+        count = max(1, int(length // (340 if name in BUSY else 400)))
+        bay = length / count
+        i = min(count - 1, max(0, int(frac * count)))
+        xc = min(max((i + 0.5) * bay, INSET + ROOM_W / 2 + 20), length - INSET - ROOM_W / 2 - 20)
+        floors_n = int((h - 400) // 300)
+        if floors_n:
+            fh = (h - 400) / floors_n
+            z0, z1, zc = 400.0, 400.0 + fh, 400.0 + 90 + 95 + RB.uniform(-10, 35)
+        else:                       # one storey, taller than its shops: the hole is in the plain wall above them
+            z0, z1, zc = 400.0, float(h), (400.0 + h) / 2
+        out.setdefault(side, []).append((xc, zc, float(r), r * 1.15 + 70, RB.uniform(0, 6.283), RB.uniform(0, 6.283), z0, z1))
+    return out
+
+
+def core(mats, wall, b, rooms):
+    """The solid middle of a building, with a room left out of it behind each hole. rooms: (x0, y0, x1, y1, z0, z1)."""
+    x0, y0, x1, y1 = (b["rect_cm"][0] + INSET, b["rect_cm"][1] + INSET, b["rect_cm"][2] - INSET, b["rect_cm"][3] - INSET)
+    h = b["height_cm"]
+    if not rooms:
+        rect_box(mats, wall, (x0, y0, x1, y1), 0, h, label=b["name"])
+        return
+    zs = sorted({0.0, float(h)} | {r[4] for r in rooms} | {r[5] for r in rooms})
+    for za, zb in zip(zs, zs[1:]):
+        here = [r for r in rooms if r[4] <= za and r[5] >= zb]
+        xs = sorted({x0, x1} | {min(max(r[0], x0), x1) for r in here} | {min(max(r[2], x0), x1) for r in here})
+        ys = sorted({y0, y1} | {min(max(r[1], y0), y1) for r in here} | {min(max(r[3], y0), y1) for r in here})
+        for xa, xb in zip(xs, xs[1:]):
+            for ya, yb in zip(ys, ys[1:]):
+                mx, my = (xa + xb) / 2, (ya + yb) / 2
+                if xb - xa < 1 or yb - ya < 1 or any(r[0] < mx < r[2] and r[1] < my < r[3] for r in here):
+                    continue
+                rect_box(mats, wall, (xa, ya, xb, yb), za, zb, label=b["name"])
+
+
+def room(mats, br):
+    """What is behind a hole (D65), built in the wall's own frame (D.FRAME is set): a floor and a ceiling, plastered walls
+    gone dark, the returns that close the gap between the front and the core, and what was in the room when it was hit."""
+    xc, zc, r, half, p1, p2, z0, z1 = br
+    plaster = D.plain("M_RoomPlaster", (0.17, 0.16, 0.14), 0.9, 0.1)
+    sooty = D.plain("M_RoomSoot", (0.035, 0.032, 0.03), 0.95, 0.05)
+    back, xa, xb = -(INSET + ROOM_D), xc - ROOM_W / 2, xc + ROOM_W / 2
+    D.box(mats["pave"], (xc, (back - 40) / 2.0, z0 - 6), (ROOM_W, -back - 40, 16))                  # floor, out to the back of the front wall
+    D.box(sooty, (xc, (back - 40) / 2.0, z1 - 5), (ROOM_W, -back - 40, 10))                         # ceiling
+    D.box(plaster, (xc, back + 2, (z0 + z1) / 2.0), (ROOM_W, 4, z1 - z0))
+    for x in (xa + 2, xb - 2):
+        D.box(plaster, (x, (back - 40) / 2.0, (z0 + z1) / 2.0), (4, -back - 40, z1 - z0))
+    D.box(sooty, (xc, back + 5, z1 - (z1 - z0) * 0.22), (ROOM_W - 8, 2, (z1 - z0) * 0.44))           # smoke gathers under a ceiling
+    # what was in it
+    # yaws here are in the wall's frame: place() adds the frame's own turn
+    put(WL + "Bunk_01a", xc - ROOM_W * 0.2, back + 70, z=z0 + 2, yaw=90 + RB.uniform(-8, 8), kind="room")
+    put(WL + "cabbinate_Large_01a", xc + ROOM_W * 0.33, back + 50, z=z0 + 2, yaw=RB.uniform(-6, 6), roll=RB.choice((0, 0, 14)), kind="room")
+    put(WL + "Stool_01a", xc + RB.uniform(-60, 60), back + 190, z=z0 + 2, roll=90, s=0.75, kind="room")
+    cloth = unreal.load_asset(WL + RB.choice(("HangingCloth_06a", "HangingCloth_07a", "HangingCloth_03a")))
+    if cloth:
+        D.place(cloth, None, (xc + RB.choice((-1, 1)) * RB.uniform(120, 160), -70, z1 - 12), (1, 1, 1), yaw=RB.uniform(-20, 20))
+    put(ub("Ind_Con_Beams_Ceiling_Concrete_Rough_01"), xc + RB.uniform(-40, 40), back + 170, z=z0 + 4, yaw=RB.uniform(25, 60), pitch=RB.uniform(14, 24), kind="room")
+    for _ in range(14):         # the wall that came in, on the floor
+        put(RM.choice(CHUNKS + BITS + CINDER), xc + RB.uniform(-150, 150), RB.uniform(back + 150, -55), z=z0 + 2, s=RM.uniform(1.0, 2.4), pitch=RM.uniform(-15, 15), kind="room")
+    for _ in range(7):          # reinforcing bar bent out of the broken edge
+        a = RB.uniform(0, 6.283)
+        ex, ez = xc + math.cos(a) * r * 0.95, zc + math.sin(a) * r * 0.95
+        D.rod(mats["rust"], (ex, -22, ez), (ex - math.cos(a) * RB.uniform(15, 45), RB.uniform(8, 40), ez - RB.uniform(0, 45)), 1.6)
+    COUNT["breach"] = COUNT.get("breach", 0) + 1
+
+
 def sandbags(mats, m):
     """Sandbag walls at the checkpoint and the militia's post (D53): squashed spheres in burlap until there is a scanned
     one. Laid in courses, each bag turned a little, the wall four high. Visual only for now."""
@@ -1973,6 +2077,7 @@ def main():
     mats = D.materials(v2=True)
     D.plain = D.mottled            # every flat colour this script makes from here on is weathered (D58)
     D.rubble_pile = rubble         # and every rubble pile is scanned concrete, not boxes (D60)
+    mats["brick"] = D.plain("M_BrickRed5", (0.07, 0.036, 0.028), 0.9, 0.15)
 
     # The earth, everywhere but under the streets: the road is its own surface there, and a crater goes down through it.
     # Each piece runs 30 cm in under the road's edge, where the gutter is still above it.
