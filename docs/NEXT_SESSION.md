@@ -1,6 +1,6 @@
 # Where STRINGER stands, for the next session
 
-Written 2026-11-15 by stringer-spec at the end of a long session on `L_Block01`. Replace this file when it goes stale; the record is `docs/DECISIONS.md` (D52 to D65; D62 to D64 are the day 01 story, another session's) and the board.
+Written 2026-11-15 by stringer-spec at the end of a long session on `L_Block01`. Replace this file when it goes stale; the record is `docs/DECISIONS.md` (D52 to D66; D62 to D64 are the day 01 story, another session's) and the board.
 
 ## State
 
@@ -21,10 +21,11 @@ Written 2026-11-15 by stringer-spec at the end of a long session on `L_Block01`.
 | D60 | Real meshes from two CAGED packs for rubble, hedgehogs, tyres, sandbags, cans, the posts' kit, washing; flat cards cut |
 | D61 | Lumen on for the whole project (Knox: "Yes, turn it on"), and asked for in every scene capture so photographs match the finder |
 | D65 | Eight shell holes through upper-floor fronts, each with a wrecked room behind it |
+| D66 | The north-west block's blown corner made real: a hole in each face into one gutted room |
 
 ## What is still wrong, worst first
 
-1. **Wall damage is eight holes (D65).** They go through, with broken brick edges and a room behind each. Everything else on a wall is still a stain: no collapsed corners, no missing floors, no pocked render. `Scene_UnfinishedBuilding` (in `ue/Content`) has wall, pillar, beam and stair pieces at 4 m modules for a gutted building.
+1. **Wall damage is eight holes and one blown corner (D65, D66).** They go through, with broken brick edges and a room behind each. Everything else on a wall is still a stain: no missing floors, no fallen roofs, no pocked render. `Scene_UnfinishedBuilding` (in `ue/Content`) has wall, pillar, beam and stair pieces at 4 m modules for a gutted building.
 2. **The buildings are boxes.** One gutted building from the pack's pieces would be the next step.
 3. **Still built from plain shapes:** cars, buses, the tram, kiosks, stalls, shelters, phone boxes, lamps, the truck. No mesh for them is on disk. City Sample Vehicles is in Knox's Fab library; he downloads Fab items himself.
 4. **The ground is clean asphalt.** The references have mud, rubble fields and rubbish in depth.
@@ -35,7 +36,7 @@ Written 2026-11-15 by stringer-spec at the end of a long session on `L_Block01`.
 ## Not verified
 
 - No sound has been heard by anyone. Head turns, the photographer's shadow and the muzzle flash ran without errors and were never seen in a frame.
-- Frame time has only been read off bot runs while other sessions used the GPU: 17 to 25 ms a tick against a 33 ms budget. A perfaudit in Window B (06:00 to 07:00) is owed, and more so now that Lumen is on.
+- Frame time has only been read off bot runs: 20.5 to 21 ms a tick on a quiet GPU at D66, against a 33 ms budget. A perfaudit in Window B (06:00 to 07:00) is owed, and more so now that Lumen is on.
 - With Lumen on, the G0 street (`L_LookTest`) renders differently from when its frames were taken. Nothing there was rebuilt or re-captured. Anyone touching G0 must read `.claude/skills/stringer-gates` first.
 
 ## Rules that bit this session
@@ -48,6 +49,6 @@ Written 2026-11-15 by stringer-spec at the end of a long session on `L_Block01`.
 
 ## Good next moves
 
-1. Knox has the D65 hole frames; wait for his word on them before cutting more.
+1. Knox has the D65 and D66 frames; wait for his word on them before cutting more.
 2. Re-shoot the comparison page from the current level.
 3. Run the perfaudit with Lumen on.

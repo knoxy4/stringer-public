@@ -67,15 +67,19 @@ def fronts(mats, b, wall):
     for k, (ox, oy, deg, length) in enumerate(sides):
         D.FRAME = (ox, oy, deg)
         D.facade(mats, mats[wall], 0, 1, 0, length, h, bay=340 if busy else 400, shops=shops, balconies=h >= 900, depth=1,
-                 exact=True, roof=False, breaches=[br[:6] + (ROOM_W, br[6], br[7]) for br in holes.get(k, [])])
+                 exact=True, roof=False, breaches=[br[:6] + (br[8] if len(br) > 8 else ROOM_W, br[6], br[7]) for br in holes.get(k, [])])
         P = frame(ox, oy, deg)
         for br in holes.get(k, []):         # the room behind it, in this wall's frame, and its place in the world for core()
-            room(mats, br)
             HOLES.append(P(br[0], 0, 0)[:2] + (br[1], br[2]))
+            if len(br) > 8:                 # one of the blown corner's two holes: they share a room, built below
+                continue
+            room(mats, br)
             ax, ay = P(br[0] - ROOM_W / 2, -INSET, 0)[:2]
             bx, by = P(br[0] + ROOM_W / 2, -(INSET + ROOM_D), 0)[:2]
             rooms.append((min(ax, bx), min(ay, by), max(ax, bx), max(ay, by), br[6], br[7]))
     D.FRAME = None
+    if b["name"] == CORNER[0]:
+        rooms.append(corner_room(mats, b))
     core(mats, wall, b, rooms)
 
 
@@ -607,7 +611,10 @@ def damage(mats, m):
         if h < 700:
             continue
         hung = FX.random() < 0.15
-        a = put(YARD + "AC", x + nx * 2, y + ny * 2, z=FX.uniform(420, h - 190), yaw=out_yaw(nx, ny) + 180, roll=24 if hung else 0, kind="ac unit")      # the mesh hangs off its -X
+        zz = FX.uniform(420, h - 190)
+        if breached(x, y, zz + 30):
+            continue
+        a = put(YARD + "AC", x + nx * 2, y + ny * 2, z=zz, yaw=out_yaw(nx, ny) + 180, roll=24 if hung else 0, kind="ac unit")      # the mesh hangs off its -X
         if a:
             D.wall_stain(S["rust_run"], x, y, a.get_actor_location().z - 60, nx, ny, 60, 160)
     for x, y, nx, ny, b in wall_points(m, 9, margin=300):
@@ -627,7 +634,6 @@ def damage(mats, m):
     hx, hy = hit["rect_cm"][2], hit["rect_cm"][1]
     for nx, ny, dx, dy in ((1, 0, 0, 260), (0, -1, -300, 0)):
         D.wall_stain(S["scorch"], hx + dx, hy + dy, 520, nx, ny, 1100, 900)
-        D.wall_stain(S["hole"], hx + dx * 0.7, hy + dy * 0.7, 560, nx, ny, 420, 380)
         D.wall_stain(S["plume"], hx + dx, hy + dy, 780, nx, ny, 380, 300)
     for k in range(5):
         D.rubble_pile(mats, hx + FX.uniform(40, 300), hy - FX.uniform(40, 300), FX.uniform(110, 190), FX.randint(12, 18))
@@ -1867,6 +1873,7 @@ BREACHES = (
     ("sw_block_s", 2, 0.40, 140), ("sw_block_n", 0, 0.60, 85),
 )
 ROOM_W, ROOM_D = 400.0, 330.0   # the room behind a hole: along the wall, back from it
+CORNER = ("nw_block_e", 470.0, 190.0)   # the blown corner (D66): building, the corner room's side, each hole's radius
 HOLES = []                      # each hole's place in the world as (x, y, z, radius), noted by fronts()
 
 
@@ -1895,7 +1902,53 @@ def breaches_for(b):
         else:                       # one storey, taller than its shops: the hole is in the plain wall above them
             z0, z1, zc = 400.0, float(h), (400.0 + h) / 2
         out.setdefault(side, []).append((xc, zc, float(r), r * 1.15 + 70, RB.uniform(0, 6.283), RB.uniform(0, 6.283), z0, z1))
+    if b["name"] == CORNER[0]:      # its south-east corner: a hole in the east face and one in the south, into one room
+        side_cm, r = CORNER[1], CORNER[2]
+        for side, xc in ((2, (y1 - y0) - INSET - side_cm / 2), (1, INSET + side_cm / 2)):
+            out.setdefault(side, []).append((xc, (400.0 + h) / 2 + 10, r, r * 1.15 + 70, RC.uniform(0, 6.283), RC.uniform(0, 6.283), 400.0, float(h), side_cm))
     return out
+
+
+RC = random.Random(1966)        # the D66 pass's own stream
+
+
+def corner_room(mats, b):
+    """The room inside the blown corner (D66), in the world's own frame: gutted, its floor heaped with what came down,
+    open to the street on two sides. Returns its cavity for core()."""
+    x1, y0, h = b["rect_cm"][2], b["rect_cm"][1], float(b["height_cm"])
+    side = CORNER[1]
+    cx0, cy0, cx1, cy1, z0, z1 = x1 - INSET - side, y0 + INSET, x1 - INSET, y0 + INSET + side, 400.0, h
+    plaster = D.plain("M_RoomPlaster", (0.17, 0.16, 0.14), 0.9, 0.1)
+    sooty = D.plain("M_RoomSoot", (0.035, 0.032, 0.03), 0.95, 0.05)
+    fx0, fy0, fx1, fy1 = cx0, y0 + 40, x1 - 40, cy1        # out to the back of both front walls
+    D.box(mats["pave"], ((fx0 + fx1) / 2, (fy0 + fy1) / 2, z0 - 6), (fx1 - fx0, fy1 - fy0, 16))
+    D.box(sooty, ((fx0 + fx1) / 2, (fy0 + fy1) / 2, z1 - 5), (fx1 - fx0, fy1 - fy0, 10))
+    D.box(plaster, (cx0 + 2, (fy0 + fy1) / 2, (z0 + z1) / 2), (4, fy1 - fy0, z1 - z0))
+    D.box(plaster, ((fx0 + fx1) / 2, cy1 - 2, (z0 + z1) / 2), (fx1 - fx0, 4, z1 - z0))
+    D.box(sooty, (cx0 + 5, (fy0 + fy1) / 2, z1 - (z1 - z0) * 0.25), (2, fy1 - fy0 - 8, (z1 - z0) * 0.5))
+    D.box(sooty, ((fx0 + fx1) / 2, cy1 - 5, z1 - (z1 - z0) * 0.25), (fx1 - fx0 - 8, 2, (z1 - z0) * 0.5))
+    # a doorway in the back wall, dark, its door hanging; what the room had; what came down on it
+    D.box(sooty, (cx0 + 5, cy1 - 130, z0 + 105), (3, 92, 210))
+    D.box(mats["old"], (cx0 + 24, cy1 - 176, z0 + 103), (4, 88, 200), yaw=-28, roll=5)
+    put(WL + "Bunk_01a", cx0 + 110, cy0 + 150, z=z0 + 2, yaw=RC.uniform(-10, 10), roll=10, kind="room")
+    put(WL + "cabbinate_Large_01a", cx0 + 160, cy1 - 45, z=z0 + 2, yaw=90 + RC.uniform(-8, 8), kind="room")
+    put(WL + "Stool_01a", cx0 + 250, cy1 - 150, z=z0 + 2, roll=90, s=0.75, kind="room")
+    put(ub(RC.choice(("Ind_Rub_Pile_Concrete_M_01", "Ind_Rub_Pile_Concrete_M_05"))), cx1 - 150, cy0 + 150, z=z0 + 2, s=0.9, kind="room")
+    for k in range(3):
+        put(ub("Ind_Con_Beams_Ceiling_Concrete_Rough_01"), cx1 - 120 - k * 110 + RC.uniform(-30, 30), cy0 + 130 + k * 70 + RC.uniform(-30, 30), z=z0 + 4,
+            yaw=RC.uniform(0, 180), pitch=RC.uniform(12, 30), kind="room")
+    for _ in range(34):
+        put(RM.choice(CHUNKS + BITS + CINDER), RC.uniform(cx0 + 60, fx1 - 20), RC.uniform(fy0 + 20, cy1 - 60), z=z0 + 2, s=RM.uniform(1.0, 2.8),
+            pitch=RM.uniform(-15, 15), kind="room")
+    for name, x, y in (("HangingCloth_06a", cx1 - 60, cy1 - 40), ("HangingCloth_03a", cx0 + 60, cy0 - 20)):
+        cloth = unreal.load_asset(WL + name)
+        if cloth:
+            D.place(cloth, None, (x, y, z1 - 12), (1, 1, 1), yaw=RC.uniform(0, 360))
+    for _ in range(9):          # bar hanging out of the ceiling where the slab let go
+        x, y = RC.uniform(cx0 + 150, fx1 - 30), RC.uniform(fy0 + 30, cy1 - 150)
+        D.rod(mats["rust"], (x, y, z1 - 8), (x + RC.uniform(-35, 35), y + RC.uniform(-35, 35), z1 - RC.uniform(40, 130)), 1.6)
+    COUNT["blown corner room"] = 1
+    return (cx0, cy0, cx1, cy1, z0, z1)
 
 
 def core(mats, wall, b, rooms):
