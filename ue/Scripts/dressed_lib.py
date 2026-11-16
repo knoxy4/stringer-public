@@ -227,6 +227,77 @@ def mottled(name, rgb, rough, spec, skinned=False):
     return m
 
 
+def road_material(name="M_RoadDirt2"):
+    """The block's road surface (D68): asphalt with dirt in it, so it reads from where a person stands. A stain decal
+    seen at a glancing angle all but vanishes (D67); a change in the surface's own colour, roughness and bumps does not.
+    Mud lies where water runs, which on a crowned road is the gutters and the dips (low P.z), and in patches; pale dust
+    lies over the drier crown; the lowest of the mud is wet. Laid on from above: the road faces up."""
+    path = f"{DIR}/{name}"
+    if EAL.does_asset_exist(path):
+        return EAL.load_asset(path)
+    m = tools.create_asset(name, DIR, unreal.Material, unreal.MaterialFactoryNew())
+    if not m:
+        raise RuntimeError("could not make " + path)
+    m.set_editor_property("tangent_space_normal", False)
+    f1, f2, f3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT2, unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    pos = expr(m, unreal.MaterialExpressionWorldPosition, -2200, 0)
+    nor = expr(m, unreal.MaterialExpressionVertexNormalWS, -2200, 150)
+    p2d = unreal.MaterialExpressionTextureSampleParameter2D
+
+    def uv(scale, y):
+        return custom(m, -1900, y, f"return P.xy / {scale:.1f};", f2, [("P", pos)])
+
+    def three(name_, scale, y):
+        b, n, o = tex(name_)
+        orm = (unreal.MaterialSamplerType.SAMPLERTYPE_MASKS
+               if o.get_editor_property("compression_settings") == unreal.TextureCompressionSettings.TC_MASKS
+               else unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+        u = uv(scale, y)
+        out = []
+        for k, (t, st) in enumerate(((b, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR), (n, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL), (o, orm))):
+            s = expr(m, p2d, -1500, y + k * 220, parameter_name=f"{name_}{k}", texture=t, sampler_type=st)
+            MEL.connect_material_expressions(u, "", s, "UVs")
+            out.append(s)
+        return out
+
+    a = three("asphalt", SIZE2["asphalt"], -900)
+    d = three("dirt", SIZE2["dirt"], -200)
+    grime = tex("old")[0]
+    g = []
+    for k, scale in enumerate((1370.0, 3910.0)):
+        s = expr(m, p2d, -1500, 600 + k * 220, parameter_name=f"G{k + 1}", texture=grime, sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+        MEL.connect_material_expressions(uv(scale, 600 + k * 220), "", s, "UVs")
+        g.append(s)
+    fns = NOISE3.split("Fn fn;")[0] + "Fn fn;"
+    mask = custom(m, -1000, 900, fns +
+                  "float g = saturate((9.0 - P.z) / 4.0);"                        # gutters and dips: the crown is 8 to 16 cm up
+                  "float big = fn.fbm(P / 700.0); float fine = fn.fbm(P / 35.0 + 11.0);"
+                  "float mud = saturate((g * 0.9 + saturate((big - 0.5) * 3.0) * 0.7 + (fine - 0.5) * 0.7 - 0.3) * 3.0);"
+                  "float dust = saturate((fn.fbm(P / 1100.0 + 23.0) - 0.4) * 2.5) * (1.0 - mud) * saturate(0.7 + (fine - 0.5) * 1.5);"
+                  "float wet = saturate((g - 0.45) * 2.5) * saturate((fine - 0.3) * 3.0) * mud;"
+                  "return float3(mud, dust, wet);", f3, [("P", pos)])
+    base = custom(m, -600, -700,
+                  "float ga = dot(G1.rgb, float3(.33,.33,.33)); float gb = dot(G2.rgb, float3(.33,.33,.33));"
+                  "float k = lerp(0.6, 1.3, saturate((ga - 0.12) * 2.4)) * lerp(0.72, 1.18, saturate((gb - 0.12) * 2.4));"
+                  "float3 asph = A.rgb * k * 0.74 * 1.1;"
+                  "float3 dirt = D.rgb * 1.25 * lerp(0.85, 1.1, saturate((ga - 0.12) * 2.4));"
+                  "float3 c = lerp(asph, dirt * float3(0.8, 0.68, 0.5) * lerp(1.0, 0.45, M.z), M.x);"
+                  "float l = dot(dirt, float3(.33,.33,.33)); float3 dust = lerp(float3(l, l, l), dirt, 0.5) * 2.2;"
+                  "return lerp(c, dust, M.y * 0.75);", f3, [("A", a[0]), ("D", d[0]), ("G1", g[0]), ("G2", g[1]), ("M", mask)])
+    rough = custom(m, -600, 300, "float r = lerp(A.g, D.g, M.x); r = lerp(r, 0.12, M.z); return lerp(r, 0.97, M.y * 0.7);", f1, [("A", a[2]), ("D", d[2]), ("M", mask)])
+    occl = custom(m, -600, 450, "return lerp(A.r, D.r, M.x);", f1, [("A", a[2]), ("D", d[2]), ("M", mask)])
+    # The scans' bumps tilt the mesh's own normal, so the crown and the crater walls keep their shading.
+    bump = custom(m, -600, 0, "float3 t = lerp(A, D, M.x); t.xy *= lerp(1.0, 0.4, M.z); return normalize(N + float3(t.x, t.y, 0));", f3,
+                  [("A", a[1]), ("D", d[1]), ("M", mask), ("N", nor)])
+    MEL.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(bump, "", unreal.MaterialProperty.MP_NORMAL)
+    MEL.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(occl, "", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+    return m
+
+
 def plain(name, rgb, rough, spec, skinned=False):
     path = f"{DIR}/{name}"
     if EAL.does_asset_exist(path):

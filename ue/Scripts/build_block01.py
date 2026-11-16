@@ -1321,7 +1321,7 @@ def road(mats, m, size):
     ROAD.set_actor_label("road")
     ROAD.set_editor_property("rects", rects)
     ROAD.set_editor_property("craters", [unreal.Vector(x, y, r) for x, y, r in CRATERS])
-    ROAD.set_editor_property("surface", mats["asphalt"])
+    ROAD.set_editor_property("surface", D.road_material())       # asphalt with the dirt in it (D68)
     ROAD.set_editor_property("earth", mats["dirt"])
     mk = next(s for s in m["streets"] if s["name"] == "market_rd")["rect_cm"]
     ROAD.set_editor_property("banks", [unreal.Vector4(mk[0], y - 230, mk[2], y + 230) for y in BANKS_Y(size)])
