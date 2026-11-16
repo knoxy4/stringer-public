@@ -399,6 +399,10 @@ STAINS = {      # name: (wall, flip, strength, tint)
     "pock": (2, 0, 6.0, (0.03, 0.028, 0.025)),            # a bullet strike: chipped render
     "brick": (2, 0, 0.9, (0.085, 0.04, 0.028)),
     "paint": (3, 0, 1.2, (0.62, 0.60, 0.52)),             # road paint: the whole rectangle, worn through by the noise
+    "dust": (0, 0, 0.6, (0.20, 0.175, 0.14)),             # pale dust lying on the road (D67)
+    "silt": (0, 0, 0.85, (0.14, 0.125, 0.10)),             # what the rain leaves in a gutter
+    "mud": (0, 0, 0.95, (0.085, 0.065, 0.045)),
+    "brickdust": (0, 0, 0.75, (0.15, 0.065, 0.045)),       # under a wall that was hit
     "base": (0, 0, 0.9, (0.10, 0.095, 0.085)),            # the road's pale base showing where the top course has gone           # brick showing where a shell took the render off
 }
 

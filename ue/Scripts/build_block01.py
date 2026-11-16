@@ -2002,6 +2002,92 @@ def room(mats, br):
     COUNT["breach"] = COUNT.get("breach", 0) + 1
 
 
+RD7 = random.Random(1967)       # the D67 pass's own stream
+
+
+def ground(mats, m):
+    """Dirt on the ground (D67). The road was dark and clean between its stains; a street nobody sweeps is pale with dust,
+    silted along its gutters, tracked with mud, and red with brick under every wall that was hit. Decals and things small
+    enough to step on: nothing here is in the sim."""
+    S = D.stains()
+    streets = [s["rect_cm"] for s in m["streets"]]
+    yards = [c["rect_cm"] for c in m.get("courtyards", [])]
+    area = [(r[2] - r[0]) * (r[3] - r[1]) for r in streets + yards]
+    n = {}
+
+    def note(kind, k=1):
+        n[kind] = n.get(kind, 0) + k
+
+    def on_street():
+        x0, y0, x1, y1 = RD7.choices(streets + yards, weights=area)[0]
+        return RD7.uniform(x0 + 60, x1 - 60), RD7.uniform(y0 + 60, y1 - 60)
+
+    # Silt along both gutters of every street, in runs, and mud where it lies thickest.
+    for x0, y0, x1, y1 in streets:
+        along_x = (x1 - x0) > (y1 - y0)
+        length = (x1 - x0) if along_x else (y1 - y0)
+        for edge in (0, 1):
+            t = RD7.uniform(0, 300)
+            while t < length:
+                run = RD7.uniform(350, 1100)
+                off = RD7.uniform(40, 130)
+                w = RD7.uniform(110, 260)
+                if along_x:
+                    x, y = x0 + t + run / 2, (y0 + off) if edge == 0 else (y1 - off)
+                else:
+                    x, y = (x0 + off) if edge == 0 else (x1 - off), y0 + t + run / 2
+                if RD7.random() < 0.85:
+                    D.ground_stain(S[RD7.choice(("silt", "silt", "dust", "mud"))], x, y, w, run, 0.0 if along_x else 90.0)
+                    note("gutter silt")
+                if RD7.random() < 0.3:      # and the grit that washes down with it
+                    for _ in range(RD7.randint(4, 9)):
+                        put(RD7.choice(BITS), x + RD7.uniform(-run / 3, run / 3) * (1 if along_x else 0.15), y + RD7.uniform(-run / 3, run / 3) * (0.15 if along_x else 1),
+                            s=RD7.uniform(0.25, 0.6), pitch=RD7.uniform(-20, 20), kind="road stone")
+                t += run * RD7.uniform(0.8, 1.5)
+    # Dust over the road in wide pale washes, and at the feet of the walls.
+    for _ in range(120):
+        x, y = on_street()
+        D.ground_stain(S["dust"], x, y, RD7.uniform(280, 800), RD7.uniform(300, 1000), RD7.uniform(0, 180))
+        note("dust wash")
+    for x, y, nx, ny in wall_spots(m, 60, 30, 300, margin=60):
+        D.ground_stain(S[RD7.choice(("dust", "dust", "silt"))], x, y, RD7.uniform(200, 500), RD7.uniform(300, 900), math.degrees(math.atan2(ny, nx)) + 90)
+        note("dust wash")
+    # Mud tracked down the streets by what still drives: two lines a wheelbase apart, wandering a little.
+    for x0, y0, x1, y1 in streets:
+        along_x = (x1 - x0) > (y1 - y0)
+        for _ in range(12 if (x1 - x0) * (y1 - y0) > 3e7 else 5):
+            run = RD7.uniform(700, 2200)
+            c = RD7.uniform((y0 if along_x else x0) + 350, (y1 if along_x else x1) - 350)
+            t = RD7.uniform((x0 if along_x else y0) + run / 2, (x1 if along_x else y1) - run / 2)
+            skew = RD7.uniform(-5, 5)
+            for side in (-78, 78):
+                x, y = (t, c + side) if along_x else (c + side, t)
+                D.ground_stain(S["mud"], x, y, RD7.uniform(45, 70), run, (0.0 if along_x else 90.0) + skew)
+            note("mud track")
+    # Brick dust and broken brick under every wall that was hit: the holes that go through, the scars, the blown corner.
+    hits = [(x, y, nx, ny, r) for x, y, nx, ny, z, r in SHELLS]
+    for hx, hy, hz, hr in HOLES:
+        for b in m["buildings"]:
+            x0, y0, x1, y1 = b["rect_cm"]
+            if x0 - 1 <= hx <= x1 + 1 and y0 - 1 <= hy <= y1 + 1:
+                nx, ny = (0, 1) if abs(hy - y1) < 1 else (0, -1) if abs(hy - y0) < 1 else (1, 0) if abs(hx - x1) < 1 else (-1, 0)
+                hits.append((hx, hy, nx, ny, hr * 1.5))
+                break
+    for x, y, nx, ny, r in hits:
+        reach = r * 3.2
+        D.ground_stain(S["brickdust"], x + nx * reach * 0.55, y + ny * reach * 0.55, reach * 1.5, reach * 1.3, math.degrees(math.atan2(ny, nx)) + 90)
+        note("brick dust")
+        for _ in range(int(6 + r / 9)):         # thrown out across the pavement and into the road, thinning with distance
+            d, a = reach * 1.6 * RD7.random() ** 1.6 + 50, RD7.uniform(-reach * 0.9, reach * 0.9)
+            put(RD7.choice(BITS + BITS + CINDER), x + nx * d - ny * a, y + ny * d + nx * a, s=RD7.uniform(0.5, 1.4), pitch=RD7.uniform(-20, 20), kind="thrown brick")
+    # Stones and small broken concrete lying out on the road in loose patches, where nothing has driven for a while.
+    for _ in range(60):
+        x, y = on_street()
+        for _ in range(RD7.randint(5, 12)):
+            put(RD7.choice(BITS), x + RD7.gauss(0, 110), y + RD7.gauss(0, 110), s=RD7.uniform(0.35, 1.0), pitch=RD7.uniform(-20, 20), kind="road stone")
+    G.log("ground: " + ", ".join(f"{v} {k}" for k, v in sorted(n.items())))
+
+
 def sandbags(mats, m):
     """Sandbag walls at the checkpoint and the militia's post (D53): squashed spheres in burlap until there is a scanned
     one. Laid in courses, each bag turned a little, the wall four high. Visual only for now."""
@@ -2162,6 +2248,7 @@ def main():
     aftermath(mats, m, size)
     relief(mats, m, size)
     detail(mats, m, size)
+    ground(mats, m)
     settle(m)
     for name, p in m.get("zones", {}).items():
         tp = G.eas.spawn_actor_from_class(unreal.TargetPoint, unreal.Vector(p[0], p[1], 0))
