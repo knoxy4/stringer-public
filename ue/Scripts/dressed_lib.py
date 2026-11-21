@@ -196,6 +196,417 @@ def world_material2():
     return m
 
 
+# Displaced surfaces (D69), ported from Fat Cap's recipe (its tools\surface_pass.py, M_FC_SurfTri). Needs Nanite, which
+# D69 turned on. Only the block uses it: build_block01 sets DISP, and box() then gives an axis-aligned engine cube with
+# one of these surfaces the Nanite cube and an MI3_*. Tilted and thin boxes, and everything else, stay as they were.
+# name: (Megascans height map, or a 2K Fab JPG under HEIGHT_SRC; magnitude cm; centre; hex rotation, None = no hex).
+# Magnitude and centre come from each map's 2nd/98th percentile (the scans use only part of 0..1). Walls displace inward
+# only (centre at the map's top), so faces stay where they were built and stains still land on them.
+DISP_SURF = {
+    "rough": ("Rough_Concrete_Wall_ugtmdgvew/High/ugtmdgvew_tier_1/Textures/T_ugtmdgvew_4K_H", 3.0, 0.72, 0.0),   # 0.48..0.72; board grain stays upright
+    "paint": ("Painted_Concrete_Wall_ugkkedvlw_2K_Displacement.jpg", 2.0, 1.0, 1.0),                            # 0.73..0.99
+    "block": ("Concrete_Block_Wall_ugsifevlw/High/ugsifevlw_tier_1/Textures/T_ugsifevlw_4K_H", 9.6, 0.97, None),  # 0.71..0.96: mortar about 2.5 cm
+    "cinder": ("Cinder_Blocks_Wall_tbzqcdsr_2K_Displacement.jpg", 9.0, 0.76, None),                              # 0.49..0.76: mortar about 2.4 cm
+    "old": ("Old_Concrete_rm4kshp0/High/rm4kshp0_tier_1/Textures/T_rm4kshp0_4K_H", 2.0, 0.75, 1.0),             # 0.26..0.75
+    "asphalt": ("Cracked_Asphalt_vi4hcfo/High/vi4hcfo_tier_1/Textures/T_vi4hcfo_4K_H", 3.0, 0.63, 1.0),         # 0.35..0.63: cracks about 1 cm
+    "gravel": ("Gravel_Ground_vi0maebg/High/vi0maebg_tier_1/Textures/T_vi0maebg_4K_H", 4.0, 0.62, 1.0),         # 0.30..0.73
+    "dirt": ("Dirt_Ground_xdhhdgq/High/xdhhdgq_tier_1/Textures/T_xdhhdgq_4K_H", 5.0, 0.70, 1.0),                # 0.40..0.71
+}
+HEIGHT_DIR = DIR + "/Height"
+HEIGHT_SRC = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Content", "World", "Dressed", "Height", "src"))
+NCUBE_PATH = DIR + "/SM_Cube_Nanite"
+DISP = None             # {MI2 path: MI3}; None leaves box() exactly as it was (the G0 street)
+DISP_MIN_CM = 8.0       # thinner boxes keep M_WorldTri: inward relief from both faces would meet in the middle
+DISP_EPS = 1.0 / 1024.0  # two texels of a 2K height map (the 4K ones are capped to 2K)
+
+# The surface is chosen per face from the vertex normal, with M_WorldTri's projections (right way up, reading left to
+# right from outside), so a displaced box and an undisplaced neighbour on the same face line up.
+DUV = """float3 a = abs(N);
+if (a.z >= max(a.x, a.y)) return P.xy / S;
+if (a.x >= a.y) return float2(-P.y * (N.x < 0 ? -1.0 : 1.0), -P.z) / S;
+return float2(P.x * (N.y < 0 ? -1.0 : 1.0), -P.z) / S;"""
+# Shading normal in world space from the same height the geometry moves by (three taps), so light and relief agree; the
+# scanned normal map's xy adds detail on top. U and V are the world directions of this face's u and v.
+DNRM = """float3 n = normalize(VN);
+float3 a = abs(n);
+float3 U = float3(1, 0, 0);
+float3 V = float3(0, 1, 0);
+if (a.z < max(a.x, a.y)) {
+    U = (a.x >= a.y) ? float3(0, n.x < 0 ? 1.0 : -1.0, 0) : float3(n.y < 0 ? -1.0 : 1.0, 0, 0);
+    V = float3(0, 0, -1);
+}
+float k = Strength * DispCm / (Eps * TileCm);
+float3 hn = normalize(n - GS.x * k * U - GS.y * k * V);
+return normalize(hn + Detail * (DS.x * U + DS.y * V));"""
+# Nanite displaces in the mesh's local space, so depth is multiplied by the box's scale along the face normal: divide it
+# back out (the cube is BaseCm across). Within EdgeCm of a face's edge the relief fades to the surface, so the faces of a
+# hard-edged cube don't pull apart at its corners. DispCentre must equal the instance's displacement centre.
+DDSP = """float3 n = normalize(VN);
+float3 a = abs(n);
+float3 r = abs(WP - OP);
+float3 hb = Bounds * 0.5;
+float s;
+float2 e;
+if (a.z >= max(a.x, a.y)) { s = Bounds.z; e = hb.xy - r.xy; }
+else if (a.x >= a.y) { s = Bounds.x; e = hb.yz - r.yz; }
+else { s = Bounds.y; e = hb.xz - r.xz; }
+s = max(s / BaseCm, 0.001);
+float h = lerp(DispCentre, H, saturate(min(e.x, e.y) / EdgeCm));
+return DispCentre + (h - DispCentre) / s;"""
+# Hex stochastic tiling (Mikkelsen / Heitz-Neyret): three cells a pixel, each offset and optionally turned.
+DHEXUV = """float2 st = UV * HexScale * 3.46410162;
+float2x2 g2s = float2x2(1.0, 0.0, -0.57735027, 1.15470054);
+float2 sk = mul(g2s, st);
+float2 b = floor(sk);
+float3 t = float3(frac(sk), 0);
+t.z = 1.0 - t.x - t.y;
+float s = step(0.0, -t.z);
+float s2 = 2.0 * s - 1.0;
+W = float3(-t.z * s2, s - t.y * s2, s - t.x * s2);
+float2 v[3] = { b + float2(s, s), b + float2(s, 1.0 - s), b + float2(1.0 - s, s) };
+float2 uvs[3];
+float2 rs[3];
+for (int i = 0; i < 3; i++) {
+    float3 h = frac(sin(float3(dot(v[i], float2(127.1, 311.7)), dot(v[i], float2(269.5, 183.3)), dot(v[i], float2(419.2, 371.9)))) * 43758.5453);
+    float a = (h.z - 0.5) * 6.2831853 * RotAmt;
+    float2 cs = float2(cos(a), sin(a));
+    rs[i] = cs;
+    uvs[i] = float2(cs.x * UV.x - cs.y * UV.y, cs.y * UV.x + cs.x * UV.y) + h.xy * 8.0;
+}
+UV2 = uvs[1]; UV3 = uvs[2]; R1 = rs[0]; R2 = rs[1]; R3 = rs[2];
+return uvs[0];"""
+# The three cells blended, sharpened and leaning to the higher height (cracks and stones win, not a mushy average);
+# gradients and normal xy come back from each cell's turned frame into the face's.
+DHEXBLEND = """float3 h = float3(H1, H2, H3);
+float3 w = W * lerp(1.0.xxx, h + 0.05, HeightBias);
+w = pow(max(w, 1e-5), Sharp);
+w /= (w.x + w.y + w.z);
+float2 g1 = float2(HU1 - H1, HV1 - H1);
+float2 g2 = float2(HU2 - H2, HV2 - H2);
+float2 g3 = float2(HU3 - H3, HV3 - H3);
+g1 = float2(R1.x * g1.x + R1.y * g1.y, -R1.y * g1.x + R1.x * g1.y);
+g2 = float2(R2.x * g2.x + R2.y * g2.y, -R2.y * g2.x + R2.x * g2.y);
+g3 = float2(R3.x * g3.x + R3.y * g3.y, -R3.y * g3.x + R3.x * g3.y);
+G = g1 * w.x + g2 * w.y + g3 * w.z;
+Col = C1 * w.x + C2 * w.y + C3 * w.z;
+Msk = M1 * w.x + M2 * w.y + M3 * w.z;
+float2 n1 = float2(R1.x * N1.x + R1.y * N1.y, -R1.y * N1.x + R1.x * N1.y);
+float2 n2 = float2(R2.x * N2.x + R2.y * N2.y, -R2.y * N2.x + R2.x * N2.y);
+float2 n3 = float2(R3.x * N3.x + R3.y * N3.y, -R3.y * N3.x + R3.x * N3.y);
+NT = n1 * w.x + n2 * w.y + n3 * w.z;
+return dot(h, w);"""
+
+
+def _link(a, ao, b, bi):
+    if not MEL.connect_material_expressions(a, ao, b, bi):
+        raise RuntimeError(f"could not link {a.get_name()}.{ao} -> {b.get_name()}.{bi}")
+
+
+def _custom(m, x, y, code, out, inputs, desc, outputs=()):
+    """custom(), but inputs are named first and wired by the caller (some come from extra outputs)."""
+    c = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, x, y)
+    c.set_editor_property("code", code)
+    c.set_editor_property("output_type", out)
+    c.set_editor_property("description", desc)
+    rows = []
+    for name in inputs:
+        i = unreal.CustomInput()
+        i.set_editor_property("input_name", name)
+        rows.append(i)
+    c.set_editor_property("inputs", rows)
+    if outputs:
+        outs = []
+        for name, t in outputs:
+            o = unreal.CustomOutput()
+            o.set_editor_property("output_name", name)
+            o.set_editor_property("output_type", t)
+            outs.append(o)
+        c.set_editor_property("additional_outputs", outs)
+    return c
+
+
+def _scaling(mag, centre):
+    s = unreal.DisplacementScaling()
+    s.set_editor_property("magnitude", mag)
+    s.set_editor_property("center", centre)
+    return s
+
+
+def height_tex(name):
+    """The surface's height map as linear grayscale, at most 2K. Megascans ship them as TC_ALPHA; the Nanite
+    displacement input needs SAMPLERTYPE_LINEAR_GRAYSCALE on TC_GRAYSCALE (anything else: "Error on property
+    Displacement" and the checker). Two scans have no height map on disk and come from Fab's 2K JPGs."""
+    src = DISP_SURF[name][0]
+    if src.endswith(".jpg"):
+        path = f"{HEIGHT_DIR}/T_{name}_H"
+        t = EAL.load_asset(path) if EAL.does_asset_exist(path) else None
+        if t is None:
+            task = unreal.AssetImportTask()
+            for k, v in (("filename", os.path.join(HEIGHT_SRC, src)), ("destination_path", HEIGHT_DIR),
+                         ("destination_name", f"T_{name}_H"), ("automated", True), ("save", False), ("replace_existing", True)):
+                task.set_editor_property(k, v)
+            tools.import_asset_tasks([task])
+            t = EAL.load_asset(path)
+    else:
+        t = unreal.load_asset(MS + "Surfaces/" + src)
+    if t is None:
+        raise RuntimeError(f"no height map for {name}: {src}")
+    if (t.get_editor_property("compression_settings") != unreal.TextureCompressionSettings.TC_GRAYSCALE
+            or t.get_editor_property("srgb") or t.get_editor_property("max_texture_size") != 2048):
+        t.set_editor_property("srgb", False)
+        t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_GRAYSCALE)
+        t.set_editor_property("max_texture_size", 2048)
+        EAL.save_loaded_asset(t, False)
+    return t
+
+
+_NCUBE = []
+
+
+# Nanite meshes on the block whose Megascans materials lack the Nanite usage: in a game nothing can set it, so they drew
+# the default material once Nanite was on (D69).
+NANITE_MATS = ("/Game/Fab/Megascans/3D/Military_Trenches_Sheet_Metal_Corrugated_01_yd0lchcga/Raw/SM_yd0lchcga_tier_0/Materials/MI_yd0lchcga",
+               "/Game/Fab/Megascans/3D/Electrical_Boxes_vgyiedcaw/Raw/vgyiedcaw_tier_0/Materials/MI_vgyiedcaw")
+
+
+def nanite_usage(m):
+    base = m.get_base_material()
+    if not MEL.has_material_usage(base, unreal.MaterialUsage.MATUSAGE_NANITE):
+        MEL.set_base_material_usage(base, unreal.MaterialUsage.MATUSAGE_NANITE, True)
+        MEL.recompile_material(base)
+        EAL.save_loaded_asset(base)
+
+
+def nanite_cube():
+    if _NCUBE:
+        return _NCUBE[0]
+    if not EAL.does_asset_exist(NCUBE_PATH):
+        EAL.duplicate_asset("/Engine/BasicShapes/Cube", NCUBE_PATH)
+    m = EAL.load_asset(NCUBE_PATH)
+    ns = m.get_editor_property("nanite_settings")
+    if not ns.get_editor_property("enabled"):
+        ns.set_editor_property("enabled", True)
+        m.set_editor_property("nanite_settings", ns)
+        EAL.save_loaded_asset(m, False)
+    _NCUBE.append(m)
+    return m
+
+
+def world_material_disp():
+    """M_WorldDisp: M_WorldTri's surfaces with real relief (D69). Rebuilt in place on every run, so the MI3_* and the level
+    keep pointing at it. Every texture read is an engine sampler on the shared wrap sampler; Custom nodes only do the
+    maths (Nanite's derivatives work for engine samplers, not for reads inside Custom HLSL)."""
+    path = DIR + "/M_WorldDisp"
+    m = EAL.load_asset(path) if EAL.does_asset_exist(path) else tools.create_asset("M_WorldDisp", DIR, unreal.Material, unreal.MaterialFactoryNew())
+    if not m:
+        raise RuntimeError("could not make " + path)
+    MEL.delete_all_material_expressions(m)
+    st = unreal.MaterialSamplerType
+    F1, F2, F3 = (unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT2,
+                  unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    wp = expr(m, unreal.MaterialExpressionWorldPosition, -3200, 0)
+    vn = expr(m, unreal.MaterialExpressionVertexNormalWS, -3200, 200)
+    op = expr(m, unreal.MaterialExpressionObjectPositionWS, -3200, 400)
+    bounds = expr(m, unreal.MaterialExpressionObjectBounds, -3200, 600)
+
+    def sp(name, v, x, y):
+        return expr(m, unreal.MaterialExpressionScalarParameter, x, y, parameter_name=name, default_value=v)
+    size = sp("Size", 220.0, -3200, 800)
+    tint = sp("Tint", 1.0, -600, -700)
+    disp = sp("DispCm", 3.0, -600, 1500)
+    dcen = sp("DispCentre", 1.0, -600, 1560)
+    stren = sp("NormalStrength", 1.0, -600, 1620)
+    basecm = sp("BaseCm", 100.0, -600, 1680)
+    edgecm = sp("EdgeCm", 4.0, -600, 1740)
+    detail = sp("DetailNormal", 0.7, -600, 1800)
+    hexscale = sp("HexScale", 1.0, -2400, 2600)
+    rotamt = sp("HexRotation", 1.0, -2400, 2660)
+    sharp = sp("HexSharpness", 4.0, -1000, 2700)
+    hbias = sp("HexHeightBias", 0.6, -1000, 2760)
+    eps = expr(m, unreal.MaterialExpressionConstant, -600, 1860, r=DISP_EPS)
+
+    uv = _custom(m, -2800, 0, DUV, F2, ["P", "N", "S"], "FaceUV")
+    for src, pin in ((wp, "P"), (vn, "N"), (size, "S")):
+        _link(src, "", uv, pin)
+    b, n, o = tex("rough")
+    h_default = height_tex("rough")
+
+    def sample(name, texture, stype, x, y, uvs, uvs_out=""):
+        s = expr(m, unreal.MaterialExpressionTextureSampleParameter2D, x, y, parameter_name=name, texture=texture, sampler_type=stype)
+        s.set_editor_property("sampler_source", unreal.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS)
+        _link(uvs, uvs_out, s, "UVs")
+        return s
+
+    def offset(uvs, du, dv, x, y):
+        a = expr(m, unreal.MaterialExpressionAdd, x, y)
+        c = expr(m, unreal.MaterialExpressionConstant2Vector, x - 150, y, r=du, g=dv)
+        _link(uvs, "", a, "A")
+        _link(c, "", a, "B")
+        return a
+
+    def taps(uvs, x, y):
+        g = st.SAMPLERTYPE_LINEAR_GRAYSCALE
+        return (sample("H", h_default, g, x, y, uvs), sample("H", h_default, g, x, y + 200, offset(uvs, DISP_EPS, 0.0, x - 150, y + 200)),
+                sample("H", h_default, g, x, y + 400, offset(uvs, 0.0, DISP_EPS, x - 150, y + 400)))
+
+    # one sample per map (block, cinder)
+    bc = sample("BC", b, st.SAMPLERTYPE_COLOR, -900, -500, uv)
+    om = sample("ORM", o, st.SAMPLERTYPE_MASKS, -900, -200, uv)
+    nm = sample("N", n, st.SAMPLERTYPE_NORMAL, -900, 100, uv)
+    hs = taps(uv, -800, 600)
+
+    # hex: three cells, each with explicit gradients (the face uv's DDX/DDY turned into the cell) so the mip doesn't jump
+    # at cell edges and draw lines; the height taps keep automatic mips, as they also feed displacement (no DDX there).
+    hx = _custom(m, -1800, 3400, DHEXUV, F2, ["UV", "HexScale", "RotAmt"], "HexUV",
+                 (("W", F3), ("UV2", F2), ("UV3", F2), ("R1", F2), ("R2", F2), ("R3", F2)))
+    _link(uv, "", hx, "UV")
+    _link(hexscale, "", hx, "HexScale")
+    _link(rotamt, "", hx, "RotAmt")
+    ddx = expr(m, unreal.MaterialExpressionDDX, -2400, 3200)
+    ddy = expr(m, unreal.MaterialExpressionDDY, -2400, 3260)
+    _link(uv, "", ddx, "Value")
+    _link(uv, "", ddy, "Value")
+
+    def dsample(name, texture, stype, x, y, uvs, rpin):
+        s = sample(name, texture, stype, x, y, uvs)
+        outs = []
+        for d, yy in ((ddx, y), (ddy, y + 60)):
+            r = _custom(m, x - 300, yy, "return float2(R.x * D.x - R.y * D.y, R.y * D.x + R.x * D.y);", F2, ["D", "R"], "RotD")
+            _link(d, "", r, "D")
+            _link(hx, rpin, r, "R")
+            outs.append(r)
+        s.set_editor_property("mip_value_mode", unreal.TextureMipValueMode.TMVM_DERIVATIVE)
+        _link(outs[0], "", s, "DDX(UVs)")
+        _link(outs[1], "", s, "DDY(UVs)")
+        return s
+
+    cells = []
+    for i, pin in enumerate(("", "UV2", "UV3")):
+        y = 3400 + i * 1400
+        ci = expr(m, unreal.MaterialExpressionAdd, -1500, y, const_b=0.0)     # pass-through, so an extra output acts as a plain node
+        _link(hx, pin, ci, "A")
+        rp = f"R{i + 1}"
+        cells.append((dsample("BC", b, st.SAMPLERTYPE_COLOR, -1200, y, ci, rp),
+                      dsample("ORM", o, st.SAMPLERTYPE_MASKS, -1200, y + 200, ci, rp),
+                      taps(ci, -1200, y + 400),
+                      dsample("N", n, st.SAMPLERTYPE_NORMAL, -1200, y + 1000, ci, rp)))
+    hb = _custom(m, -700, 3600, DHEXBLEND, F1,
+                 ["W", "H1", "H2", "H3", "HU1", "HU2", "HU3", "HV1", "HV2", "HV3", "R1", "R2", "R3",
+                  "C1", "C2", "C3", "M1", "M2", "M3", "N1", "N2", "N3", "HeightBias", "Sharp"], "HexBlend",
+                 (("G", F2), ("Col", F3), ("Msk", F3), ("NT", F2)))
+    _link(hx, "W", hb, "W")
+    for i, (cb, cm, (h0, hu, hv), cn) in enumerate(cells):
+        k = str(i + 1)
+        _link(h0, "R", hb, "H" + k)
+        _link(hu, "R", hb, "HU" + k)
+        _link(hv, "R", hb, "HV" + k)
+        _link(hx, "R" + k, hb, "R" + k)
+        _link(cb, "RGB", hb, "C" + k)
+        _link(cm, "RGB", hb, "M" + k)
+        _link(cn, "RGB", hb, "N" + k)
+    _link(hbias, "", hb, "HeightBias")
+    _link(sharp, "", hb, "Sharp")
+
+    def switch(on, on_out, off, off_out, x, y):
+        s = expr(m, unreal.MaterialExpressionStaticSwitchParameter, x, y, parameter_name="HexTiling", default_value=False)
+        _link(on, on_out, s, "True")
+        _link(off, off_out, s, "False")
+        return s
+    gsu = expr(m, unreal.MaterialExpressionSubtract, -650, 950)
+    gsv = expr(m, unreal.MaterialExpressionSubtract, -650, 1050)
+    _link(hs[1], "R", gsu, "A")
+    _link(hs[0], "R", gsu, "B")
+    _link(hs[2], "R", gsv, "A")
+    _link(hs[0], "R", gsv, "B")
+    g1 = expr(m, unreal.MaterialExpressionAppendVector, -500, 1000)
+    _link(gsu, "", g1, "A")
+    _link(gsv, "", g1, "B")
+    nxy = expr(m, unreal.MaterialExpressionComponentMask, -500, 100, r=True, g=True, b=False, a=False)
+    _link(nm, "RGB", nxy, "")
+    hside = switch(hb, "", hs[0], "R", -350, 900)
+    gside = switch(hb, "G", g1, "", -350, 1000)
+    cside = switch(hb, "Col", bc, "RGB", -350, -500)
+    mside = switch(hb, "Msk", om, "RGB", -350, -200)
+    nside = switch(hb, "NT", nxy, "", -350, 100)
+
+    nrm = _custom(m, -100, 1100, DNRM, F3, ["VN", "GS", "DispCm", "TileCm", "Eps", "Strength", "DS", "Detail"], "HeightNormal")
+    for src, out, pin in ((vn, "", "VN"), (gside, "", "GS"), (disp, "", "DispCm"), (size, "", "TileCm"), (eps, "", "Eps"),
+                          (stren, "", "Strength"), (nside, "", "DS"), (detail, "", "Detail")):
+        _link(src, out, nrm, pin)
+    dsp = _custom(m, -100, 1700, DDSP, F1, ["H", "VN", "WP", "OP", "Bounds", "BaseCm", "DispCentre", "EdgeCm"], "DisplacementTrueDepth")
+    for src, out, pin in ((hside, "", "H"), (vn, "", "VN"), (wp, "", "WP"), (op, "", "OP"), (bounds, "", "Bounds"),
+                          (basecm, "", "BaseCm"), (dcen, "", "DispCentre"), (edgecm, "", "EdgeCm")):
+        _link(src, out, dsp, pin)
+
+    # M_WorldTri's grime, unchanged, so a displaced box matches the undisplaced ones beside it
+    g1s = expr(m, unreal.MaterialExpressionConstant, -2200, -1200, r=1370.0)
+    g2s = expr(m, unreal.MaterialExpressionConstant, -2200, -1100, r=3910.0)
+    big = "float2 t = abs(N.z) > 0.7 ? P.xy : float2(P.x + P.y, -P.z); return t / S;"
+    grime = tex("old")[0]
+    gs = []
+    for k, (s_, y) in enumerate(((g1s, -1200), (g2s, -1000))):
+        u = _custom(m, -1900, y, big, F2, ["P", "N", "S"], "GrimeUV")
+        for src, pin in ((wp, "P"), (vn, "N"), (s_, "S")):
+            _link(src, "", u, pin)
+        gs.append(sample(f"G{k + 1}", grime, st.SAMPLERTYPE_COLOR, -1500, y, u))
+    mix = ("float a = dot(G1.rgb, float3(.33,.33,.33)); float b = dot(G2.rgb, float3(.33,.33,.33));"
+           "float h = saturate(P.z / 240.0);"
+           "float k = lerp(0.6, 1.3, saturate((a - 0.12) * 2.4)) * lerp(0.72, 1.18, saturate((b - 0.12) * 2.4)) * lerp(0.74, 1.0, h);"
+           "return A * k * T;")
+    col = _custom(m, -100, -600, mix, F3, ["A", "G1", "G2", "P", "T"], "Grime")
+    for src, out, pin in ((cside, "", "A"), (gs[0], "RGB", "G1"), (gs[1], "RGB", "G2"), (wp, "", "P"), (tint, "", "T")):
+        _link(src, out, col, pin)
+    rough = _custom(m, -100, -300, "return V.g;", F1, ["V"], "Roughness")
+    _link(mside, "", rough, "V")
+    occ = _custom(m, -100, -200, "return V.r;", F1, ["V"], "AO")
+    _link(mside, "", occ, "V")
+
+    mma = expr(m, unreal.MaterialExpressionMakeMaterialAttributes, 400, 0)
+    for src, pin in ((col, "BaseColor"), (rough, "Roughness"), (occ, "AmbientOcclusion"), (nrm, "Normal"), (dsp, "Displacement")):
+        _link(src, "", mma, pin)
+    m.set_editor_property("use_material_attributes", True)
+    MEL.connect_material_property(mma, "", unreal.MaterialProperty.MP_MATERIAL_ATTRIBUTES)
+    m.set_editor_property("tangent_space_normal", False)
+    m.set_editor_property("enable_tessellation", True)
+    m.set_editor_property("enable_displacement_fade", True)
+    m.set_editor_property("displacement_scaling", _scaling(3.0, 1.0))
+    MEL.set_base_material_usage(m, unreal.MaterialUsage.MATUSAGE_NANITE, True)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+    return m
+
+
+def displaced(mats):
+    """The block's MI3_* on M_WorldDisp, one per DISP_SURF entry, keyed by the MI2_* they stand in for (for DISP)."""
+    parent = world_material_disp()
+    nanite_cube()
+    for path in NANITE_MATS:
+        nanite_usage(unreal.load_asset(path))
+    out = {}
+    for name, (_, mag, centre, hexrot) in DISP_SURF.items():
+        size, tint = SURF[name][3], SURF[name][4]
+        size, tint = SIZE2.get(name, size), TINT2.get(name, tint)
+        path = f"{DIR}/MI3_{name}"
+        mi = EAL.load_asset(path) if EAL.does_asset_exist(path) else tools.create_asset(f"MI3_{name}", DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        if not mi:
+            raise RuntimeError(f"could not make or load {path}")
+        MEL.set_material_instance_parent(mi, parent)
+        b, n, o = tex(name)
+        for k, v in (("BC", b), ("N", n), ("ORM", o), ("H", height_tex(name))):
+            MEL.set_material_instance_texture_parameter_value(mi, k, v)
+        for k, v in (("Size", size), ("Tint", tint), ("DispCm", mag), ("DispCentre", centre), ("HexRotation", hexrot or 0.0)):
+            MEL.set_material_instance_scalar_parameter_value(mi, k, float(v))
+        MEL.set_material_instance_static_switch_parameter_value(mi, "HexTiling", hexrot is not None)
+        ov = mi.get_editor_property("base_property_overrides")
+        ov.set_editor_property("override_displacement_scaling", True)
+        ov.set_editor_property("displacement_scaling", _scaling(mag, centre))
+        mi.set_editor_property("base_property_overrides", ov)
+        MEL.update_material_instance(mi)
+        EAL.save_loaded_asset(mi)
+        out[mats[name].get_path_name()] = mi
+    return out
+
+
 NOISE3 = ("struct Fn {"
           " float h(float3 p) { return frac(sin(dot(p, float3(127.1, 311.7, 74.7))) * 43758.5453); }"
           " float v(float3 p) { float3 i = floor(p); float3 f = frac(p); f = f * f * (3.0 - 2.0 * f);"
@@ -586,7 +997,17 @@ def place(mesh, mat, center, scale, pitch=0.0, yaw=0.0, roll=0.0):
 
 
 def box(mat, center, size, pitch=0.0, yaw=0.0, roll=0.0):
-    return place(CUBE, mat, center, (size[0] / 100.0, size[1] / 100.0, size[2] / 100.0), pitch, yaw, roll)
+    scale = (size[0] / 100.0, size[1] / 100.0, size[2] / 100.0)
+    if DISP is not None and mat is not None and min(size) >= DISP_MIN_CM and abs(pitch) < 0.01 and abs(roll) < 0.01:
+        d = DISP.get(mat.get_path_name())
+        turn = (yaw + (FRAME[2] if FRAME else 0.0)) % 90.0
+        if d and min(turn, 90.0 - turn) < 0.01:
+            a = place(nanite_cube(), d, center, scale, pitch, yaw, roll)
+            # the streamer sizes mips from the cube's own UVs times its scale; a world-space mapping ignores both
+            a.static_mesh_component.set_editor_property("streaming_distance_multiplier", max(1.0, *scale))
+            return a
+    return place(CUBE, mat, center, scale, pitch, yaw, roll)
+
 
 
 def rod(mat, a, b, dia):
