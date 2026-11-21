@@ -2214,6 +2214,7 @@ def main():
     G.fresh_level(LEVEL)
     flat = G.materials()           # the red pads and frames stay flat: they're signs, not surfaces
     mats = D.materials(v2=True)
+    D.DISP = D.displaced(mats)     # axis-aligned boxes of these surfaces get real relief (D69)
     D.plain = D.mottled            # every flat colour this script makes from here on is weathered (D58)
     D.rubble_pile = rubble         # and every rubble pile is scanned concrete, not boxes (D60)
     mats["brick"] = D.plain("M_BrickRed5", (0.07, 0.036, 0.028), 0.9, 0.15)

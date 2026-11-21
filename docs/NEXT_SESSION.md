@@ -24,6 +24,7 @@ Written 2026-11-15 by stringer-spec at the end of a long session on `L_Block01`.
 | D66 | The north-west block's blown corner made real: a hole in each face into one gutted room |
 | D67 | Dirt on the ground: gutter silt, dust, mud tracks, brick under hit walls, loose stone |
 | D68 | The dirt in the road's own surface: mud in the gutters and dips, wet where lowest, dust on the crown |
+| D69 | (2026-11-21, another session) Nanite and VSM on for the project; the block's axis-aligned boxes get displaced surfaces (`M_WorldDisp`, `MI3_*`), ported from Fat Cap's recipe. Cinder joints read; concrete relief is under a centimetre and reads flat |
 
 ## What is still wrong, worst first
 
@@ -37,6 +38,7 @@ Written 2026-11-15 by stringer-spec at the end of a long session on `L_Block01`.
 
 ## Not verified
 
+- D69: frame time and VRAM with Lumen, Nanite and VSM on together are unmeasured. The G0 street renders with Nanite on now and was not looked at. Any material on a Nanite mesh needs the Nanite usage or draws the default material in game (D69).
 - No sound has been heard by anyone. Head turns, the photographer's shadow and the muzzle flash ran without errors and were never seen in a frame.
 - Frame time has only been read off bot runs: 20.5 to 21 ms a tick on a quiet GPU at D66, against a 33 ms budget. A perfaudit in Window B (06:00 to 07:00) is owed, and more so now that Lumen is on.
 - With Lumen on, the G0 street (`L_LookTest`) renders differently from when its frames were taken. Nothing there was rebuilt or re-captured. Anyone touching G0 must read `.claude/skills/stringer-gates` first.
