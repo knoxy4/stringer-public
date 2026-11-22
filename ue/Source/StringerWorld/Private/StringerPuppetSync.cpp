@@ -79,6 +79,40 @@ namespace
 		return Path + TEXT(".") + FPaths::GetCleanFilename(Path);
 	}
 
+	// Mocap from Epic's Game Animation Sample, retargeted (D71, retarget_mh_anims.py). Each person keeps one of a sim anim's
+	// clips, so a crowd doesn't idle or walk in step; the first that loads is the anim's own and the old clip is the last.
+	TArray<FString> PoolFor(const FString& Name)
+	{
+		const FString MH = TEXT("/Game/Anims/MH/MH_M_");
+		TArray<FString> Out;
+		if (Name == TEXT("idle"))
+		{
+			Out = { MH + TEXT("Relaxed_Stand_Idle_Loop"), MH + TEXT("Neutral_Stand_Idle_Loop") };
+			for (int32 i = 1; i <= 12; ++i)
+			{
+				Out.Add(MH + FString::Printf(TEXT("Relaxed_Stand_Idle_Break_v%02d"), i));
+			}
+			for (int32 i = 1; i <= 6; ++i)
+			{
+				Out.Add(MH + FString::Printf(TEXT("Neutral_Stand_Idle_Break_v%02d"), i));
+			}
+		}
+		else if (Name == TEXT("walk") || Name == TEXT("drag_carry"))
+		{
+			Out = { MH + TEXT("Relaxed_Walk_Loop_F"), MH + TEXT("Neutral_Walk_Loop_F") };
+		}
+		else if (Name == TEXT("run_flee"))
+		{
+			Out = { MH + TEXT("Relaxed_Run_Loop_F"), MH + TEXT("Neutral_Run_Loop_F") };
+		}
+		for (FString& P : Out)
+		{
+			P += TEXT(".") + FPaths::GetCleanFilename(P);
+		}
+		Out.Add(AnimAssetFor(Name));
+		return Out;
+	}
+
 	// "-Name=x/y/z/pitch/yaw/roll/scale": gear offsets found by eye, tried without a rebuild.
 	bool ArgTransform(const TCHAR* Name, FTransform& Out)
 	{
@@ -118,7 +152,16 @@ bool UStringerPuppetSync::Init()
 	{
 		const FString Name = V->AsObject()->GetStringField(TEXT("name"));
 		AnimNames.Add(Name);
-		AnimByIndex.Add(LoadObject<UAnimSequence>(nullptr, *AnimAssetFor(Name)));
+		TArray<UAnimSequence*>& Pool = Variants.AddDefaulted_GetRef();
+		for (const FString& P : PoolFor(Name))
+		{
+			if (UAnimSequence* A = LoadObject<UAnimSequence>(nullptr, *P))
+			{
+				Pool.Add(A);
+				VariantRefs.Add(A);
+			}
+		}
+		AnimByIndex.Add(Pool.IsEmpty() ? nullptr : Pool[0]);
 		FClip Clip;
 		Clip.bLoop = Name != TEXT("fall") && Name != TEXT("dead");
 		Clip.bHoldEnd = Name == TEXT("dead");
@@ -132,6 +175,25 @@ bool UStringerPuppetSync::Init()
 		}
 	}
 	return AnimByIndex.Num() > 0 && AnimByIndex[0] != nullptr;
+}
+
+UAnimSequence* UStringerPuppetSync::ClipFor(int32 Anim, int32 Id) const
+{
+	if (!Variants.IsValidIndex(Anim) || Variants[Anim].IsEmpty())
+	{
+		return AnimByIndex.IsValidIndex(Anim) ? AnimByIndex[Anim].Get() : nullptr;
+	}
+	const TArray<UAnimSequence*>& Pool = Variants[Anim];
+	// The old clip closes a pool of more than one only as a fallback: it isn't picked once the mocap is there.
+	const int32 N = Pool.Num() > 1 ? Pool.Num() - 1 : 1;
+	return Pool[(uint32(Id) * 2654435761u + uint32(Anim) * 40503u) % uint32(N)];
+}
+
+float UStringerPuppetSync::StartFor(int32 Anim, int32 Id) const
+{
+	// A loop starts somewhere different for each person, so neighbours on the same clip aren't in step.
+	return ClipByIndex.IsValidIndex(Anim) && ClipByIndex[Anim].bLoop ? ClipByIndex[Anim].StartSec + float((uint32(Id) * 7919u) % 97u) * 0.13f
+		: ClipByIndex.IsValidIndex(Anim) ? ClipByIndex[Anim].StartSec : 0.f;
 }
 
 AStringerLookWalker* UStringerPuppetSync::SpawnPerson(const AgentPose& P)
@@ -163,7 +225,7 @@ AStringerLookWalker* UStringerPuppetSync::SpawnPerson(const AgentPose& P)
 	auto Colour = [](const TCHAR* Tex) { return Tex ? Asset<UTexture2D>(Tex) : nullptr; };
 	const int32 First = AnimByIndex.IsValidIndex(P.anim) && AnimByIndex[P.anim] ? int32(P.anim) : 0;
 	W->bBlendClips = !Stringer::Flag(TEXT("StringerPlainClips"));
-	W->SetClip(AnimByIndex[First], ClipByIndex[First].bLoop, ClipByIndex[First].Rate, ClipByIndex[First].bHoldEnd, ClipByIndex[First].StartSec,
+	W->SetClip(ClipFor(First, P.id), ClipByIndex[First].bLoop, ClipByIndex[First].Rate, ClipByIndex[First].bHoldEnd, StartFor(First, P.id),
 		ClipByIndex[First].HoldAtSec);
 	// Uniform olive for the army; odds and ends of drab for the militia; white over olive for the medics; the crowd in
 	// whatever it owns. A militiaman keeps one colour whatever build plays him, so salts differ from the face's.
@@ -340,7 +402,7 @@ void UStringerPuppetSync::Sync(const AgentPose* Poses, int32 Count)
 		if (PuppetAnim[i] != P.anim && AnimByIndex.IsValidIndex(P.anim) && AnimByIndex[P.anim])
 		{
 			const FClip& Clip = ClipByIndex[P.anim];
-			W->SetClip(AnimByIndex[P.anim], Clip.bLoop, Clip.Rate, Clip.bHoldEnd, Clip.StartSec, Clip.HoldAtSec);
+			W->SetClip(ClipFor(P.anim, P.id), Clip.bLoop, Clip.Rate, Clip.bHoldEnd, StartFor(P.anim, P.id), Clip.HoldAtSec);
 			PuppetAnim[i] = P.anim;
 		}
 		W->SetGroundSpeed(float(FMath::Sqrt(double(P.vx_cm_s) * P.vx_cm_s + double(P.vy_cm_s) * P.vy_cm_s)));

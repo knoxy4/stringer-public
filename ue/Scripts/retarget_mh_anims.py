@@ -70,3 +70,22 @@ for a in made:
     unreal.log(f"STRINGER retarget: {a.package_name}")
 if len(made) != 1:
     raise RuntimeError("the hip-carry rifle idle did not retarget")
+
+
+# Epic's Game Animation Sample (D71): mocap on the UEFN mannequin, copied from the launcher's cache into
+# /Game/Characters/UEFN_Mannequin and /Game/MetaHumans/Common/Common/Rigs, retargeted with its own UEFN-to-MetaHuman rig.
+# Relaxed and neutral stand idles with their twelve breaks, walks and runs: the puppets pick one per person.
+GASP = "/Game/Characters/UEFN_Mannequin/Animations"
+GASP_CLIPS = ([f"{GASP}/Idle/M_{s}_Stand_Idle_Loop" for s in ("Relaxed", "Neutral")]
+              + [f"{GASP}/Idle/M_Relaxed_Stand_Idle_Break_v{i:02d}" for i in range(1, 13)]
+              + [f"{GASP}/Idle/M_Neutral_Stand_Idle_Break_v{i:02d}" for i in range(1, 7)]
+              + [f"{GASP}/{g}/M_{s}_{g}_Loop_F" for g in ("Walk", "Run") for s in ("Relaxed", "Neutral")])
+inp.set_editor_property("assets_to_retarget", [EAL.find_asset_data(p) for p in GASP_CLIPS])
+inp.set_editor_property("source_mesh", unreal.load_asset("/Game/Characters/UEFN_Mannequin/Meshes/SKM_UEFN_Mannequin"))
+inp.set_editor_property("ik_retarget_asset", unreal.load_asset("/Game/MetaHumans/Common/Common/Rigs/RTG_UEFN_to_Metahuman_nrw"))
+made = unreal.IKRetargetBatchOperation.run_batch_retarget(inp)
+for a in made:
+    EAL.save_asset(str(a.package_name), only_if_is_dirty=False)
+    unreal.log(f"STRINGER retarget: {a.package_name}")
+if len(made) != len(GASP_CLIPS):
+    raise RuntimeError(f"retargeted {len(made)} of {len(GASP_CLIPS)} Game Animation Sample clips")

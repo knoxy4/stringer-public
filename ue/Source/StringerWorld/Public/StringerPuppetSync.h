@@ -57,6 +57,12 @@ private:
 		float HoldAtSec = -1.f;
 	};
 	TArray<FClip> ClipByIndex;
+	// Each sim anim's clips, the first being AnimByIndex's: a person keeps one of them (D71).
+	TArray<TArray<UAnimSequence*>> Variants;
+	UPROPERTY()
+	TArray<TObjectPtr<UAnimSequence>> VariantRefs;    // keeps Variants loaded
+	UAnimSequence* ClipFor(int32 Anim, int32 Id) const;
+	float StartFor(int32 Anim, int32 Id) const;
 	AStringerLookWalker* SpawnPerson(const AgentPose& P);
 	AActor* SpawnVehicle();
 	TArray<FString> AnimNames;
