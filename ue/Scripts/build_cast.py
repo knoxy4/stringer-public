@@ -76,12 +76,14 @@ def shape(ch):
     cons = sub.get_body_constraints(ch)
     sex = "f" if next(c for c in cons if c.name == "Masculine/Feminine").target_measurement > 0 else "m"
     want = dict(zip(("Chest", "Waist", "Hip"), BUILDS[sex][build_name]), Height=height_cm)
-    for c in cons:
+    edited = []
+    for c in cons:     # each element is a copy: change it and pass the copies back
         n = str(c.name)     # an unreal.Name: equal to a str, but it doesn't hash like one
-        c.is_active = n in want
-        if c.is_active:
-            c.target_measurement = max(c.min_measurement, min(c.max_measurement, want[n]))
-    sub.set_body_constraints(ch, cons)
+        c.set_editor_property("is_active", n in want)
+        if n in want:
+            c.set_editor_property("target_measurement", max(c.min_measurement, min(c.max_measurement, want[n])))
+        edited.append(c)
+    sub.set_body_constraints(ch, edited)
     sub.commit_body_state(ch)
     got = {str(c.name): round(c.target_measurement, 1) for c in sub.get_body_constraints(ch) if str(c.name) in want}
     log(f"body {sex} {build_name} want={want} got={got}")
