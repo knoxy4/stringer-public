@@ -29,16 +29,24 @@ OUTFITS = {
     "Press": (WI + "OA_Shirt_02", WI + "OA_Jeans", WI + "OA_Boots"),
 }
 FLATS = WI + "OA_Flats"     # civilian women: Epic's flats in place of the boots
+# Garments whose built mesh comes out on the engine's grid material (the build drops their own), and what goes back on.
+OWN_MATERIAL = {WI + "OA_Shirt_02": "/Game/Fab/MetaHuman/Shirt_02/Materials/MI_Shirt_02"}
+# The tops, whose masters get loose_hem: each garment is fitted to the body alone, so the jeans' waist pokes through.
+TOPS = ("/Game/Fab/MetaHuman/Shirt_02/Materials/MI_Shirt_02", "/Game/Fab/MetaHuman/T-Shirt/Materials/MI_T-Shirt",
+        "/Game/Fab/MetaHuman/AAA_Henley_Shirt/Material/MI_Henley_Shirt_Parametric",
+        "/Game/Fab/MetaHuman/Crew_Neck_T-Shirt/Material/MI_Fabric_valvet_01")
 # Girths in cm by build, (chest, waist, hip): a 1980 Central American street, not a gym (D70).
 BUILDS = {
     "m": {"slim": (90, 76, 92), "medium": (96, 82, 96), "stocky": (102, 90, 100)},
     "f": {"slim": (84, 68, 92), "medium": (88, 72, 96), "full": (94, 80, 102)},
 }
-# One argument, preset:role:height_cm:build. ExecCmds hands the rest of its line over as one quoted word, so split it here.
+# One argument, preset:role:height_cm:build, or "fixup" to redo the material fixes on every build without rebuilding.
+# ExecCmds hands the rest of its line over as one quoted word, so split it here.
 SPEC = " ".join(sys.argv[1:]).strip("'\" ").replace(" ", ":")
-preset, role, height_cm, build_name = SPEC.split(":")
+FIXUP = SPEC == "fixup"
+preset, role, height_cm, build_name = ("fixup", "Civ", "0", "medium") if FIXUP else SPEC.split(":")
 height_cm = float(height_cm)
-NAME = re.sub("[^A-Za-z0-9]", "", preset) + role      # Sook-ja -> SookjaCivShirt
+NAME = "fixup" if FIXUP else re.sub("[^A-Za-z0-9]", "", preset) + role      # Sook-ja -> SookjaCivShirt
 OUTFIT = OUTFITS.get(role)
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "_scratch", "cast", NAME + ".txt")
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
@@ -99,6 +107,35 @@ def outfit_for(ch):
     return tuple(FLATS if female and role.startswith("Civ") and p.endswith("OA_Boots") else p for p in OUTFIT)
 
 
+def reseat(name, outfit):
+    """Puts a garment's own material back where the build left the grid on it."""
+    own = [OWN_MATERIAL[p] for p in outfit if p in OWN_MATERIAL]
+    if not own:
+        return
+    mi = unreal.load_asset(own[0])
+    for p in EAL.list_assets(f"{BUILT}/{name}/Clothing", recursive=True):
+        mesh = unreal.load_asset(p)
+        if not isinstance(mesh, unreal.SkeletalMesh):
+            continue
+        mats = mesh.get_editor_property("materials")
+        if not any(m.material_interface and m.material_interface.get_name() == "WorldGridMaterial" for m in mats):
+            continue
+        for m in mats:
+            m.set_editor_property("material_interface", mi)
+        mesh.set_editor_property("materials", mats)
+        EAL.save_loaded_asset(mesh)
+        log(f"reseated {mi.get_name()} on {name}/{mesh.get_name()}")
+
+
+def fixup():
+    """The material fixes on every build there is, by the role its name ends in."""
+    roles = sorted(OUTFITS, key=len, reverse=True)      # CivShirt before Civ
+    for name in sorted({str(p).split("/")[4] for p in EAL.list_assets(BUILT, recursive=True)}):
+        r = next((r for r in roles if name.endswith(r)), None)
+        if r:
+            reseat(name, OUTFITS[r])
+
+
 def build():
     t0 = time.time()
     dst = f"{CHARACTERS}/{NAME}"
@@ -137,6 +174,7 @@ def build():
         if sub.is_object_added_for_editing(ch):
             sub.remove_object_to_edit(ch)
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(False, True)
+    reseat(NAME, OUTFIT)
     made = EAL.does_asset_exist(f"{BUILT}/{NAME}/BP_{NAME}")
     clothing = [str(p).rsplit(".", 1)[-1] for p in EAL.list_assets(f"{BUILT}/{NAME}/Clothing", recursive=True)]
     log(f"{'BUILT' if made else 'FAIL no blueprint'} {NAME} {time.time() - t0:.0f}s clothing={clothing}")
@@ -148,7 +186,9 @@ try:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import dressed_lib
     dressed_lib.cloth_colours()
-    build()
+    for t in TOPS:
+        dressed_lib.loose_hem(unreal.load_asset(t).get_base_material())
+    fixup() if FIXUP else build()
 except Exception:
     log("FAIL " + traceback.format_exc().replace("\n", " | ")[-800:])
 log("DONE")

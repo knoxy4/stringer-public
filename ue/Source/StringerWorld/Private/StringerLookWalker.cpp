@@ -149,7 +149,23 @@ void AStringerLookWalker::DriveAttachedBodies()
 				static const FName Params[] = { TEXT("BaseColor"), TEXT("Diffuse"), TEXT("Base Color"), TEXT("BaseClolor"), TEXT("BaseTexture"),
 					TEXT("Albedo Texture"), TEXT("Texture_Basecolor") };
 				auto Any = [&Garment](const auto& Words) { for (const TCHAR* W : Words) { if (Garment.Contains(W, ESearchCase::CaseSensitive)) { return true; } } return false; };
-				UTexture2D* Colour = Any(Shoes) ? nullptr : Any(Bottoms) ? BottomColour.Get() : TopColour.Get();
+				// The work shirt and the henley are coloured by vectors over their own weave: a flat texture there shows as a
+				// grid or is ignored.
+				static const FName Tints[] = { TEXT("Color_left_side"), TEXT("Color_Right_side"), TEXT("ShirtBase") };
+				const bool bByVector = Garment.Contains(TEXT("Shirt_02")) || Garment.Contains(TEXT("Henley"));
+				const FLinearColor Tint = Any(Shoes) ? FLinearColor::Transparent : Any(Bottoms) ? BottomTint : TopTint;
+				for (int32 i = 0; bByVector && Tint.A > 0.f && i < S->GetNumMaterials(); ++i)
+				{
+					if (UMaterialInstanceDynamic* Dyn = S->CreateDynamicMaterialInstance(i))
+					{
+						for (const FName& P : Tints)
+						{
+							Dyn->SetVectorParameterValue(P, Tint);
+						}
+						Dyn->SetVectorParameterValue(TEXT("ShirtBorder"), Tint * 0.8f);
+					}
+				}
+				UTexture2D* Colour = bByVector || Any(Shoes) ? nullptr : Any(Bottoms) ? BottomColour.Get() : TopColour.Get();
 				for (int32 i = 0; Colour && i < S->GetNumMaterials(); ++i)
 				{
 					if (UMaterialInstanceDynamic* Dyn = S->CreateDynamicMaterialInstance(i))

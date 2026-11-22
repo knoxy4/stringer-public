@@ -37,6 +37,22 @@ namespace
 	const TCHAR* const CivBottoms[] = { nullptr, nullptr, TEXT("T_Cloth_Khaki"), TEXT("T_Cloth_Brown"), TEXT("T_Cloth_Grey"), TEXT("T_Cloth_Black") };    // null: the jeans as built
 	const TCHAR* const MilitiaBottoms[] = { TEXT("T_Olive"), nullptr, TEXT("T_Olive"), TEXT("T_Cloth_Drab") };
 
+	// The same colours as linear values (dressed_lib.CLOTH and T_Olive, sRGB), for garments coloured by a vector.
+	FLinearColor Tint(const TCHAR* Tex)
+	{
+		static const TMap<FString, FColor> Map = {
+			{ TEXT("T_Olive"), FColor(74, 77, 63) }, { TEXT("T_Cloth_White"), FColor(214, 210, 198) },
+			{ TEXT("T_Cloth_Cream"), FColor(200, 188, 158) }, { TEXT("T_Cloth_PaleBlue"), FColor(146, 166, 186) },
+			{ TEXT("T_Cloth_FadedRed"), FColor(138, 72, 62) }, { TEXT("T_Cloth_Brown"), FColor(98, 76, 56) },
+			{ TEXT("T_Cloth_Grey"), FColor(118, 118, 112) }, { TEXT("T_Cloth_Mustard"), FColor(166, 138, 64) },
+			{ TEXT("T_Cloth_Rust"), FColor(146, 92, 60) }, { TEXT("T_Cloth_Sage"), FColor(122, 134, 106) },
+			{ TEXT("T_Cloth_Drab"), FColor(94, 90, 70) }, { TEXT("T_Cloth_Black"), FColor(38, 38, 38) },
+			{ TEXT("T_Cloth_Khaki"), FColor(148, 134, 100) },
+		};
+		const FColor* C = Tex ? Map.Find(Tex) : nullptr;
+		return C ? FLinearColor(*C) : FLinearColor::Transparent;
+	}
+
 	// Sim anim names (data/anims/manifest.json) -> clips on the MetaHuman skeleton. Walk and idle are CAGED's; the rifle
 	// clips and the jog are the mannequin's, retargeted (ue/Scripts/retarget_mh_anims.py). Cower, hands up, kneel, the
 	// fall and the body are cut from clips CAGED retargeted (/Game/Fab/Retargeted, D49). Carrying has no clip and walks.
@@ -151,8 +167,12 @@ AStringerLookWalker* UStringerPuppetSync::SpawnPerson(const AgentPose& P)
 		ClipByIndex[First].HoldAtSec);
 	// Uniform olive for the army; odds and ends of drab for the militia; white over olive for the medics; the crowd in
 	// whatever it owns. A militiaman keeps one colour whatever build plays him, so salts differ from the face's.
-	W->TopColour = Colour(bArmy ? TEXT("T_Olive") : bMilitia ? Pick(MilitiaTops, 11) : bMedic ? TEXT("T_Cloth_White") : Pick(CivTops, 12));
-	W->BottomColour = Colour(bArmy || bMedic ? TEXT("T_Olive") : bMilitia ? Pick(MilitiaBottoms, 13) : Pick(CivBottoms, 14));
+	const TCHAR* Top = bArmy ? TEXT("T_Olive") : bMilitia ? Pick(MilitiaTops, 11) : bMedic ? TEXT("T_Cloth_White") : Pick(CivTops, 12);
+	const TCHAR* Bottom = bArmy || bMedic ? TEXT("T_Olive") : bMilitia ? Pick(MilitiaBottoms, 13) : Pick(CivBottoms, 14);
+	W->TopColour = Colour(Top);
+	W->BottomColour = Colour(Bottom);
+	W->TopTint = Tint(Top);
+	W->BottomTint = Tint(Bottom);
 	W->bShaved = bArmy || (P.id % 3) != 0;
 	if (bArmy)
 	{
@@ -161,7 +181,7 @@ AStringerLookWalker* UStringerPuppetSync::SpawnPerson(const AgentPose& P)
 		W->HelmetOffset = FTransform(FRotator::ZeroRotator, FVector(15.5, -1.5, 0.0), FVector(0.17, 0.29, 0.27));
 		// A peaked field cap where the pack has one (D53): its Z is up and its X runs back to front, the head bone's X
 		// is up and its Y forward, hence the turn. Seated by eye from the sim-view close-ups; -StringerHat=<offset> tries another.
-		FTransform Hat(FRotator(0.0, 90.0, -90.0), FVector(11.5, 1.0, 0.0), FVector(1.05));
+		FTransform Hat(FRotator(0.0, 90.0, -90.0), FVector(9.5, 1.0, 0.0), FVector(1.05));
 		ArgTransform(TEXT("StringerHat"), Hat);
 		UStaticMesh* HatMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Military_Hat/StaticMeshes/SM_MilitaryHat.SM_MilitaryHat"));
 		if (HatMesh)
