@@ -169,7 +169,9 @@ void AStringerLookWalker::DriveAttachedBodies()
 						Dyn->SetVectorParameterValue(TEXT("ShirtBorder"), Tint * 0.8f);
 					}
 				}
-				UTexture2D* Colour = bByVector || Any(Shoes) ? nullptr : Any(Bottoms) ? BottomColour.Get() : TopColour.Get();
+				// The crew-neck tee's velvet master boosts any base colour to neon: it keeps its own.
+				const bool bOwnColour = Garment.Contains(TEXT("valvet"));
+				UTexture2D* Colour = bByVector || bOwnColour || Any(Shoes) ? nullptr : Any(Bottoms) ? BottomColour.Get() : TopColour.Get();
 				for (int32 i = 0; Colour && i < S->GetNumMaterials(); ++i)
 				{
 					if (UMaterialInstanceDynamic* Dyn = S->CreateDynamicMaterialInstance(i))
