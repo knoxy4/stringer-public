@@ -94,8 +94,13 @@ def outfit_for(ch):
 def build():
     t0 = time.time()
     dst = f"{CHARACTERS}/{NAME}"
+    # A rebuild over a built character keeps stale parts, so an earlier build goes first: the character and its output.
     if EAL.does_asset_exist(dst):
-        raise RuntimeError(dst + " exists: delete it first, a rebuild over a built character keeps stale parts")
+        if not EAL.delete_asset(dst):
+            raise RuntimeError("could not delete " + dst)
+        log("deleted the earlier " + dst)
+    if EAL.does_directory_exist(f"{BUILT}/{NAME}") and not EAL.delete_directory(f"{BUILT}/{NAME}"):
+        raise RuntimeError(f"could not delete {BUILT}/{NAME}")
     ch = EAL.duplicate_asset(f"/MetaHumanCharacter/Optional/Presets/{preset}", dst)
     safe(EAL.save_asset, dst)
     if not sub.try_add_object_to_edit(ch):
