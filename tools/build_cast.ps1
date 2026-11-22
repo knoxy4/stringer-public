@@ -18,7 +18,7 @@ foreach ($Spec in $Names -split ',') {
     Remove-Item $Txt -ErrorAction SilentlyContinue
     "$(Get-Date -Format HH:mm:ss) $Name"
     # An empty map: the project's startup map is the G0 street, and it must not come up on Knox's screen (S13).
-    $A = "`"$Repo\ue\Stringer.uproject`" /Engine/Maps/Entry -ExecCmds=`"py $Script $($Part -join ' ')`" -nosplash -abslog=`"$Dir\$Name.log`""
+    $A = "`"$Repo\ue\Stringer.uproject`" /Engine/Maps/Entry -ExecCmds=`"py $Script $Spec`" -nosplash -abslog=`"$Dir\$Name.log`""
     $P = Start-Process $Editor -ArgumentList $A -WorkingDirectory $Repo -PassThru
     $T0, $DoneAt = (Get-Date), $null
     while (-not $P.HasExited) {

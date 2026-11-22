@@ -3,7 +3,7 @@
 preset's own. Merrick stays out of this: he's the player. One build per editor session, because a build leaks commit and
 hangs on quit (tools/build_cast.ps1 runs the chain). Progress lines go to _scratch/cast/<Name>.txt.
 
-    UnrealEditor.exe Stringer.uproject /Engine/Maps/Entry -ExecCmds="py .../build_cast.py Mateo Army 168 medium"
+    UnrealEditor.exe Stringer.uproject /Engine/Maps/Entry -ExecCmds="py .../build_cast.py Mateo:Army:168:medium"
 """
 import os
 import re
@@ -25,14 +25,18 @@ OUTFITS = {
     "Civ": (WI + "AAA_Henley_Shirt", WI + "OA_Jeans", WI + "OA_Boots"),
     "CivB": (WI + "Crew_Neck_T-Shirt", WI + "OA_Jeans", WI + "OA_Boots"),
     "Medic": (WI + "T-Shirt", WI + "OA_Jeans", WI + "OA_Boots"),
+    "Press": (WI + "OA_Shirt_02", WI + "OA_Jeans", WI + "OA_Boots"),
 }
+FLATS = WI + "OA_Flats"     # civilian women: Epic's flats in place of the boots
 # Girths in cm by build, (chest, waist, hip): a 1980 Central American street, not a gym (D70).
 BUILDS = {
     "m": {"slim": (90, 76, 92), "medium": (96, 82, 96), "stocky": (102, 90, 100)},
     "f": {"slim": (84, 68, 92), "medium": (88, 72, 96), "full": (94, 80, 102)},
 }
-preset, role = sys.argv[1], sys.argv[2]
-height_cm, build_name = float(sys.argv[3]), sys.argv[4]
+# One argument, preset:role:height_cm:build. ExecCmds hands the rest of its line over as one quoted word, so split it here.
+SPEC = " ".join(sys.argv[1:]).strip("'\" ").replace(" ", ":")
+preset, role, height_cm, build_name = SPEC.split(":")
+height_cm = float(height_cm)
 NAME = re.sub("[^A-Za-z0-9]", "", preset) + role      # Sook-ja -> SookjaCivShirt
 OUTFIT = OUTFITS[role]
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "_scratch", "cast", NAME + ".txt")
@@ -56,7 +60,7 @@ def safe(fn, *a, **k):
 def dress(ch):
     col = ch.internal_collection
     inst = col.default_instance
-    keys = [col.try_add_item_from_wardrobe_item("Outfits", unreal.load_asset(p)) for p in OUTFIT]
+    keys = [col.try_add_item_from_wardrobe_item("Outfits", unreal.load_asset(p)) for p in outfit_for(ch)]
     inst.set_single_slot_selection("Outfits", keys[0])
     for k in keys[1:]:
         sel = unreal.MetaHumanPipelineSlotSelection()
@@ -79,6 +83,11 @@ def shape(ch):
     sub.commit_body_state(ch)
     got = {c.name: round(c.target_measurement, 1) for c in sub.get_body_constraints(ch) if c.name in want}
     log(f"body {sex} {build_name} want={want} got={got}")
+
+
+def outfit_for(ch):
+    female = next(c for c in sub.get_body_constraints(ch) if c.name == "Masculine/Feminine").target_measurement > 0
+    return tuple(FLATS if female and role.startswith("Civ") and p.endswith("OA_Boots") else p for p in OUTFIT)
 
 
 def build():
