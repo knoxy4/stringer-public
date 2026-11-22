@@ -43,3 +43,6 @@ cloth keeps its weave, folds and normals. The henley takes its colour as a param
 
 ## Animations (D71)
 Idles, walks and runs come from Epic's Game Animation Sample, retargeted by `ue/Scripts/retarget_mh_anims.py` (GASP block) with `RTG_UEFN_to_Metahuman_nrw` into `/Game/Anims/MH/MH_M_*`. `StringerPuppetSync::PoolFor` lists the clips for each sim anim; `ClipFor` picks one per person id and `StartFor` offsets where a loop starts. To add clips: copy them from the vault cache into `/Game/Characters/UEFN_Mannequin/Animations/...`, add them to `GASP_CLIPS`, run the retarget as an editor job, then add the `MH_M_` names to `PoolFor`.
+
+## Hair (D72)
+Scenes draw hair as groom cards (`AStringerLookWalker`), so a hairstyle needs cards for every one of its groups. Some of Epic's don't (low ponytail, pulled back, swept up, the buzz cuts, 360 waves): a build with one goes in `HAIR_FOR` in `build_cast.py` with a replacement from `/MetaHumanCharacter/Optional/Grooms/Bindings/Hair/WI_*`.

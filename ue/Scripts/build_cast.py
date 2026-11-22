@@ -50,6 +50,19 @@ preset, role, height_cm, build_name = ("fixup", "Civ", "0", "medium") if FIXUP e
 height_cm = float(height_cm)
 NAME = "fixup" if FIXUP else re.sub("[^A-Za-z0-9]", "", preset) + role      # Sook-ja -> SookjaCivShirt
 OUTFIT = OUTFITS.get(role)
+# Builds whose preset hair has no cards for part or all of it: the scenes draw hair as cards, so those heads came out bald
+# (D72). Each wears a wardrobe hairstyle with cards for every group instead.
+HAIR_ITEMS = "/MetaHumanCharacter/Optional/Grooms/Bindings/Hair/WI_"
+HAIR_FOR = {
+    "SunitaCivShirt": "Hair_L_StraightBangs",    # Hair_S_LowPonytail: no cards on the top of the head
+    "EttaCivShirt": "Hair_S_AfroFade",           # Hair_S_CoilBuzzCut: no cards
+    "SookjaCivShirt": "Hair_S_BobLayered",       # Hair_S_BuzzCut: no cards
+    "IsaiahCivTee": "Hair_S_CurlyFade",          # Hair_S_360Waves: no cards
+    "DominicArmy": "Hair_S_BrushCut",            # Hair_S_PulledBack: no cards on the top
+    "MikelMilitia": "Hair_S_CurlyFade",          # Hair_S_CoilBuzzCut: no cards
+    "OrlandoMilitia": "Hair_S_Casual",           # Hair_S_SweptUp: no cards on the top
+}
+HAIR = HAIR_FOR.get(NAME)
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "_scratch", "cast", NAME + ".txt")
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 
@@ -79,6 +92,13 @@ def dress(ch):
         sel.set_editor_property("selected_item", k)
         if not inst.try_add_slot_selection(sel):
             raise RuntimeError("could not select a garment")
+    if HAIR:
+        item = unreal.load_asset(HAIR_ITEMS + HAIR)
+        if item is None:
+            raise RuntimeError("no hair wardrobe item " + HAIR_ITEMS + HAIR)
+        key = col.try_add_item_from_wardrobe_item("Hair", item)
+        inst.set_single_slot_selection("Hair", key)
+        log(f"hair {HAIR} slots={[str(n) for n in col.get_slot_names()]}")
 
 
 def shape(ch):
