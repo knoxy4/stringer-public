@@ -74,7 +74,9 @@ def dress(ch):
 def shape(ch):
     """Height and girths as active constraints; everything else follows the preset. The fit runs on set, the commit saves it."""
     cons = sub.get_body_constraints(ch)
-    sex = "f" if next(c for c in cons if c.name == "Masculine/Feminine").target_measurement > 0 else "m"
+    global FEMALE
+    FEMALE = next(c for c in cons if c.name == "Masculine/Feminine").target_measurement > 0
+    sex = "f" if FEMALE else "m"
     want = dict(zip(("Chest", "Waist", "Hip"), BUILDS[sex][build_name]), Height=height_cm)
     edited = []
     for c in cons:     # each element is a copy: change it and pass the copies back
@@ -89,8 +91,11 @@ def shape(ch):
     log(f"body {sex} {build_name} want={want} got={got}")
 
 
+FEMALE = None      # read off the preset before shape() moves it: a refit can push a lean man's dial past 0
+
+
 def outfit_for(ch):
-    female = next(c for c in sub.get_body_constraints(ch) if c.name == "Masculine/Feminine").target_measurement > 0
+    female = FEMALE
     return tuple(FLATS if female and role.startswith("Civ") and p.endswith("OA_Boots") else p for p in OUTFIT)
 
 
