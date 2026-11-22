@@ -297,6 +297,28 @@ NT = n1 * w.x + n2 * w.y + n3 * w.z;
 return dot(h, w);"""
 
 
+PEEL_TEX = "/Game/ModularCourtyard/Textures/Wall/Old_brick/"     # its height map sinks the bricks
+PEEL_BRICK = "/Game/StarterContent/Textures/"                        # its colour and normal show them
+PEEL = {"paint": 1.0, "rough": 0.85}      # M_WorldDisp's Peel per surface: rendered walls lose their render (D74)
+# x: brick showing (1) or render (0), with a crumbled edge; y: the dirty rim just outside it. Vertical faces only.
+DPEEL = """struct Fn {
+ float h(float3 p) { float3 q = frac(p * 0.1031); q += dot(q, q.zyx + 31.32); return frac((q.x + q.y) * q.z); }    // no sin: a GPU sin of a large number is not random
+ float v(float3 p) { float3 i = floor(p); float3 f = frac(p); f = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(lerp(h(i), h(i + float3(1, 0, 0)), f.x), lerp(h(i + float3(0, 1, 0)), h(i + float3(1, 1, 0)), f.x), f.y),
+              lerp(lerp(h(i + float3(0, 0, 1)), h(i + float3(1, 0, 1)), f.x), lerp(h(i + float3(0, 1, 1)), h(i + float3(1, 1, 1)), f.x), f.y), f.z); }
+ float fbm(float3 p) { return 0.5 * v(p) + 0.25 * v(p * 2.03) + 0.125 * v(p * 4.01) + 0.0625 * v(p * 8.07); }
+}; Fn fn;
+float big = fn.fbm(P / 120.0 + 7.0);
+float fine = fn.fbm(P / 5.0 + 17.0);
+float grit = fn.v(P / 1.4 + 3.0);
+float foot = saturate(1.0 - P.z / 280.0);
+float thr = lerp(0.555, 0.48, foot) + (1.0 - Peel) * 0.08;
+float v = big + 0.11 * (fine - 0.5) + 0.035 * (grit - 0.5);
+float on = (Peel > 0.0 && abs(N.z) < 0.5) ? 1.0 : 0.0;
+float k = saturate((v - thr) * 160.0);
+return on * float2(k, saturate((v - thr + 0.03) * 45.0) * (1.0 - k));"""
+
+
 def _link(a, ao, b, bi):
     if not MEL.connect_material_expressions(a, ao, b, bi):
         raise RuntimeError(f"could not link {a.get_name()}.{ao} -> {b.get_name()}.{bi}")
@@ -529,6 +551,32 @@ def world_material_disp():
     mside = switch(hb, "Msk", om, "RGB", -350, -200)
     nside = switch(hb, "NT", nxy, "", -350, 100)
 
+    # Render come off the wall (D74): where Peel > 0, patches of brick show through, sunk the render's depth, most at the
+    # wall's foot, with a dirty rim. Peel is 0 on every surface but rendered walls, and 0 does nothing.
+    peel = sp("Peel", 0.0, -2400, -1600)
+    brickcm = sp("BrickCm", 110.0, -2400, -1540)
+    buv = _custom(m, -2100, -1600, "return UV * S / B;", F2, ["UV", "S", "B"], "BrickUV")
+    for src, pin in ((uv, "UV"), (size, "S"), (brickcm, "B")):
+        _link(src, "", buv, pin)
+    pbc = sample("PBC", unreal.load_asset(PEEL_BRICK + "T_Brick_Clay_Old_D"), st.SAMPLERTYPE_COLOR, -1800, -1800, buv)
+    pnm = sample("PN", unreal.load_asset(PEEL_BRICK + "T_Brick_Clay_Old_N"), st.SAMPLERTYPE_NORMAL, -1800, -1600, buv)
+    ph_tex = unreal.load_asset(PEEL_TEX + "T_Old_Brick_height")
+    if ph_tex.get_editor_property("compression_settings") != unreal.TextureCompressionSettings.TC_GRAYSCALE or ph_tex.get_editor_property("srgb"):
+        ph_tex.set_editor_property("srgb", False)
+        ph_tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_GRAYSCALE)
+        EAL.save_loaded_asset(ph_tex)
+    phm = sample("PH", ph_tex, st.SAMPLERTYPE_LINEAR_GRAYSCALE, -1800, -1400, buv)
+    pk = _custom(m, -1500, -1500, DPEEL, F2, ["P", "N", "Peel"], "PeelMask")
+    for src, pin in ((wp, "P"), (vn, "N"), (peel, "Peel")):
+        _link(src, "", pk, pin)
+    hpeel = _custom(m, -250, 1650, "return lerp(H, 0.12 + 0.12 * B, K.x);", F1, ["H", "B", "K"], "PeelHeight")
+    for src, out, pin in ((hside, "", "H"), (phm, "R", "B"), (pk, "", "K")):
+        _link(src, out, hpeel, pin)
+    npeel = _custom(m, -250, 150, "return lerp(D, B.xy, K.x);", F2, ["D", "B", "K"], "PeelNormal")
+    for src, out, pin in ((nside, "", "D"), (pnm, "RGB", "B"), (pk, "", "K")):
+        _link(src, out, npeel, pin)
+    nside, hside = npeel, hpeel
+
     nrm = _custom(m, -100, 1100, DNRM, F3, ["VN", "GS", "DispCm", "TileCm", "Eps", "Strength", "DS", "Detail"], "HeightNormal")
     for src, out, pin in ((vn, "", "VN"), (gside, "", "GS"), (disp, "", "DispCm"), (size, "", "TileCm"), (eps, "", "Eps"),
                           (stren, "", "Strength"), (nside, "", "DS"), (detail, "", "Detail")):
@@ -556,8 +604,14 @@ def world_material_disp():
     col = _custom(m, -100, -600, mix, F3, ["A", "G1", "G2", "P", "T"], "Grime")
     for src, out, pin in ((cside, "", "A"), (gs[0], "RGB", "G1"), (gs[1], "RGB", "G2"), (wp, "", "P"), (tint, "", "T")):
         _link(src, out, col, pin)
-    rough = _custom(m, -100, -300, "return V.g;", F1, ["V"], "Roughness")
+    # the brick takes the same grime as the render round it, a little darker, and the rim of the patch is dirtier still
+    colp = _custom(m, 100, -600, "float3 c = lerp(A, B * 0.7, K.x); return c * (1.0 - 0.32 * K.y);", F3, ["A", "B", "K", "T"], "PeelColour")
+    for src, out, pin in ((col, "", "A"), (pbc, "RGB", "B"), (pk, "", "K"), (tint, "", "T")):
+        _link(src, out, colp, pin)
+    col = colp
+    rough = _custom(m, -100, -300, "return lerp(V.g, 0.9, K.x);", F1, ["V", "K"], "Roughness")
     _link(mside, "", rough, "V")
+    _link(pk, "", rough, "K")
     occ = _custom(m, -100, -200, "return V.r;", F1, ["V"], "AO")
     _link(mside, "", occ, "V")
 
@@ -597,6 +651,9 @@ def displaced(mats):
         for k, v in (("Size", size), ("Tint", tint), ("DispCm", mag), ("DispCentre", centre), ("HexRotation", hexrot or 0.0)):
             MEL.set_material_instance_scalar_parameter_value(mi, k, float(v))
         MEL.set_material_instance_static_switch_parameter_value(mi, "HexTiling", hexrot is not None)
+        MEL.set_material_instance_scalar_parameter_value(mi, "Peel", float(PEEL.get(name, 0.0)))
+        if name in PEEL:
+            unreal.log(f"STRINGER MI3_{name} Peel={MEL.get_material_instance_scalar_parameter_value(mi, 'Peel')}")
         ov = mi.get_editor_property("base_property_overrides")
         ov.set_editor_property("override_displacement_scaling", True)
         ov.set_editor_property("displacement_scaling", _scaling(mag, centre))

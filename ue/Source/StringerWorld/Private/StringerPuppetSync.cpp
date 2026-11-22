@@ -294,6 +294,35 @@ AActor* UStringerPuppetSync::SpawnVehicle()
 	Root->SetMobility(EComponentMobility::Movable);
 	V->SetRootComponent(Root);
 	Root->RegisterComponent();
+	// D74: Epic's box truck from the Vehicle Variety Pack, worn by build_block01's MI_Truck_<slot>, when it's in Content.
+	if (UStaticMesh* Truck = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/VehicleVarietyPack/Meshes/SM_Truck_Box.SM_Truck_Box")))
+	{
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(V);
+		C->SetMobility(EComponentMobility::Movable);
+		C->SetStaticMesh(Truck);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		const TArray<FStaticMaterial>& Slots = Truck->GetStaticMaterials();
+		for (int32 i = 0; i < Slots.Num(); ++i)
+		{
+			const FString Name = FString::Printf(TEXT("MI_Truck_%d"), i);
+			if (UMaterialInterface* M = Asset<UMaterialInterface>(*Name))
+			{
+				C->SetMaterial(i, M);
+			}
+			else if (Slots[i].MaterialSlotName.ToString().Contains(TEXT("Glass")))
+			{
+				C->SetMaterial(i, Asset<UMaterialInterface>(TEXT("M_GlassDirty")));
+			}
+		}
+		const FBox B = Truck->GetBoundingBox();
+		const bool bAlongY = B.GetSize().Y > B.GetSize().X;
+		const FRotator Turn(0.0, bAlongY ? -90.0 : 0.0, 0.0);
+		const FVector Centre = Turn.RotateVector(FVector(B.GetCenter().X, B.GetCenter().Y, B.Min.Z));
+		C->SetupAttachment(Root);
+		C->SetRelativeTransform(FTransform(Turn, -Centre));
+		C->RegisterComponent();
+		return V;
+	}
 	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 	UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	UMaterialInterface* Paint = Asset<UMaterialInterface>(TEXT("M_TruckOlive"));
