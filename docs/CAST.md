@@ -46,3 +46,6 @@ Idles, walks and runs come from Epic's Game Animation Sample, retargeted by `ue/
 
 ## Hair (D72)
 Scenes draw hair as groom cards (`AStringerLookWalker`), so a hairstyle needs cards for every one of its groups. Some of Epic's don't (low ponytail, pulled back, swept up, the buzz cuts, 360 waves): a build with one goes in `HAIR_FOR` in `build_cast.py` with a replacement from `/MetaHumanCharacter/Optional/Grooms/Bindings/Hair/WI_*`.
+
+## Hair on the head (D73)
+D72's card theory was wrong: captures draw strands, not cards. Puppet grooms drop their binding and ride the face's `head` bone rigidly, offset by the inverse of that bone's reference-pose transform, because the bodies are shorter than the presets the grooms were bound to. A new cast member needs nothing extra.

@@ -87,6 +87,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stringer")
 	FTransform RifleOffset;
 
+	// bBlendClips only: the clip whose first pose seats the rifle (RifleOffset in that pose's hand-to-hand frame) and
+	// says where the left hand holds it, for every clip after (D73). Unset: the rifle is seated on the live pose.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stringer")
+	TObjectPtr<UAnimSequence> RifleGripClip;
+
 	// Sim puppets only: drive the bodies with UStringerPuppetAnim (crossfades, stride matched to speed, head turns)
 	// in place of the single-clip player. Off for the G0 street's walkers, which must stay exactly as they were judged.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stringer")
@@ -108,6 +113,8 @@ public:
 	// bBlendClips only: the speed the sim is moving the figure at, and a point for the head to turn toward.
 	void SetGroundSpeed(float CmPerSec);
 	void LookAt(bool bLook, const FVector& World);
+	// bBlendClips with a rifle: the left hand on its handguard, or the clip's own arm.
+	void SetSupportHand(bool bOn);
 
 	// Where this walker will be after Seconds of play (the look cameras aim ahead with it).
 	UFUNCTION(BlueprintCallable, Category = "Stringer")

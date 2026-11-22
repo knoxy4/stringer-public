@@ -267,6 +267,8 @@ AStringerLookWalker* UStringerPuppetSync::SpawnPerson(const AgentPose& P)
 			W->RifleMesh = AkMesh;
 			W->RifleOffset = Ak;
 		}
+		// Seated in the aiming pose, where both hands are on it, and held that way in every clip (D73).
+		W->RifleGripClip = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Anims/MH/MH_MF_Rifle_Idle_ADS.MH_MF_Rifle_Idle_ADS"));
 	}
 	UClass* Cls = LoadClass<AActor>(nullptr, *FString::Printf(TEXT("/Game/Cast/Built/%s/BP_%s.BP_%s_C"), *Name, *Name, *Name));
 	if (!Cls)
@@ -446,6 +448,8 @@ void UStringerPuppetSync::Sync(const AgentPose* Poses, int32 Count)
 		const bool bGun = !bArmed && FPlatformTime::Seconds() < GunUntil && FVector::Dist2D(Here, GunAt) < 6000.0;
 		const bool bPerson = FVector::Dist2D(Here, Photographer) < Near;
 		W->LookAt(bCan && (bGun || bPerson), bGun ? GunAt : Photographer);
+		// A man with a rifle keeps his left hand on it unless he's down, falling or busy with someone.
+		W->SetSupportHand(bArmed && Clip != TEXT("dead") && Clip != TEXT("fall") && Clip != TEXT("drag_carry") && Clip != TEXT("treat"));
 	}
 	LastPoses = TArray<AgentPose>(Poses, Count);
 }

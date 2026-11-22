@@ -9,7 +9,12 @@
 #include "Materials/MaterialInterface.h"
 #include "Engine/Texture2D.h"
 #include "GroomComponent.h"
+#include "GroomAsset.h"
+#include "Animation/Skeleton.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "StringerPuppetAnim.h"
+#include "AnimationRuntime.h"
 
 AStringerLookWalker::AStringerLookWalker()
 {
@@ -66,6 +71,60 @@ UStaticMeshComponent* AStringerLookWalker::AddGear(AActor* Kid, USkeletalMeshCom
 	C->SetRelativeTransform(Relative);
 	C->RegisterComponent();
 	return C;
+}
+
+namespace
+{
+	// Component-space transform of a bone in a clip's first frame, built up the chain from the root.
+	FTransform FirstFrameCS(const UAnimSequence* Clip, const FReferenceSkeleton& Ref, int32 Bone)
+	{
+		FTransform T = FTransform::Identity;
+		for (int32 i = Bone; i != INDEX_NONE; i = Ref.GetParentIndex(i))
+		{
+			FTransform Local;
+			Clip->GetBoneTransform(Local, FSkeletonPoseBoneIndex(i), FAnimExtractContext(0.0), false);
+			T = T * Local;
+		}
+		return T;
+	}
+
+	// The rifle seated in the grip clip's pose as SeatRifles seats it live, kept relative to hand_r, and the left hand
+	// and fingers as that pose has them on the rifle.
+	bool GripFromClip(const UAnimSequence* Clip, const FTransform& Offset, FTransform& GunInHand, FTransform& SupportInGun, TArray<TPair<FName, FQuat>>& Fingers)
+	{
+		const USkeleton* Skeleton = Clip ? Clip->GetSkeleton() : nullptr;
+		if (!Skeleton)
+		{
+			return false;
+		}
+		const FReferenceSkeleton& Ref = Skeleton->GetReferenceSkeleton();
+		const int32 R = Ref.FindBoneIndex(TEXT("hand_r")), L = Ref.FindBoneIndex(TEXT("hand_l"));
+		if (R == INDEX_NONE || L == INDEX_NONE)
+		{
+			return false;
+		}
+		const FTransform HandR = FirstFrameCS(Clip, Ref, R), HandL = FirstFrameCS(Clip, Ref, L);
+		const FTransform Gun = Offset * FTransform(FRotationMatrix::MakeFromXZ(HandL.GetLocation() - HandR.GetLocation(), FVector::UpVector).Rotator(), HandR.GetLocation());
+		GunInHand = Gun.GetRelativeTransform(HandR);
+		SupportInGun = HandL.GetRelativeTransform(Gun);
+		// The aiming clip's left palm sits a few centimetres under the handguard: up onto it.
+		SupportInGun.AddToTranslation(FVector(0.0, 0.0, 3.5));
+		for (int32 i = 0; i < Ref.GetNum(); ++i)
+		{
+			int32 Up = Ref.GetParentIndex(i);
+			while (Up != INDEX_NONE && Up != L)
+			{
+				Up = Ref.GetParentIndex(Up);
+			}
+			if (Up == L)
+			{
+				FTransform Local;
+				Clip->GetBoneTransform(Local, FSkeletonPoseBoneIndex(i), FAnimExtractContext(0.0), false);
+				Fingers.Emplace(Ref.GetBoneName(i), Local.GetRotation());
+			}
+		}
+		return true;
+	}
 }
 
 void AStringerLookWalker::SeatRifles()
@@ -187,17 +246,64 @@ void AStringerLookWalker::DriveAttachedBodies()
 		if (ULODSyncComponent* Sync = Kid->FindComponentByClass<ULODSyncComponent>())
 		{
 			Sync->ForcedLOD = 0;
+			if (bBlendClips && FParse::Param(FCommandLine::Get(), TEXT("StringerHairCards")))
+			{
+				// Test only: the sync holds the grooms on their LOD 0 (strands); this lets them sit on cards. On D73's run
+				// the cards drew nothing at all in the captures.
+				TArray<UGroomComponent*> Grooms;
+				Kid->GetComponents<UGroomComponent>(Grooms);
+				for (FComponentSync& C : Sync->ComponentsToSync)
+				{
+					for (const UGroomComponent* G : Grooms)
+					{
+						if (C.Name == G->GetFName())
+						{
+							C.SyncOption = ESyncOption::Disabled;
+						}
+					}
+				}
+				Sync->RefreshSyncComponents();
+			}
 		}
 		TArray<UMeshComponent*> Meshes;
 		Kid->GetComponents<UMeshComponent>(Meshes);
 		for (UMeshComponent* M : Meshes)
 		{
 			const FName Name = M->GetFName();
-			// Hair as cards, not strands: strands don't show in the scene captures the shots are taken with, and cost more.
+			// Hair as cards where a groom has no strands. The grooms' LOD sync holds them on strands, which the captures do draw.
 			if (UGroomComponent* Groom = Cast<UGroomComponent>(M))
 			{
 				Groom->SetUseCards(true);
 				Groom->SetEnableSimulation(false);
+				// Puppets (D73): a groom's binding carries it onto the face's skin, but these faces sit on bodies shorter
+				// than their presets, and the bound hair either vanished or rode the reference-pose head about 40 cm up.
+				// Unbound, the groom is rigid in the face's reference-pose space, so it rides the face's head bone with
+				// that bone's reference transform taken off. -StringerHairNoBind drops the binding only (test).
+				if (bBlendClips)
+				{
+					Groom->SetBindingAsset(nullptr);
+					USkeletalMeshComponent* const* FaceIt = Skels.FindByPredicate([](const USkeletalMeshComponent* S) { return S->GetFName() == TEXT("Face"); });
+					const USkeletalMesh* FaceMesh = FaceIt ? (*FaceIt)->GetSkeletalMeshAsset() : nullptr;
+					const int32 Head = FaceMesh ? FaceMesh->GetRefSkeleton().FindBoneIndex(TEXT("head")) : INDEX_NONE;
+					if (Head != INDEX_NONE && !FParse::Param(FCommandLine::Get(), TEXT("StringerHairNoBind")))
+					{
+						Groom->AttachToComponent(*FaceIt, FAttachmentTransformRules::KeepRelativeTransform, TEXT("head"));
+						Groom->SetRelativeTransform(FAnimationRuntime::GetComponentSpaceTransformRefPose(FaceMesh->GetRefSkeleton(), Head).Inverse());
+					}
+				}
+				const UGroomAsset* GroomAsset = Groom->GroomAsset;
+				if (bBlendClips && FParse::Param(FCommandLine::Get(), TEXT("StringerHairCards")) && GroomAsset && GroomAsset->GetHairGroupsLOD().Num() > 0)
+				{
+					const TArray<FHairLODSettings>& Lods = GroomAsset->GetHairGroupsLOD()[0].LODs;
+					for (int32 i = 0; i < Lods.Num(); ++i)
+					{
+						if (Lods[i].GeometryType == EGroomGeometryType::Cards)
+						{
+							Groom->SetForcedLOD(i);
+							break;
+						}
+					}
+				}
 			}
 			// The head gear is a plain shell: hair would come straight through it.
 			if ((bShaved && (Name == TEXT("Beard") || Name == TEXT("Mustache"))) || (HelmetMesh && Name == TEXT("Hair")))
@@ -228,8 +334,20 @@ void AStringerLookWalker::DriveAttachedBodies()
 		}
 		if (RifleMesh)
 		{
-			Rifles.Add(AddGear(Kid, Body, RifleMesh, TEXT("hand_r"), FTransform::Identity));
-			RifleBodies.Add(Body);
+			UStaticMeshComponent* Gun = AddGear(Kid, Body, RifleMesh, TEXT("hand_r"), FTransform::Identity);
+			UStringerPuppetAnim* Puppet = bBlendClips ? Cast<UStringerPuppetAnim>(Body->GetAnimInstance()) : nullptr;
+			FTransform GunInHand, SupportInGun;
+			TArray<TPair<FName, FQuat>> Fingers;
+			if (Puppet && GripFromClip(RifleGripClip, RifleOffset, GunInHand, SupportInGun, Fingers))
+			{
+				Gun->SetRelativeTransform(GunInHand);
+				Puppet->HoldRifle(GunInHand, SupportInGun, MoveTemp(Fingers));
+			}
+			else
+			{
+				Rifles.Add(Gun);
+				RifleBodies.Add(Body);
+			}
 		}
 	}
 }
@@ -291,6 +409,17 @@ void AStringerLookWalker::SetGroundSpeed(float CmPerSec)
 		if (UStringerPuppetAnim* Puppet = B.IsValid() ? Cast<UStringerPuppetAnim>(B->GetAnimInstance()) : nullptr)
 		{
 			Puppet->SetGroundSpeed(CmPerSec);
+		}
+	}
+}
+
+void AStringerLookWalker::SetSupportHand(bool bOn)
+{
+	for (const TWeakObjectPtr<USkeletalMeshComponent>& B : DrivenBodies)
+	{
+		if (UStringerPuppetAnim* Puppet = B.IsValid() ? Cast<UStringerPuppetAnim>(B->GetAnimInstance()) : nullptr)
+		{
+			Puppet->SetSupportHand(bOn);
 		}
 	}
 }
