@@ -62,8 +62,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stringer")
 	TObjectPtr<UTexture2D> BottomColour;
 
-	// Attached MetaHuman only (D70): the same colours for garments that take theirs as a vector parameter (the work shirt,
-	// the henley). Alpha 0 leaves the garment as built.
+	// Attached MetaHuman only (D70): the same colours for garments that take theirs as a vector parameter (the henley). Alpha 0 leaves the garment as built.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stringer")
 	FLinearColor TopTint = FLinearColor::Transparent;
 

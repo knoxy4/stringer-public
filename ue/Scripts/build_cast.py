@@ -29,8 +29,10 @@ OUTFITS = {
     "Press": (WI + "OA_Shirt_02", WI + "OA_Jeans", WI + "OA_Boots"),
 }
 FLATS = WI + "OA_Flats"     # civilian women: Epic's flats in place of the boots
-# Garments whose built mesh comes out on the engine's grid material (the build drops their own), and what goes back on.
-OWN_MATERIAL = {WI + "OA_Shirt_02": "/Game/Fab/MetaHuman/Shirt_02/Materials/MI_Shirt_02"}
+# Garments whose built mesh comes out on the engine's grid material (the build drops their own), and what goes on instead.
+# Shirt_02 ships as a plaid: it wears a plain copy of itself (plain_shirt), coloured at spawn.
+OWN_MATERIAL = {WI + "OA_Shirt_02": "/Game/World/Dressed/MI_Shirt_02_Plain"}
+PLAIN_FROM = "/Game/Fab/MetaHuman/Shirt_02/Materials/MI_Shirt_02"
 # The tops, whose masters get loose_hem: each garment is fitted to the body alone, so the jeans' waist pokes through.
 TOPS = ("/Game/Fab/MetaHuman/Shirt_02/Materials/MI_Shirt_02", "/Game/Fab/MetaHuman/T-Shirt/Materials/MI_T-Shirt",
         "/Game/Fab/MetaHuman/AAA_Henley_Shirt/Material/MI_Henley_Shirt_Parametric",
@@ -107,8 +109,40 @@ def outfit_for(ch):
     return tuple(FLATS if female and role.startswith("Civ") and p.endswith("OA_Boots") else p for p in OUTFIT)
 
 
+def plain_shirt():
+    """MI_Shirt_02_Plain: the work shirt with every base-colour texture flat white and its panel colours white, so the
+    colour set at spawn is the shirt's colour. It keeps its normals, so the cloth keeps its weave and folds."""
+    import dressed_lib
+    MEL = unreal.MaterialEditingLibrary
+    src = unreal.load_asset(PLAIN_FROM)
+    base = src.get_base_material()
+    path = OWN_MATERIAL[WI + "OA_Shirt_02"]
+    d, n = path.rsplit("/", 1)
+    mi = EAL.load_asset(path) if EAL.does_asset_exist(path) else unreal.AssetToolsHelpers.get_asset_tools().create_asset(
+        n, d, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    MEL.set_material_instance_parent(mi, src)
+    white = dressed_lib.flat_texture("T_Cloth_White", dressed_lib.CLOTH["White"])
+    for p in MEL.get_texture_parameter_names(base):
+        t = MEL.get_material_default_texture_parameter_value(base, p)
+        if t and "BaseColor" in t.get_name():
+            MEL.set_material_instance_texture_parameter_value(mi, p, white)
+            log(f"plain shirt: {p} ({t.get_name()}) -> white")
+    for p in MEL.get_vector_parameter_names(base):
+        if str(p).startswith("Color_"):
+            MEL.set_material_instance_vector_parameter_value(mi, p, unreal.LinearColor(1, 1, 1, 1))
+    EAL.save_loaded_asset(mi)
+
+
+def tops_usage(m):
+    """Every use a built garment puts its material to. A use the material lacks renders the engine's grid instead."""
+    U = unreal.MaterialUsage
+    for u in (U.MATUSAGE_SKELETAL_MESH, U.MATUSAGE_MORPH_TARGETS, U.MATUSAGE_CLOTHING, U.MATUSAGE_NANITE):
+        unreal.MaterialEditingLibrary.set_base_material_usage(m, u, True)
+    log(f"usage {m.get_name()}: skel={m.get_editor_property('used_with_skeletal_mesh')} morph={m.get_editor_property('used_with_morph_targets')}")
+
+
 def reseat(name, outfit):
-    """Puts a garment's own material back where the build left the grid on it."""
+    """Puts a garment's material on where the build left the grid on it."""
     own = [OWN_MATERIAL[p] for p in outfit if p in OWN_MATERIAL]
     if not own:
         return
@@ -118,13 +152,16 @@ def reseat(name, outfit):
         if not isinstance(mesh, unreal.SkeletalMesh):
             continue
         mats = mesh.get_editor_property("materials")
-        if not any(m.material_interface and m.material_interface.get_name() == "WorldGridMaterial" for m in mats):
+        if not any(m.material_interface and m.material_interface.get_name() in ("WorldGridMaterial", PLAIN_FROM.rsplit("/", 1)[1]) for m in mats):
             continue
-        for m in mats:
+        edited = []
+        for m in mats:      # each element is a copy, as with the body constraints: change it and pass the copies back
             m.set_editor_property("material_interface", mi)
-        mesh.set_editor_property("materials", mats)
-        EAL.save_loaded_asset(mesh)
-        log(f"reseated {mi.get_name()} on {name}/{mesh.get_name()}")
+            edited.append(m)
+        mesh.set_editor_property("materials", edited)
+        EAL.save_loaded_asset(mesh, only_if_is_dirty=False)
+        now = sorted({m.material_interface.get_name() for m in mesh.get_editor_property("materials") if m.material_interface})
+        log(f"reseated {name}/{mesh.get_name()}: {now}")
 
 
 def fixup():
@@ -186,8 +223,11 @@ try:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import dressed_lib
     dressed_lib.cloth_colours()
+    plain_shirt()
     for t in TOPS:
-        dressed_lib.loose_hem(unreal.load_asset(t).get_base_material())
+        base = unreal.load_asset(t).get_base_material()
+        tops_usage(base)
+        dressed_lib.loose_hem(base)
     fixup() if FIXUP else build()
 except Exception:
     log("FAIL " + traceback.format_exc().replace("\n", " | ")[-800:])

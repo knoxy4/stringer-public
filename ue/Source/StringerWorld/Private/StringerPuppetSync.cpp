@@ -62,7 +62,7 @@ namespace
 			{ TEXT("idle"), TEXT("/Game/CAGED/Act/Anims/Act_MM_Idle") },
 			{ TEXT("walk"), TEXT("/Game/CAGED/Act/Anims/Act_MF_Unarmed_Walk_Fwd") },
 			{ TEXT("run_flee"), TEXT("/Game/Anims/MH/MH_MF_Unarmed_Jog_Fwd") },
-			{ TEXT("rifle_idle"), TEXT("/Game/Anims/MH/MH_MF_Rifle_Idle_ADS") },
+			{ TEXT("rifle_idle"), TEXT("/Game/Anims/MH/MH_Idle_Rifle_Hip") },     // the starter pack's hip carry, retargeted
 			{ TEXT("rifle_aim"), TEXT("/Game/Anims/MH/MH_MF_Rifle_Idle_ADS") },
 			{ TEXT("rifle_walk"), TEXT("/Game/Anims/MH/MH_MF_Rifle_Walk_Fwd") },
 			{ TEXT("rifle_fire"), TEXT("/Game/Anims/MH/MH_MF_Rifle_Idle_ADS") },    // MM_Rifle_Fire is additive: not playable single-node

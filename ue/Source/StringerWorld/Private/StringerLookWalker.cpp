@@ -8,6 +8,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Engine/Texture2D.h"
+#include "GroomComponent.h"
 #include "StringerPuppetAnim.h"
 
 AStringerLookWalker::AStringerLookWalker()
@@ -149,11 +150,14 @@ void AStringerLookWalker::DriveAttachedBodies()
 				static const FName Params[] = { TEXT("BaseColor"), TEXT("Diffuse"), TEXT("Base Color"), TEXT("BaseClolor"), TEXT("BaseTexture"),
 					TEXT("Albedo Texture"), TEXT("Texture_Basecolor") };
 				auto Any = [&Garment](const auto& Words) { for (const TCHAR* W : Words) { if (Garment.Contains(W, ESearchCase::CaseSensitive)) { return true; } } return false; };
-				// The work shirt and the henley are coloured by vectors over their own weave: a flat texture there shows as a
-				// grid or is ignored.
-				static const FName Tints[] = { TEXT("Color_left_side"), TEXT("Color_Right_side"), TEXT("ShirtBase") };
-				const bool bByVector = Garment.Contains(TEXT("Shirt_02")) || Garment.Contains(TEXT("Henley"));
-				const FLinearColor Tint = Any(Shoes) ? FLinearColor::Transparent : Any(Bottoms) ? BottomTint : TopTint;
+				// The henley is coloured by vectors over its own weave: it ignores a base-colour texture.
+				static const FName Tints[] = { TEXT("ShirtBase") };
+				const bool bByVector = Garment.Contains(TEXT("Henley"));
+				// The henley lifts and saturates whatever it is given: half the value, a third of the way to grey, reads as the cloth.
+				const FLinearColor Given = Any(Shoes) ? FLinearColor::Transparent : Any(Bottoms) ? BottomTint : TopTint;
+				const float Grey = Given.GetLuminance();
+				const FLinearColor Tint = FLinearColor(FMath::Lerp(Given.R, Grey, 0.33f) * 0.5f, FMath::Lerp(Given.G, Grey, 0.33f) * 0.5f,
+					FMath::Lerp(Given.B, Grey, 0.33f) * 0.5f, Given.A);
 				for (int32 i = 0; bByVector && Tint.A > 0.f && i < S->GetNumMaterials(); ++i)
 				{
 					if (UMaterialInstanceDynamic* Dyn = S->CreateDynamicMaterialInstance(i))
@@ -187,6 +191,12 @@ void AStringerLookWalker::DriveAttachedBodies()
 		for (UMeshComponent* M : Meshes)
 		{
 			const FName Name = M->GetFName();
+			// Hair as cards, not strands: strands don't show in the scene captures the shots are taken with, and cost more.
+			if (UGroomComponent* Groom = Cast<UGroomComponent>(M))
+			{
+				Groom->SetUseCards(true);
+				Groom->SetEnableSimulation(false);
+			}
 			// The head gear is a plain shell: hair would come straight through it.
 			if ((bShaved && (Name == TEXT("Beard") || Name == TEXT("Mustache"))) || (HelmetMesh && Name == TEXT("Hair")))
 			{

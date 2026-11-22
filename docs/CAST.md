@@ -28,7 +28,7 @@ Every garment refits to the body it's built on. The plaid Shirt_04 is gone: it s
 
 Civilian tops: white, cream, pale blue, faded red, brown, grey, mustard, rust, sage. Civilian trousers: blue jeans as built,
 khaki, brown, grey, black. Colours are flat textures (`dressed_lib.CLOTH`) set as each garment's own base colour, so the
-cloth keeps its weave, folds and normals. The work shirt (Shirt_02) and the henley take theirs as colour parameters over their own weave instead. The build drops the work shirt's material and leaves the engine grid on it; `build_cast.py` puts it back after each build, and `build_cast.py fixup` redoes that on every build without rebuilding. Every top's master gets `dressed_lib.loose_hem`, so the jeans' waist stays under the hem.
+cloth keeps its weave, folds and normals. The henley takes its colour as a parameter over its own weave instead. The work shirt (Shirt_02) ships as a plaid, and the build leaves the engine grid on it; `build_cast.py` puts a plain copy of it on (`/Game/World/Dressed/MI_Shirt_02_Plain`, base colour flat white) after each build, and `build_cast.py fixup` redoes that on every build without rebuilding. Every top's master gets `dressed_lib.loose_hem`, so the jeans' waist stays under the hem.
 
 ## Specs
 
