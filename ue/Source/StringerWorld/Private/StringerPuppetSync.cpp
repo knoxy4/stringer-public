@@ -8,6 +8,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
+#include "Engine/Texture2D.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -20,8 +21,21 @@
 namespace
 {
 	const TCHAR* Dressed = TEXT("/Game/World/Dressed");
-	const TCHAR* const Men[] = { TEXT("Bruce"), TEXT("Jorge"), TEXT("Kelvin"), TEXT("Mateo"), TEXT("Orlando"), TEXT("Victor") };
-	const TCHAR* const Women[] = { TEXT("Ada"), TEXT("Asha"), TEXT("Grace"), TEXT("Jelena") };
+	// The cast (D70): who plays each side, built by tools\build_cast.ps1 as /Game/Cast/Built/<preset><role> in that role's
+	// outfit, at a period-normal height and build. No face plays two sides. The specs are in docs/CAST.md.
+	const TCHAR* const Army[] = { TEXT("MateoArmy"), TEXT("TreyArmy"), TEXT("DominicArmy") };
+	const TCHAR* const Militia[] = { TEXT("JorgeMilitia"), TEXT("OrlandoMilitia"), TEXT("MikelMilitia") };
+	const TCHAR* const CrowdMen[] = { TEXT("LorenzoCiv"), TEXT("KelvinCivShirt"), TEXT("WalterCivShirt"), TEXT("IsaiahCivTee"), TEXT("BoCiv") };
+	const TCHAR* const CrowdWomen[] = { TEXT("EttaCivShirt"), TEXT("LaniCivTee"), TEXT("SunitaCivShirt"), TEXT("TuyaCivTee"), TEXT("AdaCivShirt"), TEXT("SookjaCivShirt") };
+	const TCHAR* const MedicMen[] = { TEXT("OmariMedic") };
+	const TCHAR* const MedicWomen[] = { TEXT("CelesteMedic") };
+	const TCHAR* const Press = TEXT("VictorPress");
+	// Flat colours for tops and trousers (dressed_lib.cloth_colours). Civilian clothes of the time: plain, washed out.
+	const TCHAR* const CivTops[] = { TEXT("T_Cloth_White"), TEXT("T_Cloth_Cream"), TEXT("T_Cloth_PaleBlue"), TEXT("T_Cloth_FadedRed"), TEXT("T_Cloth_Brown"),
+		TEXT("T_Cloth_Grey"), TEXT("T_Cloth_Mustard"), TEXT("T_Cloth_Rust"), TEXT("T_Cloth_Sage") };
+	const TCHAR* const MilitiaTops[] = { TEXT("T_Olive"), TEXT("T_Cloth_Drab"), TEXT("T_Cloth_Black"), TEXT("T_Cloth_Khaki"), TEXT("T_Cloth_Grey") };
+	const TCHAR* const CivBottoms[] = { nullptr, nullptr, TEXT("T_Cloth_Khaki"), TEXT("T_Cloth_Brown"), TEXT("T_Cloth_Grey"), TEXT("T_Cloth_Black") };    // null: the jeans as built
+	const TCHAR* const MilitiaBottoms[] = { TEXT("T_Olive"), nullptr, TEXT("T_Olive"), TEXT("T_Cloth_Drab") };
 
 	// Sim anim names (data/anims/manifest.json) -> clips on the MetaHuman skeleton. Walk and idle are CAGED's; the rifle
 	// clips and the jog are the mannequin's, retargeted (ue/Scripts/retarget_mh_anims.py). Cower, hands up, kneel, the
@@ -111,15 +125,20 @@ AStringerLookWalker* UStringerPuppetSync::SpawnPerson(const AgentPose& P)
 	AStringerLookWalker* W = GetWorld()->SpawnActor<AStringerLookWalker>(AStringerLookWalker::StaticClass(), FTransform::Identity, Params);
 	// Who: soldiers and militia are men; the crowd and the medics are mixed. The same agent is the same person every day.
 	const bool bWoman = (P.faction == STRINGER_FACTION_CROWD || P.faction == STRINGER_FACTION_MEDICS) && (P.id % 5) < 2;
-	const FString Name = bWoman ? Women[P.id % UE_ARRAY_COUNT(Women)] : Men[(P.id * 7 + P.faction) % UE_ARRAY_COUNT(Men)];
-	static const TCHAR* const Shirts[] = { TEXT("MI_Shirt_var2"), TEXT("MI_Shirt_var3"), TEXT("MI_Shirt_var4"), TEXT("MI_Shirt_var1"), TEXT("MI_Shirt_var5") };
 	const bool bArmy = P.faction == STRINGER_FACTION_ARMY, bMilitia = P.faction == STRINGER_FACTION_MILITIA;
+	const bool bMedic = P.faction == STRINGER_FACTION_MEDICS;
+	auto Pick = [&P](const auto& Pool, uint32 Salt) { return Pool[(uint32(P.id) * 2654435761u + Salt) % UE_ARRAY_COUNT(Pool)]; };
+	const FString Name = bArmy ? Pick(Army, 1) : bMilitia ? Pick(Militia, 2) : bMedic ? (bWoman ? Pick(MedicWomen, 3) : Pick(MedicMen, 3))
+		: bWoman ? Pick(CrowdWomen, 4) : Pick(CrowdMen, 5);
+	auto Colour = [](const TCHAR* Tex) { return Tex ? Asset<UTexture2D>(Tex) : nullptr; };
 	const int32 First = AnimByIndex.IsValidIndex(P.anim) && AnimByIndex[P.anim] ? int32(P.anim) : 0;
 	W->bBlendClips = !Stringer::Flag(TEXT("StringerPlainClips"));
 	W->SetClip(AnimByIndex[First], ClipByIndex[First].bLoop, ClipByIndex[First].Rate, ClipByIndex[First].bHoldEnd, ClipByIndex[First].StartSec,
 		ClipByIndex[First].HoldAtSec);
-	W->ShirtMaterial = bArmy ? Asset<UMaterialInterface>(TEXT("MI_OliveTop")) : Asset<UMaterialInterface>(Shirts[P.id % UE_ARRAY_COUNT(Shirts)]);
-	W->TrousersMaterial = (bArmy || bMilitia || P.faction == STRINGER_FACTION_MEDICS) ? Asset<UMaterialInterface>(TEXT("MI_OliveLegs")) : nullptr;
+	// Uniform olive for the army; odds and ends of drab for the militia; white over olive for the medics; the crowd in
+	// whatever it owns. A militiaman keeps one colour whatever build plays him, so salts differ from the face's.
+	W->TopColour = Colour(bArmy ? TEXT("T_Olive") : bMilitia ? Pick(MilitiaTops, 11) : bMedic ? TEXT("T_Cloth_White") : Pick(CivTops, 12));
+	W->BottomColour = Colour(bArmy || bMedic ? TEXT("T_Olive") : bMilitia ? Pick(MilitiaBottoms, 13) : Pick(CivBottoms, 14));
 	W->bShaved = bArmy || (P.id % 3) != 0;
 	if (bArmy)
 	{
@@ -263,6 +282,7 @@ void UStringerPuppetSync::Sync(const AgentPose* Poses, int32 Count)
 			Vehicles.Add(bVehicle ? SpawnVehicle() : nullptr);
 			PuppetAnim.Add(bVehicle ? 0xFFFF : P.anim);
 			PuppetLift.Add(P.z < 50 ? float(Lift(P.x, P.y)) : 0.f);
+			PuppetYaw.Add(float(P.yaw_md / 1000.0));
 		}
 		PuppetLift[i] += ((P.z < 50 ? float(Lift(P.x, P.y)) : 0.f) - PuppetLift[i]) * 0.3f;      // upper floors are the sim's own heights
 		const bool bActive = (P.flags & STRINGER_AGENT_ACTIVE) != 0;
@@ -279,7 +299,10 @@ void UStringerPuppetSync::Sync(const AgentPose* Poses, int32 Count)
 		{
 			continue;
 		}
-		W->SetActorLocationAndRotation(FVector(P.x, P.y, P.z + PuppetLift[i]), Facing);
+		// The sim turns a person in one tick; a body takes a few steps. Cosmetic: positions stay sim truth (D70).
+		const float Turn = FMath::FindDeltaAngleDegrees(PuppetYaw[i], float(Facing.Yaw));
+		PuppetYaw[i] = FMath::UnwindDegrees(PuppetYaw[i] + FMath::Clamp(Turn * 0.35f, -12.f, 12.f));
+		W->SetActorLocationAndRotation(FVector(P.x, P.y, P.z + PuppetLift[i]), FRotator(0.0, PuppetYaw[i], 0.0));
 		if (PuppetAnim[i] != P.anim && AnimByIndex.IsValidIndex(P.anim) && AnimByIndex[P.anim])
 		{
 			const FClip& Clip = ClipByIndex[P.anim];
@@ -323,7 +346,7 @@ void UStringerPuppetSync::SyncPhotographer(const FVector& Feet, double YawDeg, d
 		Shadow->bShadowOnly = true;
 		Shadow->bShaved = true;
 		Shadow->SetClip(AnimByIndex[0], true);
-		if (UClass* Cls = LoadClass<AActor>(nullptr, TEXT("/Game/Cast/Built/Victor/BP_Victor.BP_Victor_C")))
+		if (UClass* Cls = LoadClass<AActor>(nullptr, *FString::Printf(TEXT("/Game/Cast/Built/%s/BP_%s.BP_%s_C"), Press, Press, Press)))
 		{
 			if (AActor* Body = GetWorld()->SpawnActor<AActor>(Cls, FTransform(FRotator(0.0, -90.0, 0.0)), Params))
 			{

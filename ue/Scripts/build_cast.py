@@ -1,10 +1,12 @@
-"""Builds Epic's preset MetaHumans in the premade shirt, jeans and boots (D34): /Game/Cast/Built/<Preset>/BP_<Preset>. The faces and
-hair are the presets' own. Merrick stays out of this: he's the player. One build per editor session, because a build leaks
-commit and hangs on quit (tools/build_cast.ps1 runs the chain). Progress lines go to _scratch/cast/<Preset>.txt.
+"""Builds one cast member: Epic's preset MetaHuman, its body set to a period-normal height and build, dressed for a role
+(D70): /Game/Cast/Built/<Name>/BP_<Name>, where <Name> is the preset and the role, e.g. MateoArmy. The face and hair are the
+preset's own. Merrick stays out of this: he's the player. One build per editor session, because a build leaks commit and
+hangs on quit (tools/build_cast.ps1 runs the chain). Progress lines go to _scratch/cast/<Name>.txt.
 
-    UnrealEditor.exe Stringer.uproject /Engine/Maps/Entry -ExecCmds="py .../build_cast.py Bruce"
+    UnrealEditor.exe Stringer.uproject /Engine/Maps/Entry -ExecCmds="py .../build_cast.py Mateo Army 168 medium"
 """
 import os
+import re
 import sys
 import time
 import traceback
@@ -15,9 +17,25 @@ sub = unreal.get_editor_subsystem(unreal.MetaHumanCharacterEditorSubsystem)
 CHARACTERS = "/Game/Cast/Characters"
 BUILT = "/Game/Cast/Built"
 COMMON = "/Game/CAGED/MetaHumans/Common"
-OUTFIT = ("/Game/Fab/MetaHuman/WI_OA_Shirt_04", "/Game/Fab/MetaHuman/WI_OA_Jeans", "/Game/Fab/MetaHuman/WI_OA_Boots")
-preset = sys.argv[1]
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "_scratch", "cast", preset + ".txt")
+WI = "/Game/Fab/MetaHuman/WI_"
+# Garments that refit to any body. The plaid Shirt_04 is gone: it fits two body shapes and ballooned on the rest (D70).
+OUTFITS = {
+    "Army": (WI + "OA_Shirt_02", WI + "OA_Jeans", WI + "OA_Boots"),          # fatigue shirt and trousers, olive at spawn
+    "Militia": (WI + "T-Shirt", WI + "OA_Jeans", WI + "OA_Boots"),
+    "Civ": (WI + "AAA_Henley_Shirt", WI + "OA_Jeans", WI + "OA_Boots"),
+    "CivB": (WI + "Crew_Neck_T-Shirt", WI + "OA_Jeans", WI + "OA_Boots"),
+    "Medic": (WI + "T-Shirt", WI + "OA_Jeans", WI + "OA_Boots"),
+}
+# Girths in cm by build, (chest, waist, hip): a 1980 Central American street, not a gym (D70).
+BUILDS = {
+    "m": {"slim": (90, 76, 92), "medium": (96, 82, 96), "stocky": (102, 90, 100)},
+    "f": {"slim": (84, 68, 92), "medium": (88, 72, 96), "full": (94, 80, 102)},
+}
+preset, role = sys.argv[1], sys.argv[2]
+height_cm, build_name = float(sys.argv[3]), sys.argv[4]
+NAME = re.sub("[^A-Za-z0-9]", "", preset) + role      # Sook-ja -> SookjaCivShirt
+OUTFIT = OUTFITS[role]
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "_scratch", "cast", NAME + ".txt")
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 
 
@@ -48,9 +66,24 @@ def dress(ch):
             raise RuntimeError("could not select a garment")
 
 
+def shape(ch):
+    """Height and girths as active constraints; everything else follows the preset. The fit runs on set, the commit saves it."""
+    cons = sub.get_body_constraints(ch)
+    sex = "f" if next(c for c in cons if c.name == "Masculine/Feminine").target_measurement > 0 else "m"
+    want = dict(zip(("Chest", "Waist", "Hip"), BUILDS[sex][build_name]), Height=height_cm)
+    for c in cons:
+        c.is_active = c.name in want
+        if c.is_active:
+            c.target_measurement = max(c.min_measurement, min(c.max_measurement, want[c.name]))
+    sub.set_body_constraints(ch, cons)
+    sub.commit_body_state(ch)
+    got = {c.name: round(c.target_measurement, 1) for c in sub.get_body_constraints(ch) if c.name in want}
+    log(f"body {sex} {build_name} want={want} got={got}")
+
+
 def build():
     t0 = time.time()
-    dst = f"{CHARACTERS}/{preset}"
+    dst = f"{CHARACTERS}/{NAME}"
     if EAL.does_asset_exist(dst):
         raise RuntimeError(dst + " exists: delete it first, a rebuild over a built character keeps stale parts")
     ch = EAL.duplicate_asset(f"/MetaHumanCharacter/Optional/Presets/{preset}", dst)
@@ -58,6 +91,7 @@ def build():
     if not sub.try_add_object_to_edit(ch):
         raise RuntimeError("cannot edit " + dst)
     try:
+        shape(ch)       # before the rig: the face's joints are fitted to the body as it is then
         rig = unreal.MetaHumanCharacterAutoRiggingRequestParams()
         rig.blocking, rig.report_progress, rig.rig_type = True, False, unreal.MetaHumanRigType.JOINTS_ONLY
         sub.request_auto_rigging(ch, rig)
@@ -80,12 +114,15 @@ def build():
         if sub.is_object_added_for_editing(ch):
             sub.remove_object_to_edit(ch)
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(False, True)
-    made = EAL.does_asset_exist(f"{BUILT}/{preset}/BP_{preset}")
-    clothing = [str(p).rsplit(".", 1)[-1] for p in EAL.list_assets(f"{BUILT}/{preset}/Clothing", recursive=True)]
-    log(f"{'BUILT' if made else 'FAIL no blueprint'} {preset} {time.time() - t0:.0f}s clothing={clothing}")
+    made = EAL.does_asset_exist(f"{BUILT}/{NAME}/BP_{NAME}")
+    clothing = [str(p).rsplit(".", 1)[-1] for p in EAL.list_assets(f"{BUILT}/{NAME}/Clothing", recursive=True)]
+    log(f"{'BUILT' if made else 'FAIL no blueprint'} {NAME} {time.time() - t0:.0f}s clothing={clothing}")
 
 
 try:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import dressed_lib
+    dressed_lib.cloth_colours()
     build()
 except Exception:
     log("FAIL " + traceback.format_exc().replace("\n", " | ")[-800:])

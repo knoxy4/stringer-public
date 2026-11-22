@@ -783,6 +783,18 @@ def flat_texture(name, rgb):
     return EAL.load_asset(path)
 
 
+# The cast's cloth colours (D70), sRGB: what StringerPuppetSync sets as a garment's base colour. Plain and washed out.
+CLOTH = {"White": (214, 210, 198), "Cream": (200, 188, 158), "PaleBlue": (146, 166, 186), "FadedRed": (138, 72, 62),
+         "Brown": (98, 76, 56), "Grey": (118, 118, 112), "Mustard": (166, 138, 64), "Rust": (146, 92, 60), "Sage": (122, 134, 106),
+         "Drab": (94, 90, 70), "Black": (38, 38, 38), "Khaki": (148, 134, 100)}
+
+
+def cloth_colours():
+    """T_Cloth_<name> for each of CLOTH, plus the army's T_Olive."""
+    flat_texture("T_Olive", (74, 77, 63))
+    return {k: flat_texture("T_Cloth_" + k, rgb) for k, rgb in CLOTH.items()}
+
+
 def garment_in(name, parent, param, tex):
     """A premade garment in another colour. It keeps its fabric normals: a plain material on it reads as a smooth egg."""
     path = f"{DIR}/{name}"

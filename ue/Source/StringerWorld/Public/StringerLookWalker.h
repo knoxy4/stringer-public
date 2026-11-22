@@ -9,6 +9,7 @@ class UAnimSequence;
 class UMaterialInterface;
 class UStaticMesh;
 class UStaticMeshComponent;
+class UTexture2D;
 
 // G0 puppet: plays one animation, optionally walking a straight line. Tag "LookSubject" marks the figure the look cameras
 // frame. It carries either its own mesh or a MetaHuman blueprint attached in the level, which it drives and dresses on the
@@ -51,6 +52,15 @@ public:
 	// Attached MetaHuman only: replaces the outfit's jeans.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stringer")
 	TObjectPtr<UMaterialInterface> TrousersMaterial;
+
+	// Attached MetaHuman only (D70): one flat colour for the outfit's top, set as the base colour of each top garment's own
+	// material, so the cloth keeps its weave and folds. Null leaves the top as built.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stringer")
+	TObjectPtr<UTexture2D> TopColour;
+
+	// Attached MetaHuman only (D70): the same for trousers. Shoes and boots stay as built.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stringer")
+	TObjectPtr<UTexture2D> BottomColour;
 
 	// Attached MetaHuman only: hides the beard and mustache grooms.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stringer")

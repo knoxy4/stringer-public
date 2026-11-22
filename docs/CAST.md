@@ -1,0 +1,42 @@
+# The cast (D70)
+
+Who plays each side, what they wear and how they're built. `tools\run_stringer.ps1 -Mode cast -Only <specs>` builds them
+(`ue/Scripts/build_cast.py`, one editor session each, about 5 min). `StringerPuppetSync` picks from these pools by agent id,
+so the same agent is the same person every day. No face plays two sides.
+
+A spec is `preset:role:height_cm:build`. The build lands at `/Game/Cast/Built/<preset><role>`. Height and the girths of the
+build (chest, waist, hip) are set as active body constraints before rigging; everything else is the preset's own. Builds:
+men slim 90/76/92, medium 96/82/96, stocky 102/90/100; women slim 84/68/92, medium 88/72/96, full 94/80/102 (cm).
+
+Heights follow a Central American street around 1980, not Epic's presets (whose men run 180 to 194 cm): men 160 to 175,
+women 148 to 162. Faces were cast by skin tone from the presets' own face textures: mostly mestizo browns, a few darker
+for the Atlantic coast, and the palest preset is the foreign photographer.
+
+## Outfits
+
+Every garment refits to the body it's built on. The plaid Shirt_04 is gone: it ships two body shapes and ballooned on the rest.
+
+| Role | Garments | Colour at spawn |
+|---|---|---|
+| Army | Shirt_02 (rolled sleeves), Jeans, Boots | olive top and trousers; field cap, AK |
+| Militia | T-Shirt, Jeans, Boots | drab top (olive, drab, black, khaki, grey); olive, drab or blue trousers; AK |
+| Civ | Henley, Jeans, Boots | civilian palette below |
+| CivShirt | Shirt_02, Jeans, Boots | civilian palette |
+| CivTee | Crew neck T-shirt, Jeans, Boots | civilian palette |
+| Medic | T-Shirt, Jeans, Boots | white top, olive trousers |
+| Press | Shirt_02, Jeans, Boots | as built |
+
+Civilian tops: white, cream, pale blue, faded red, brown, grey, mustard, rust, sage. Civilian trousers: blue jeans as built,
+khaki, brown, grey, black. Colours are flat textures (`dressed_lib.CLOTH`) set as each garment's own base colour, so the
+cloth keeps its weave, folds and normals.
+
+## Specs
+
+| Pool | Specs |
+|---|---|
+| Army | `Mateo:Army:168:slim`, `Trey:Army:171:medium`, `Dominic:Army:166:medium` |
+| Militia | `Jorge:Militia:169:medium`, `Orlando:Militia:174:slim`, `Mikel:Militia:172:slim` |
+| Crowd, men | `Lorenzo:Civ:165:slim`, `Kelvin:CivShirt:170:medium`, `Walter:CivShirt:163:medium`, `Isaiah:CivTee:172:stocky`, `Bo:Civ:167:stocky` |
+| Crowd, women | `Etta:CivShirt:158:medium`, `Lani:CivTee:152:full`, `Sunita:CivShirt:156:slim`, `Tuya:CivTee:150:medium`, `Ada:CivShirt:160:medium`, `Sook-ja:CivShirt:149:slim` |
+| Medics | `Omari:Medic:173:medium`, `Celeste:Medic:162:slim` |
+| Press (the photographer's shadow) | `Victor:Press:178:medium` |

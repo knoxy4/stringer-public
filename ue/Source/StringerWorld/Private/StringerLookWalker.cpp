@@ -5,7 +5,9 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Animation/AnimSequence.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Engine/Texture2D.h"
 #include "StringerPuppetAnim.h"
 
 AStringerLookWalker::AStringerLookWalker()
@@ -137,6 +139,26 @@ void AStringerLookWalker::DriveAttachedBodies()
 			for (int32 i = 0; Cloth && i < S->GetNumMaterials(); ++i)
 			{
 				S->SetMaterial(i, Cloth);
+			}
+			if (!Cloth && S != Body && S->GetFName() != TEXT("Face") && Built)
+			{
+				// Garments by their material's name (D70). Each pack names its base colour differently; a name the
+				// material lacks is ignored, so every known one is set.
+				static const TCHAR* const Bottoms[] = { TEXT("jeans"), TEXT("Jean"), TEXT("pant"), TEXT("Pant"), TEXT("trouser"), TEXT("btm") };
+				static const TCHAR* const Shoes[] = { TEXT("boot"), TEXT("Boot"), TEXT("shoe"), TEXT("Shoe"), TEXT("flat"), TEXT("Flat"), TEXT("hightop"), TEXT("Hightop") };
+				static const FName Params[] = { TEXT("BaseColor"), TEXT("Diffuse"), TEXT("Base Color"), TEXT("BaseColorMap"), TEXT("Albedo"), TEXT("Color") };
+				auto Any = [&Garment](const auto& Words) { for (const TCHAR* W : Words) { if (Garment.Contains(W, ESearchCase::CaseSensitive)) { return true; } } return false; };
+				UTexture2D* Colour = Any(Shoes) ? nullptr : Any(Bottoms) ? BottomColour.Get() : TopColour.Get();
+				for (int32 i = 0; Colour && i < S->GetNumMaterials(); ++i)
+				{
+					if (UMaterialInstanceDynamic* Dyn = S->CreateDynamicMaterialInstance(i))
+					{
+						for (const FName& P : Params)
+						{
+							Dyn->SetTextureParameterValue(P, Colour);
+						}
+					}
+				}
 			}
 		}
 		if (ULODSyncComponent* Sync = Kid->FindComponentByClass<ULODSyncComponent>())

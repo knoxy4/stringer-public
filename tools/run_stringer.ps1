@@ -27,7 +27,7 @@
 #   greybox    commandlet: Scripts\build_greybox.py builds /Game/World/L_LookTest (the dressed G0 street, D33)
 #   retarget   commandlet: Scripts\retarget_mh_anims.py writes /Game/Anims/MH (run before greybox on a fresh Content)
 #   block01    commandlet: Scripts\build_block01.py builds /Game/World/L_Block01 from data\map\block01.grid.json
-#   cast       full editor, tools\build_cast.ps1: Epic's presets named by -Only, dressed, into /Game/Cast/Built (about 5 min each)
+#   cast       full editor, tools\build_cast.ps1: cast specs preset:role:height_cm:build named by -Only, into /Game/Cast/Built (about 5 min each)
 #   casttest   commandlet: Scripts\build_cast_test.py builds /Game/Cast/L_CastTest with the preset named by -Only
 #   perfcrowd  commandlet: Scripts\build_perf_crowd.py builds /Game/World/Perf/L_PerfCrowd, the G0 street with the crowd of 32
 #   perfaudit  tools\perf_sweep.ps1 under one gpu lease: one -game process per setting at 1440p -> _scratch\perf\<stamp>\report.md.

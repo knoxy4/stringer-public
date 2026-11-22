@@ -71,4 +71,5 @@ private:
 	TWeakObjectPtr<class AStringerRoad> Road;     // the level's road surface, if it has one
 	bool bGroundRead = false;
 	TArray<float> PuppetLift;       // parallel to Puppets: eased, so a kerb is a step and not a jump
+	TArray<float> PuppetYaw;        // parallel to Puppets: the facing shown, turned toward the sim's at a walker's pace (D70)
 };
