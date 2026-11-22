@@ -128,8 +128,22 @@ AStringerLookWalker* UStringerPuppetSync::SpawnPerson(const AgentPose& P)
 	const bool bArmy = P.faction == STRINGER_FACTION_ARMY, bMilitia = P.faction == STRINGER_FACTION_MILITIA;
 	const bool bMedic = P.faction == STRINGER_FACTION_MEDICS;
 	auto Pick = [&P](const auto& Pool, uint32 Salt) { return Pool[(uint32(P.id) * 2654435761u + Salt) % UE_ARRAY_COUNT(Pool)]; };
-	const FString Name = bArmy ? Pick(Army, 1) : bMilitia ? Pick(Militia, 2) : bMedic ? (bWoman ? Pick(MedicWomen, 3) : Pick(MedicMen, 3))
-		: bWoman ? Pick(CrowdWomen, 4) : Pick(CrowdMen, 5);
+	// The face: the pool's pick, or the next one built after it, so a cast that is part built still has bodies.
+	auto Face = [&P](const auto& Pool, uint32 Salt) -> FString
+	{
+		const uint32 N = UE_ARRAY_COUNT(Pool), Start = (uint32(P.id) * 2654435761u + Salt) % N;
+		for (uint32 k = 0; k < N; ++k)
+		{
+			const TCHAR* B = Pool[(Start + k) % N];
+			if (LoadClass<AActor>(nullptr, *FString::Printf(TEXT("/Game/Cast/Built/%s/BP_%s.BP_%s_C"), B, B, B)))
+			{
+				return B;
+			}
+		}
+		return Pool[Start];
+	};
+	const FString Name = bArmy ? Face(Army, 1) : bMilitia ? Face(Militia, 2) : bMedic ? (bWoman ? Face(MedicWomen, 3) : Face(MedicMen, 3))
+		: bWoman ? Face(CrowdWomen, 4) : Face(CrowdMen, 5);
 	auto Colour = [](const TCHAR* Tex) { return Tex ? Asset<UTexture2D>(Tex) : nullptr; };
 	const int32 First = AnimByIndex.IsValidIndex(P.anim) && AnimByIndex[P.anim] ? int32(P.anim) : 0;
 	W->bBlendClips = !Stringer::Flag(TEXT("StringerPlainClips"));
