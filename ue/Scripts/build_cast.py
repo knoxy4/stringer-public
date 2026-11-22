@@ -23,7 +23,8 @@ OUTFITS = {
     "Army": (WI + "OA_Shirt_02", WI + "OA_Jeans", WI + "OA_Boots"),          # fatigue shirt and trousers, olive at spawn
     "Militia": (WI + "T-Shirt", WI + "OA_Jeans", WI + "OA_Boots"),
     "Civ": (WI + "AAA_Henley_Shirt", WI + "OA_Jeans", WI + "OA_Boots"),
-    "CivB": (WI + "Crew_Neck_T-Shirt", WI + "OA_Jeans", WI + "OA_Boots"),
+    "CivShirt": (WI + "OA_Shirt_02", WI + "OA_Jeans", WI + "OA_Boots"),
+    "CivTee": (WI + "Crew_Neck_T-Shirt", WI + "OA_Jeans", WI + "OA_Boots"),
     "Medic": (WI + "T-Shirt", WI + "OA_Jeans", WI + "OA_Boots"),
     "Press": (WI + "OA_Shirt_02", WI + "OA_Jeans", WI + "OA_Boots"),
 }
@@ -38,7 +39,7 @@ SPEC = " ".join(sys.argv[1:]).strip("'\" ").replace(" ", ":")
 preset, role, height_cm, build_name = SPEC.split(":")
 height_cm = float(height_cm)
 NAME = re.sub("[^A-Za-z0-9]", "", preset) + role      # Sook-ja -> SookjaCivShirt
-OUTFIT = OUTFITS[role]
+OUTFIT = OUTFITS.get(role)
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "_scratch", "cast", NAME + ".txt")
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 
@@ -135,6 +136,8 @@ def build():
 
 
 try:
+    if OUTFIT is None:
+        raise RuntimeError(f"no outfit for role {role}: one of {sorted(OUTFITS)}")
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import dressed_lib
     dressed_lib.cloth_colours()
