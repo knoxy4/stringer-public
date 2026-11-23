@@ -5,6 +5,7 @@
 #include "AnimationRuntime.h"
 #include "BoneContainer.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "TwoBoneIK.h"
 
 namespace
 {
@@ -48,9 +49,18 @@ void UStringerPuppetAnim::Play(UAnimSequence* Clip, bool bLooping, float Rate, f
 	NowStride = bNowLoop ? float(Travel.Size2D() / FMath::Max(Len, 0.1)) : 0.f;
 }
 
+void UStringerPuppetAnim::HoldRifle(const FTransform& InGunInHand, const FTransform& InSupportInGun, TArray<TPair<FName, FQuat>>&& InFingers)
+{
+	bHasRifle = true;
+	GunInHand = InGunInHand;
+	SupportInGun = InSupportInGun;
+	SupportFingers = MoveTemp(InFingers);
+}
+
 void UStringerPuppetAnim::NativeUpdateAnimation(float DeltaSeconds)
 {
 	Super::NativeUpdateAnimation(DeltaSeconds);
+	SupportAlpha = FMath::Clamp(SupportAlpha + DeltaSeconds * ((bHasRifle && bSupportWanted) ? 4.f : -4.f), 0.f, 1.f);
 	if (Now)
 	{
 		// Feet in step with the ground: within reason, so a shove from the crowd doesn't make anyone moonwalk or sprint.
@@ -101,6 +111,13 @@ void FStringerPuppetAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float De
 	WasWeight = A->Was ? Left * Left * (3.f - 2.f * Left) : 0.f;
 	HeadYaw = A->HeadYaw;
 	HeadPitch = A->HeadPitch;
+	SupportAlpha = A->SupportAlpha;
+	if (SupportAlpha > 0.f)
+	{
+		GunInHand = A->GunInHand;
+		SupportInGun = A->SupportInGun;
+		SupportFingers = A->SupportFingers;
+	}
 }
 
 bool FStringerPuppetAnimProxy::Evaluate(FPoseContext& Output)
@@ -139,6 +156,46 @@ bool FStringerPuppetAnimProxy::Evaluate(FPoseContext& Output)
 				FTransform& T = Output.Pose[Index];
 				T.SetRotation((T.GetRotation() * Turn).GetNormalized());
 			}
+		}
+	}
+	if (SupportAlpha > 0.01f)
+	{
+		// The left hand on the handguard: the fingers closed as in the aiming clip, then the arm reaches with two-bone IK.
+		const FBoneContainer& Required = Output.Pose.GetBoneContainer();
+		auto Index = [&Required, &Output](const FName Bone)
+		{
+			const int32 MeshIndex = Required.GetPoseBoneIndexForBoneName(Bone);
+			const FCompactPoseBoneIndex I = MeshIndex == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Required.MakeCompactPoseIndex(FMeshPoseBoneIndex(MeshIndex));
+			return Output.Pose.IsValidIndex(I) ? I : FCompactPoseBoneIndex(INDEX_NONE);
+		};
+		// The aiming clip's left fingers lie open, so they take the right hand's grip where the bone has a twin: the
+		// skeleton mirrors its sides, so the same local rotation closes the left hand the same way.
+		for (const TPair<FName, FQuat>& F : SupportFingers)
+		{
+			const FCompactPoseBoneIndex I = Index(F.Key);
+			if (I.IsValid())
+			{
+				FString Twin = F.Key.ToString();
+				const FCompactPoseBoneIndex J = Twin.EndsWith(TEXT("_l")) ? Index(FName(*(Twin.LeftChop(2) + TEXT("_r")))) : FCompactPoseBoneIndex(INDEX_NONE);
+				const FQuat Grip = J.IsValid() ? Output.Pose[J].GetRotation() : F.Value;
+				FTransform& T = Output.Pose[I];
+				T.SetRotation(FQuat::Slerp(T.GetRotation(), Grip, SupportAlpha).GetNormalized());
+			}
+		}
+		const FCompactPoseBoneIndex HandR = Index(TEXT("hand_r")), Upper = Index(TEXT("upperarm_l")), Lower = Index(TEXT("lowerarm_l")), HandL = Index(TEXT("hand_l"));
+		if (HandR.IsValid() && Upper.IsValid() && Lower.IsValid() && HandL.IsValid())
+		{
+			FCSPose<FCompactPose> CS;
+			CS.InitPose(Output.Pose);
+			const FTransform Want = SupportInGun * (GunInHand * CS.GetComponentSpaceTransform(HandR));
+			FTransform U = CS.GetComponentSpaceTransform(Upper), L = CS.GetComponentSpaceTransform(Lower), H = CS.GetComponentSpaceTransform(HandL);
+			// The elbow keeps bending the way it already does, out and down.
+			const FVector Pole = L.GetLocation() + (L.GetLocation() - 0.5 * (U.GetLocation() + H.GetLocation())) + FVector(0.0, 0.0, -2.0);
+			AnimationCore::SolveTwoBoneIK(U, L, H, Pole, Want.GetLocation(), false, 1.0, 1.0);
+			H.SetRotation(Want.GetRotation());
+			TArray<FBoneTransform> Arm = { FBoneTransform(Upper, U), FBoneTransform(Lower, L), FBoneTransform(HandL, H) };
+			CS.LocalBlendCSBoneTransforms(Arm, SupportAlpha);
+			FCSPose<FCompactPose>::ConvertComponentPosesToLocalPoses(MoveTemp(CS), Output.Pose);
 		}
 	}
 	return true;

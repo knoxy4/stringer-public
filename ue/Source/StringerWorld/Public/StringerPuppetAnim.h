@@ -24,6 +24,10 @@ struct FStringerPuppetAnimProxy : public FAnimInstanceProxy
 	float WasWeight = 0.f;       // 1 = all the old clip, 0 = all the new one
 	float HeadYaw = 0.f;         // degrees, + = to the figure's left
 	float HeadPitch = 0.f;       // degrees, + = up
+	FTransform GunInHand;        // the rifle relative to hand_r
+	FTransform SupportInGun;     // where hand_l holds it, relative to the rifle
+	TArray<TPair<FName, FQuat>> SupportFingers;     // the left hand's finger rotations on the handguard
+	float SupportAlpha = 0.f;    // 0 = the clip's own left arm, 1 = on the handguard
 
 protected:
 	virtual void PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds) override;
@@ -45,6 +49,10 @@ public:
 	void SetGroundSpeed(float CmPerSec) { GroundSpeed = CmPerSec; }
 	// Turn the head toward this point, as far as a neck goes. bLook false lets it come back.
 	void LookAt(bool bLook, const FVector& World) { bLooking = bLook; LookPoint = World; }
+	// The rifle in the right hand, and the left hand's grip on it (D73): from the aiming clip, so every clip holds it alike.
+	void HoldRifle(const FTransform& InGunInHand, const FTransform& InSupportInGun, TArray<TPair<FName, FQuat>>&& InFingers);
+	// Put the left hand on the rifle's handguard, or give the arm back to the clip. Eases either way.
+	void SetSupportHand(bool bOn) { bSupportWanted = bOn; }
 
 	virtual void NativeUpdateAnimation(float DeltaSeconds) override;
 
@@ -74,4 +82,10 @@ private:
 	FVector LookPoint = FVector::ZeroVector;
 	float HeadYaw = 0.f;
 	float HeadPitch = 0.f;
+	bool bHasRifle = false;
+	bool bSupportWanted = false;
+	float SupportAlpha = 0.f;
+	FTransform GunInHand;
+	FTransform SupportInGun;
+	TArray<TPair<FName, FQuat>> SupportFingers;
 };

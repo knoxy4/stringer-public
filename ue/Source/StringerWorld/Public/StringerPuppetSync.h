@@ -57,6 +57,12 @@ private:
 		float HoldAtSec = -1.f;
 	};
 	TArray<FClip> ClipByIndex;
+	// Each sim anim's clips, the first being AnimByIndex's: a person keeps one of them (D75).
+	TArray<TArray<UAnimSequence*>> Variants;
+	UPROPERTY()
+	TArray<TObjectPtr<UAnimSequence>> VariantRefs;    // keeps Variants loaded
+	UAnimSequence* ClipFor(int32 Anim, int32 Id) const;
+	float StartFor(int32 Anim, int32 Id) const;
 	AStringerLookWalker* SpawnPerson(const AgentPose& P);
 	AActor* SpawnVehicle();
 	TArray<FString> AnimNames;
@@ -71,4 +77,5 @@ private:
 	TWeakObjectPtr<class AStringerRoad> Road;     // the level's road surface, if it has one
 	bool bGroundRead = false;
 	TArray<float> PuppetLift;       // parallel to Puppets: eased, so a kerb is a step and not a jump
+	TArray<float> PuppetYaw;        // parallel to Puppets: the facing shown, turned toward the sim's at a walker's pace (D70)
 };

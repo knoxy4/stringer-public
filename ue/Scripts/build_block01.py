@@ -415,12 +415,12 @@ def air(m):
         if isinstance(a, unreal.DirectionalLight):
             c = a.get_component_by_class(unreal.DirectionalLightComponent)
             if c.get_editor_property("cast_shadows"):
-                a.set_actor_rotation(unreal.Rotator(0, -19.0, 215.0), False)
-                setp(c, "intensity", 6.4)
+                a.set_actor_rotation(unreal.Rotator(0, -11.0, 215.0), False)     # late afternoon (D74; was -19)
+                setp(c, "intensity", 7.4)
                 setp(c, "use_temperature", True)
-                setp(c, "temperature", 5000.0)
+                setp(c, "temperature", 4100.0)
                 setp(c, "contact_shadow_length", 0.07)
-                setp(c, "volumetric_scattering_intensity", 1.6)
+                setp(c, "volumetric_scattering_intensity", 2.8)
                 setp(c, "light_source_angle", 1.2)
                 setp(c, "dynamic_shadow_distance_movable_light", 12000.0)
             else:
@@ -428,19 +428,22 @@ def air(m):
                 setp(c, "light_color", unreal.Color(r=255, g=226, b=190, a=255))
         elif isinstance(a, unreal.SkyLight):
             c = a.get_component_by_class(unreal.SkyLightComponent)
-            setp(c, "intensity", 3.0)
+            setp(c, "intensity", 2.3)
             setp(c, "occlusion_max_distance", 1000.0)
             setp(c, "min_occlusion", 0.03)
         elif isinstance(a, unreal.ExponentialHeightFog):
             c = a.get_component_by_class(unreal.ExponentialHeightFogComponent)
-            setp(c, "fog_density", 0.017)
+            setp(c, "fog_density", 0.013)
             setp(c, "fog_height_falloff", 0.12)
             setp(c, "start_distance", 600.0)
             setp(c, "fog_max_opacity", 0.9)
-            setp(c, "fog_inscattering_luminance", unreal.LinearColor(0.62, 0.55, 0.46, 1))
+            setp(c, "fog_inscattering_luminance", unreal.LinearColor(0.60, 0.49, 0.37, 1))
+            setp(c, "directional_inscattering_luminance", unreal.LinearColor(1.0, 0.68, 0.40, 1))     # the haze glows toward the sun
+            setp(c, "directional_inscattering_exponent", 6.0)
+            setp(c, "volumetric_fog_albedo", unreal.Color(r=255, g=232, b=204, a=255))
             setp(c, "enable_volumetric_fog", True)
-            setp(c, "volumetric_fog_scattering_distribution", 0.72)
-            setp(c, "volumetric_fog_extinction_scale", 1.0)
+            setp(c, "volumetric_fog_scattering_distribution", 0.8)
+            setp(c, "volumetric_fog_extinction_scale", 1.35)
             setp(c, "volumetric_fog_distance", 9000.0)
     ppv = D.eas.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))
     setp(ppv, "unbound", True)
@@ -967,16 +970,19 @@ def aftermath(mats, m, size):
     cap = D.plain("M_CanCap", (0.02, 0.02, 0.02), 0.5, 0.4)
 
     # 1. Wrecks. Six in the block, at the kerbs; four more and two buses and a tram where the streets leave it.
-    for x, y, yaw, paint, burnt, side in WRECKS:
+    for k, (x, y, yaw, paint, burnt, side) in enumerate(WRECKS + ((-900, 9160, 8, "white", True, False), (size + 1500, 10850, 170, "red", True, True),
+                                                                  (9150, size + 1800, 90, "white", False, False), (10840, -1500, 88, "blue", True, False),
+                                                                  (size + 3300, 9600, 30, "white", True, False), (-3600, 10700, -160, "red", True, False))):
         n0 = len(D.PLACED)
         wreck(mats, paints[paint], tyre, x, y, yaw, burnt, side)
-        group(D.PLACED[n0:], x, y)
-        note("car wreck")
-    for x, y, yaw, paint, burnt, side in ((-900, 9160, 8, "white", True, False), (size + 1500, 10850, 170, "red", True, True),
-                                          (9150, size + 1800, 90, "white", False, False), (10840, -1500, 88, "blue", True, False),
-                                          (size + 3300, 9600, 30, "white", True, False), (-3600, 10700, -160, "red", True, False)):
-        n0 = len(D.PLACED)
-        wreck(mats, paints[paint], tyre, x, y, yaw, burnt, side)
+        if unreal.EditorAssetLibrary.does_asset_exist(CAR_MESHES[0]):
+            # D74: the pack's car in its place. The plain build still runs, so RF's draws stay where they were; only the
+            # glass on the road beside it is kept.
+            for a in D.PLACED[n0:]:
+                if a.get_actor_bounds(False)[1].z > 1.5:
+                    a.destroy_actor()
+            del D.PLACED[n0:]
+            pack_wreck(k, paint, x, y, yaw, burnt, side, mats)
         group(D.PLACED[n0:], x, y)
         note("car wreck")
     for hx, hy, hyaw, hl, hw, hs in ((size + 900, 9520, 84, 1150, 250, 38),     # two buses across the main street's east end, as a screen
@@ -2206,6 +2212,311 @@ def fab_props(m):
     G.log(f"fab props: {len(roofs)} roof meshes found, {placed} placed")
 
 
+# ---- D74: the weathering pass (NEON's notes; Knox overrode the R1 hold, 2026-11-22) ----
+RW = random.Random(1972)        # the D74 pass's own stream, so everything before it stays where it was
+LEAK = "/Game/Scene_UnfinishedBuilding/Assets/Megascans/Decals/"
+LEAKS_SILL = [LEAK + p for p in ("Decal_Leak_Dirt_01/MI_Decal_Leak_Dirt_01", "Decal_Leak_Dirt_02/MI_Decal_Leak_Dirt_02_A",
+                                 "Decal_Leak_Dirt_02/MI_Decal_Leak_Dirt_02_B", "Decal_Leak_Grime_01/MI_Decal_Leak_Grime_01",
+                                 "Decal_Leak_Grime_03/MI_Decal_Leak_Grime_03")]
+LEAKS_ROOF = [LEAK + p for p in ("Decal_Leak_Grime_02/MI_Decal_Leak_Grime_02", "Decal_Leak_Grime_04/MI_Decal_Leak_Grime_04",
+                                 "Decal_Leak_Dirt_02/MI_Decal_Leak_Dirt_02_A", "Decal_Leak_Grease_01/MI_Decal_Leak_Grease_01_A")]
+LEAK_ROLL = 0.0                 # turn every leak decal on its wall by this, if its drips run up
+CARDBOARD = [ub(f"Ind_War_Storage_Sheet_Cardboard_Flattened_0{k}") for k in (2, 4, 5)]
+GRAVEL_BED = ub("Ind_Con_Pile_Rubble_Gravel_Patch_01")
+FOOT_PILES = [ub("Ind_Rub_Pile_Debris_Gravel_M_01"), ub("Ind_Rub_Pile_Debris_Concrete_M_05")]
+VVP = "/Game/VehicleVarietyPack/Meshes/"
+CAR_MESHES = [VVP + "SM_Hatchback", VVP + "SM_SUV", VVP + "SM_Pickup"]
+SILLS = []                      # (x, y, nx, ny, half width, sill z) of every window fronts() cuts, from the wrapped D.window
+WIRE_MAT = None                 # main() sets the wire material, so slack_rod knows a wire
+_WINDOW = D.window
+_ROD = D.rod
+
+
+def noting_window(M, yw, n, x0, x1, z0, z1, t):
+    """D.window, noting where the sill is in the world, so the leak under it can be put there afterwards."""
+    if D.FRAME:
+        ox, oy, deg = D.FRAME
+        wx, wy, _ = frame(ox, oy, deg)((x0 + x1) / 2, yw, 0)
+        c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+        SILLS.append((wx, wy, -s * n, c * n, (x1 - x0) / 2, z0))
+    return _WINDOW(M, yw, n, x0, x1, z0, z1, t)
+
+
+def slack_rod(mat, a, b, dia):
+    """D.rod, except that a long wire hangs: anything in the wire material over 3 m sags, in 12 pieces (D74)."""
+    if mat is None or WIRE_MAT is None or mat != WIRE_MAT:
+        return _ROD(mat, a, b, dia)
+    span = math.hypot(b[0] - a[0], b[1] - a[1])
+    if math.dist(a, b) < 300 or span < 150:
+        return _ROD(mat, a, b, max(dia * 1.5, 2.2))
+    sag = span * RW.uniform(0.035, 0.06)
+    last = r = None
+    for i in range(13):
+        f = i / 12.0
+        p = (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f - sag * 4 * f * (1 - f))
+        if last:
+            r = _ROD(mat, last, p, max(dia * 1.5, 2.2))
+        last = p
+    return r
+
+
+def wires_sagging(M, poles):
+    """D.wires, heavier and slacker (D74): the same five lines, 2.6 cm thick, each with its own sag, in 16 pieces."""
+    for (ax, ay), (bx, by) in zip(poles, poles[1:]):
+        for dy, dz in ((-115, 935), (-60, 935), (30, 935), (-90, 875), (10, 875)):
+            sag = RW.uniform(120, 200)
+            pts = [(ax + (bx - ax) * i / 16.0, ay + dy, dz - sag * (1 - (2 * i / 16.0 - 1) ** 2)) for i in range(17)]
+            for p, q in zip(pts, pts[1:]):
+                _ROD(M["wire"], p, q, 2.6)
+
+
+def leak(path, x, y, nx, ny, w, z_top, h):
+    """A Megascans leak decal hanging from z_top on a wall facing (nx, ny)."""
+    if path not in _MESH:
+        _MESH[path] = unreal.load_asset(path)
+        if not _MESH[path]:
+            G.log("missing " + path)
+    if not _MESH[path]:
+        return None
+    a = D.wall_stain(_MESH[path], x, y, z_top - h / 2, nx, ny, w, h)
+    if LEAK_ROLL:
+        r = a.get_actor_rotation()
+        a.set_actor_rotation(unreal.Rotator(LEAK_ROLL, r.pitch, r.yaw), False)
+    a.set_actor_label("leak")
+    return a
+
+
+def car_worn():
+    """M_CarWorn: a vehicle's own colour map from the pack (so tyres, lights and chrome stay what they are), repainted in a
+    faded colour, dusty, rusting from the sills up and at random, or burnt to rust and soot."""
+    path = D.DIR + "/M_CarWorn"
+    if path in _MESH:
+        return _MESH[path]
+    m = D.EAL.load_asset(path) if D.EAL.does_asset_exist(path) else D.tools.create_asset("M_CarWorn", D.DIR, unreal.Material, unreal.MaterialFactoryNew())
+    D.MEL.delete_all_material_expressions(m)
+    st = unreal.MaterialSamplerType
+    F1, F2, F3 = (unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT2,
+                  unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    wp = D.expr(m, unreal.MaterialExpressionWorldPosition, -1600, 0)
+    vn = D.expr(m, unreal.MaterialExpressionVertexNormalWS, -1600, 150)
+    op = D.expr(m, unreal.MaterialExpressionObjectPositionWS, -1600, 300)
+    tc = D.expr(m, unreal.MaterialExpressionTextureCoordinate, -1600, -300)
+    paint = D.expr(m, unreal.MaterialExpressionVectorParameter, -1600, 500, parameter_name="Paint", default_value=unreal.LinearColor(0.3, 0.3, 0.28, 1))
+    burnt = D.expr(m, unreal.MaterialExpressionScalarParameter, -1600, 650, parameter_name="Burnt", default_value=0.0)
+    rust = D.expr(m, unreal.MaterialExpressionScalarParameter, -1600, 720, parameter_name="Rust", default_value=0.5)
+    orig = D.expr(m, unreal.MaterialExpressionTextureSampleParameter2D, -1200, -300, parameter_name="Orig",
+                  texture=unreal.load_asset("/Engine/EngineResources/WhiteSquareTexture"), sampler_type=st.SAMPLERTYPE_COLOR)
+    D._link(tc, "", orig, "UVs")
+    uv = D._custom(m, -1300, 100, "float3 a = abs(N); float2 t = a.z > max(a.x, a.y) ? P.xy : (a.x > a.y ? P.yz : P.xz); return t / 140.0;",
+                   F2, ["P", "N"], "RustUV")
+    D._link(wp, "", uv, "P")
+    D._link(vn, "", uv, "N")
+    b, n, o = D.tex("rust")
+    rbc = D.expr(m, unreal.MaterialExpressionTextureSample, -1000, 100, texture=b, sampler_type=st.SAMPLERTYPE_COLOR)
+    rom = D.expr(m, unreal.MaterialExpressionTextureSample, -1000, 300, texture=o, sampler_type=st.SAMPLERTYPE_MASKS)
+    for s_ in (rbc, rom):
+        s_.set_editor_property("sampler_source", unreal.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS)
+        D._link(uv, "", s_, "UVs")
+    code = (D.NOISE3 +
+            "float lum = dot(O, float3(0.3, 0.59, 0.11));"
+            "float body = saturate((lum - 0.12) * 5.0);"
+            "float3 rep = lerp(O, lum * C, body);"
+            "rep = lerp(rep, float3(0.36, 0.31, 0.25), 0.12 + 0.25 * saturate(1.0 - (P.z - Z.z) / 90.0));"
+            "rep *= 0.78 + 0.4 * a;"
+            "float low = saturate(1.0 - (P.z - Z.z) / 75.0);"
+            "float r = saturate((fn.fbm(P / 22.0 + 3.0) + 0.4 * low - (1.12 - 0.5 * Rust)) * 9.0) * body;"
+            "float3 c = lerp(rep, R * 0.8, r);"
+            "float3 soot = lerp(R * 0.45, float3(0.016, 0.014, 0.012), saturate(fn.fbm(P / 22.0 + 9.0) * 1.8 - 0.35));"
+            "return lerp(c, soot, Burnt * max(body, 0.6));")
+    col = D._custom(m, -500, 0, code, F3, ["O", "C", "R", "P", "Z", "Rust", "Burnt"], "Worn")
+    for src, out, pin in ((orig, "RGB", "O"), (paint, "", "C"), (rbc, "RGB", "R"), (wp, "", "P"), (op, "", "Z"), (rust, "", "Rust"), (burnt, "", "Burnt")):
+        D._link(src, out, col, pin)
+    rgh = D._custom(m, -500, 300, "return lerp(0.55, M.g, saturate(Burnt + 0.4));", F1, ["M", "Burnt"], "Rough")
+    D._link(rom, "RGB", rgh, "M")
+    D._link(burnt, "", rgh, "Burnt")
+    D.MEL.connect_material_property(col, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    D.MEL.connect_material_property(rgh, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    D.MEL.set_base_material_usage(m, unreal.MaterialUsage.MATUSAGE_NANITE, True)
+    D.MEL.recompile_material(m)
+    D.EAL.save_loaded_asset(m)
+    _MESH[path] = m
+    return m
+
+
+def worn_instance(name, parent, orig_tex, paint, burnt, rust):
+    path = f"{D.DIR}/{name}"
+    mi = D.EAL.load_asset(path) if D.EAL.does_asset_exist(path) else D.tools.create_asset(name, D.DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    D.MEL.set_material_instance_parent(mi, parent)
+    if orig_tex:
+        D.MEL.set_material_instance_texture_parameter_value(mi, "Orig", orig_tex)
+    D.MEL.set_material_instance_vector_parameter_value(mi, "Paint", unreal.LinearColor(*paint, 1))
+    D.MEL.set_material_instance_scalar_parameter_value(mi, "Burnt", float(burnt))
+    D.MEL.set_material_instance_scalar_parameter_value(mi, "Rust", float(rust))
+    D.MEL.update_material_instance(mi)
+    D.EAL.save_loaded_asset(mi)
+    return mi
+
+
+def colour_map(mat):
+    """The pack material's base colour texture: a used texture whose name says colour, else the first that isn't a mask."""
+    texs = [t for t in (D.MEL.get_material_used_textures(mat) or []) if t]
+    for t in texs:
+        nm = t.get_name().lower()
+        if any(k in nm for k in ("basecolor", "base_color", "albedo", "diffuse", "_bc", "_d", "_c", "color", "colour")) and "normal" not in nm:
+            return t
+    for t in texs:
+        if not any(k in t.get_name().lower() for k in ("normal", "_n", "orm", "rough", "mask", "_ao", "metal")):
+            return t
+    return None
+
+
+def dress_vehicle(mesh, mats, tag, paint, burnt, rust):
+    """A material per slot for a pack vehicle: glass the block's glass, insides dark, the rest M_CarWorn on its own map."""
+    parent = car_worn()
+    out = []
+    for i, sm in enumerate(mesh.get_editor_property("static_materials")):
+        src = sm.get_editor_property("material_interface")
+        nm = (str(sm.get_editor_property("material_slot_name")) + " " + (src.get_name() if src else "")).lower()
+        if "glass" in nm:
+            out.append(mats["glass"])
+        elif "interior" in nm:
+            out.append(mats["dark"])
+        else:
+            under = "under" in nm or "chassis" in nm
+            out.append(worn_instance(f"MI_{tag}_{i}", parent, colour_map(src) if src else None,
+                                     (0.05, 0.045, 0.04) if under else paint, burnt, 0.6 if under else rust))
+        G.log(f"{tag} slot {i}: {nm} -> {out[-1].get_name()}")
+    return out
+
+
+def pack_wreck(k, paint, x, y, yaw, burnt, side, mats):
+    """One of the pack's vehicles where a plain-shape wreck stood, its long axis along the old one's."""
+    path = CAR_MESHES[k % len(CAR_MESHES)]
+    if path not in _MESH:
+        _MESH[path] = unreal.load_asset(path)
+    mesh = _MESH[path]
+    if not mesh:
+        G.log("missing " + path)
+        return None
+    rgb = {"white": (0.42, 0.42, 0.39), "red": (0.24, 0.05, 0.04), "blue": (0.05, 0.09, 0.17)}[paint]
+    slots = dress_vehicle(mesh, mats, f"Wreck{k}", rgb, 1.0 if burnt else 0.0, 0.8 if side else 0.55)
+    bb = mesh.get_bounding_box()
+    along_x = (bb.max.x - bb.min.x) >= (bb.max.y - bb.min.y)
+    a = D.place(mesh, None, (x, y, 0), (1, 1, 1), yaw=yaw + (0 if along_x else 90), roll=(90 if side else 0))
+    for i, s_ in enumerate(slots):
+        a.static_mesh_component.set_material(i, s_)
+    org, ext = a.get_actor_bounds(False)
+    a.add_actor_world_offset(unreal.Vector(0, 0, (-4 if burnt and not side else 0) - (org.z - ext.z)), False, False)
+    a.set_actor_label(f"wreck_{k}")
+    return a
+
+
+def truck_material(mats):
+    """The army truck's slots (StringerPuppetSync::SpawnVehicle loads MI_Truck_<slot>): olive, faded, rust at the sills."""
+    mesh = unreal.load_asset(VVP + "SM_Truck_Box")
+    if not mesh:
+        G.log("missing SM_Truck_Box: the sim's truck stays a plain build")
+        return
+    dress_vehicle(mesh, mats, "Truck", (0.07, 0.08, 0.035), 0.0, 0.3)     # olive drab
+
+
+def weather(mats, m):
+    """NEON's notes (D74): leaks under the sills and down from the roofs, layered debris along every wall's foot, kerbs
+    chipped with their bits in the gutter. Visual only. The peeling render is in M_WorldDisp (Peel)."""
+    counts = {}
+
+    def note(kind, k=1):
+        counts[kind] = counts.get(kind, 0) + k
+
+    rects = [b["rect_cm"] for b in m["buildings"]]
+    keep = [l["a_pos"] for l in m["links"]] + [l["b_pos"] for l in m["links"]] + [m["zones"]["safehouse"]]
+
+    def inside(x, y, pad=5):
+        return any(r[0] + pad < x < r[2] - pad and r[1] + pad < y < r[3] - pad for r in rects)
+
+    def kept(x, y):
+        return any(math.hypot(x - k_[0], y - k_[1]) < 330 for k_ in keep)
+
+    # 1. A leak under most sills: water off the sill carries the dirt down the render.
+    for x, y, nx, ny, half, z0 in SILLS:
+        if z0 < 200 or RW.random() < 0.3 or inside(x + nx * 20, y + ny * 20):
+            continue
+        leak(RW.choice(LEAKS_SILL), x, y, nx, ny, half * 2 * RW.uniform(0.75, 1.2), z0 + 4, RW.uniform(110, 320))
+        note("sill leak")
+    # 2. Streaks down from the roofline, where the parapet's water runs over.
+    for b in m["buildings"]:
+        x0, y0, x1, y1 = b["rect_cm"]
+        h = b["height_cm"]
+        for ax, ay, bx, by, nx, ny in ((x0, y1, x1, y1, 0, 1), (x0, y0, x1, y0, 0, -1), (x1, y0, x1, y1, 1, 0), (x0, y0, x0, y1, -1, 0)):
+            length = abs(bx - ax) + abs(by - ay)
+            t = RW.uniform(100, 400)
+            while t < length - 100:
+                px, py = ax + (t if bx != ax else 0), ay + (t if by != ay else 0)
+                if RW.random() < 0.55 and not inside(px + nx * 20, py + ny * 20):
+                    leak(RW.choice(LEAKS_ROOF), px, py, nx, ny, RW.uniform(70, 190), h + 8, RW.uniform(160, min(520.0, h * 0.7)))
+                    note("roof streak")
+                t += RW.uniform(220, 620)
+    # 3. Layered debris against the walls: a gravel bed, small bits, fallen render, paper, scrap, now and then a pile.
+    for r in rects:
+        x0, y0, x1, y1 = r
+        for ax, ay, bx, by, nx, ny in ((x0, y1, x1, y1, 0, 1), (x0, y0, x1, y0, 0, -1), (x1, y0, x1, y1, 1, 0), (x0, y0, x0, y1, -1, 0)):
+            length = abs(bx - ax) + abs(by - ay)
+            tx, ty = (1, 0) if bx != ax else (0, 1)
+            t = RW.uniform(20, 80)
+            while t < length - 30:
+                px, py = ax + tx * t, ay + ty * t
+                t += RW.uniform(45, 95)
+                fx, fy = px + nx * 30, py + ny * 30
+                if inside(fx, fy) or kept(fx, fy) or RW.random() < 0.38:
+                    continue
+
+                def at(o0, o1, spread=30):
+                    a_, o_ = RW.uniform(-spread, spread), RW.uniform(o0, o1)
+                    return px + tx * a_ + nx * o_, py + ty * a_ + ny * o_
+                if RW.random() < 0.4:
+                    put(GRAVEL_BED, *at(12, 35), yaw=RW.uniform(0, 360), s=RW.uniform(0.22, 0.5), kind="d74 gravel bed")
+                for _ in range(RW.randint(1, 4)):
+                    put(RW.choice(BITS), *at(3, 40), yaw=RW.uniform(0, 360), s=RW.uniform(0.3, 0.85), pitch=RW.uniform(-25, 25), roll=RW.uniform(-25, 25), kind="d74 bit")
+                if RW.random() < 0.28:
+                    put(RW.choice(CHUNKS), *at(4, 30), yaw=RW.uniform(0, 360), s=RW.uniform(0.3, 0.75), pitch=RW.uniform(-15, 15), roll=RW.uniform(-15, 15), kind="d74 fallen render")
+                if RW.random() < 0.2:
+                    put(RW.choice(CARDBOARD + PAPER), *at(5, 45), yaw=RW.uniform(0, 360), s=RW.uniform(0.5, 0.9), kind="d74 paper")
+                if RW.random() < 0.07:
+                    sx, sy = at(5, 30)
+                    ang, ln = RW.uniform(0, 6.283), RW.uniform(40, 130)
+                    _ROD(mats["rust"], (sx, sy, 2.0), (sx + math.cos(ang) * ln, sy + math.sin(ang) * ln, RW.uniform(2, 9)), RW.uniform(1.0, 1.8))
+                    note("d74 scrap rod")
+                if RW.random() < 0.05:
+                    put(RW.choice(FOOT_PILES), *at(15, 40), yaw=RW.uniform(0, 360), s=RW.uniform(0.25, 0.5), kind="d74 foot pile")
+    # 4. Kerbs: a third chipped, the chips and grit lying beside them.
+    for a in list(D.PLACED):
+        try:
+            if not a.actor_has_tag("StringerKerb"):
+                continue
+        except Exception:
+            continue
+        if RW.random() > 0.33:
+            continue
+        org, ext = a.get_actor_bounds(False)
+        if ext.z > 14:          # a knocked-out one lying in the road already
+            continue
+        along_x = ext.x > ext.y
+        half_l, half_w = (ext.x, ext.y) if along_x else (ext.y, ext.x)
+        for _ in range(RW.randint(2, 5)):
+            side, off, al = RW.choice((-1, 1)), half_w + RW.uniform(2, 22), RW.uniform(-half_l, half_l)
+            x, y = (org.x + al, org.y + side * off) if along_x else (org.x + side * off, org.y + al)
+            put(RW.choice(BITS), x, y, yaw=RW.uniform(0, 360), s=RW.uniform(0.25, 0.6), pitch=RW.uniform(-30, 30), roll=RW.uniform(-30, 30), kind="d74 kerb chip")
+        if RW.random() < 0.3:
+            side, al = RW.choice((-1, 1)), RW.uniform(-60, 60)
+            x, y = (org.x + al, org.y + side * (half_w + 15)) if along_x else (org.x + side * (half_w + 15), org.y + al)
+            put(RW.choice(CHUNKS), x, y, yaw=RW.uniform(0, 360), s=RW.uniform(0.35, 0.6), kind="d74 kerb piece")
+        note("chipped kerb")
+    for k_, v in sorted(COUNT.items()):
+        if k_.startswith("d74"):
+            counts[k_] = v
+    G.log("weather: " + ", ".join(f"{v} {k_}" for k_, v in sorted(counts.items())))
+
+
 def main():
     D.STAIN_DEPTH = 14.0        # a stain that lies across a kerb has to reach both levels
     with open(MAP, encoding="utf-8") as f:
@@ -2226,6 +2537,9 @@ def main():
     for k, r in enumerate(((-F, -F, lo, lo), (hi, -F, size + F, lo), (-F, hi, lo, size + F), (hi, hi, size + F, lane[1] + 30),
                            (hi, lane[3] - 30, size + F, size + F), (size + 8970, lane[1], size + F, lane[3]))):
         rect_box(mats, "dust", r, -101, -1, label=f"ground_{k}")
+    global WIRE_MAT
+    WIRE_MAT = mats["wire"]
+    D.window, D.rod, D.wires = noting_window, slack_rod, wires_sagging     # D74: note the sills; wires hang
     road(mats, m, size)
     pavements(mats, m)
     kerbs(mats, m)
@@ -2250,6 +2564,8 @@ def main():
     relief(mats, m, size)
     detail(mats, m, size)
     ground(mats, m)
+    weather(mats, m)
+    truck_material(mats)
     settle(m)
     for name, p in m.get("zones", {}).items():
         tp = G.eas.spawn_actor_from_class(unreal.TargetPoint, unreal.Vector(p[0], p[1], 0))

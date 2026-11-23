@@ -1,5 +1,6 @@
 # The cast's MetaHuman builds (ue\Scripts\build_cast.py), one per editor session: a build leaks about 80 GB of commit and hangs on
-# quit (CAGED, s089). Run it through tools\run_stringer.ps1 -Mode cast -Only Bruce,Ada, which holds the editor lease over the chain.
+# quit (CAGED, s089). Run it through tools\run_stringer.ps1 -Mode cast -Only Mateo:Army:168:medium,Ada:Civ:156:slim, which holds the
+# editor lease over the chain. Each spec is preset:role:height_cm:build (D70); the build lands as /Game/Cast/Built/<preset><role>.
 param([Parameter(Mandatory)][string]$Names)     # comma-separated: pwsh -File can't pass an array
 $ErrorActionPreference = 'Stop'
 $Repo = Split-Path $PSScriptRoot -Parent
@@ -9,12 +10,15 @@ $Dir = "$Repo\_scratch\cast"
 New-Item -ItemType Directory -Force $Dir | Out-Null
 $QuitGraceSec, $TimeoutSec = 90, 2400
 $Failed = 0
-foreach ($Name in $Names -split ',') {
+foreach ($Spec in $Names -split ',') {
+    $Part = $Spec -split ':'
+    if ($Part.Count -ne 4) { throw "cast spec '$Spec': want preset:role:height_cm:build" }
+    $Name = ($Part[0] -replace '[^A-Za-z0-9]', '') + $Part[1]
     $Txt = "$Dir\$Name.txt"
     Remove-Item $Txt -ErrorAction SilentlyContinue
     "$(Get-Date -Format HH:mm:ss) $Name"
     # An empty map: the project's startup map is the G0 street, and it must not come up on Knox's screen (S13).
-    $A = "`"$Repo\ue\Stringer.uproject`" /Engine/Maps/Entry -ExecCmds=`"py $Script $Name`" -nosplash -abslog=`"$Dir\$Name.log`""
+    $A = "`"$Repo\ue\Stringer.uproject`" /Engine/Maps/Entry -ExecCmds=`"py $Script $Spec`" -nosplash -abslog=`"$Dir\$Name.log`""
     $P = Start-Process $Editor -ArgumentList $A -WorkingDirectory $Repo -PassThru
     $T0, $DoneAt = (Get-Date), $null
     while (-not $P.HasExited) {
