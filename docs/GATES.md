@@ -106,8 +106,43 @@ Seal: Knox, 2026-10-30T07:44:13-07:00, at the gate desk. The commit carrying thi
 
 Seal: Knox, 2026-10-30T10:10:56-07:00, at the gate desk. The commit carrying this line (author `knx`) is the seal.
 
+## RETHINK 2026-11-20: M1 restarted (R0 to R6)
+
+Source: Knox, 2026-11-20, verbatim: "REALISTIC game similar theme of Under Fire (1983) where Nick Nolte plays photojournalist Russell Price in Nicaragua.", then "i dont like hard dates", then 2026-11-22 "do it". Review: https://claude.ai/artifact/6pgyahBZW191YYjbgHEsqR, D71.
+
+**Verdict: design.** G0 failed because greybox can't pass as real, and the game is now a realistic one. By the rule at the top of this file, design means stop: M1 as signed above is stopped, not re-dated, and a new M1 runs under the gates below. The signed G0 to G6 text above stays as it was, for the record.
+
+**Old gates.** G0: closed FAIL (results log). g0d: VOID, unjudged, seen in play before judging (D48). G2, G4, G6: carried into R2, R4, R6 with their signed criteria.
+
+**Order, not dates.** No gate has a date. A gate opens when the one before it has a verdict, and no later gate's work merges before then. **Build budget:** while an open gate waits on Knox, lanes get at most 2 build sessions (a Claude session that commits), only on what that gate needs; then building stops until Knox acts. **Retry budget is the stop:** R1 gets 1 retry on named failures, R2 gets 2 retune cycles, R4 is bugs only, R6 has none. A gate that fails past its retries stops the project. The 7-day rule at the top of this file no longer applies.
+
+**Pre-registration, tightened.** These criteria are frozen by the commit that adds this section. A criterion or input changed after any result of that gate is logged as a FAIL of that gate, whatever the verdict cell says. No override clause. The blind grader stays: dissent logged, never overriding.
+
+### R0 Play (1st)
+Pass needs all: 3 complete runs by Knox in `play`, each ending in extraction, a hit or a search; zero blockers; four lines each in `docs/PLAYLOG.md`. Logs kept in `runs/r0/`.
+
+### R1 Look (2nd)
+Pass needs all:
+- **R1.a** At least 3 of 12 frames Knox would post with no caption saying it's a game. Knox has walked the block, so this half isn't blind.
+- **R1.c** Blind grader, A1 protocol (12 game frames plus 12 of Knox's own B&W photos, forced 12/24 split), labels at least 4 of the 12 game frames real. A random guesser labels about 6, so the bar means "can't reliably tell".
+- **R1.p** Window B perfaudit on `L_Block01` with sim, HUD, full cast, Lumen, Nanite and VSM: p95 tick 33 ms or less at 1440p; VRAM 9 GB or less by the card's count.
+
+Inputs: the 12 game frames are drawn at random by script from Knox's own R0 rolls *(instrument, to build)*. Knox picks one develop setting from the contact sheets before he sees any full frame; judging is at least 24 h after the draw. The darkroom lock lifts at R1's verdict, not G0's.
+
+### R2 Readability (3rd)
+G2 as signed: marker inside the sim-computed good-frame zone on at least 3 of 5 hidden seeds, scored by the bench. Inputs: seeds resealed fresh with `g2_seal.py` (the 2026-10-31 set is retired: slot 1 was spent on `[PH]` copy). Knox's oblique copy replaces all 12 radio_site `[PH]` lines before R2 opens; any `[PH]` left is noted in the results row. With 4 candidate sites, a blind guesser passes about 10% of the time.
+
+### R4 Full run, feature freeze (4th)
+G4 as signed, with "same 36 ShotResults" read as every ShotResult in the log. Feature freeze at R4's verdict.
+
+### R6 Verdict (5th)
+G6 as signed. Pass: un-park the campaign, gore (D38) and day 01's threads. Fail: stop; the witness sim, scorer and viewfinder survive as engine.
+
+Seal: Knox, 2026-11-22 19:04 PST, verbatim: "rethink good". Committed by `stringer-spec` on his word, because only Knox commits as `knx` (CLAUDE.md). That is the same footing as the 10-23 signature ("bless all go"). An empty `knx` commit on top confirms it in his own hand.
+
 ## Results log
 | Gate | Date | Knox verdict | Grader | Notes |
 |---|---|---|---|---|
 | G0 setting | 2026-10-30 | - |  | hard picked from the contact sheets, before any print (capture g0c) |
 | G0 | 2026-10-30 | FAIL | 0/12 game frames real (19 foils, claude-opus-5-5) | capture g0c; setting hard; judged on screen (A5); G0.a 5/12 (2,3,5,11,12); G0.b y; foils film; judged 2026-10-30 (A3 said 2026-10-29); false print click voided by A5; G0.c on 19 foils, changed after G0.a and G0.b were logged (A6: GATES calls that an automatic fail; Knox overruled it); failures: i never did the gradfe |
+| g0d | 2026-11-20 | VOID | - | unjudged; seen dressed in play before judging (D48); retired by the RETHINK |
