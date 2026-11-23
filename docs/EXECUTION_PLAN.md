@@ -1,7 +1,7 @@
 # STRINGER — EXECUTION PLAN
 
-**v0.3.10 · 2026-10-30 · KNX/SPC**
-Companion to BUILD_PLAN v0.1.3 (the *what*). This is the *how*: repo, boundary, lanes, tickets, gates. v0.3 rebuilds v0.2 after a blind full-spec audit of the plan against THOR (read-only, 2026-10-23). Where this doc and BUILD_PLAN disagree, this doc wins.
+**v0.4.0 · 2026-11-22 · KNX/SPC**
+Companion to BUILD_PLAN v0.2.0 (the *what*). This is the *how*: repo, boundary, lanes, tickets, gates. v0.3 rebuilds v0.2 after a blind full-spec audit of the plan against THOR (read-only, 2026-10-23). Where this doc and BUILD_PLAN disagree, this doc wins.
 
 Standing facts from the audit (verified on the box):
 - UE 5.8.3 at `X:\Epic Games\UE_5.8`. X: = 980 PRO NVMe, ~424 GB free.
@@ -25,7 +25,7 @@ Standing facts from the audit (verified on the box):
 | D4 | **The sim owns all gameplay truth, including the player's position and the score.** UE renders and collects input. Nothing else. | Kills the hash-check paradox and render-side nondeterminism in one move (§2). |
 | D5 | **New binary FFI**; reuse only CAGED's shadow-copy loader. | 32 agents × 30 Hz doesn't fit JSON-per-call. |
 | D6 | **Stringer's editor MCP runs on port 8001** (`[/Script/ModelContextProtocolEngine.ModelContextProtocolSettings] ServerPortNumber=8001` in `ue/Config/DefaultEditorPerProjectUserSettings.ini`, see DECISIONS D6), with its own desktop entry `stringer-ue-mcp` [VERIFY: not in the desktop app's local MCP list on 2026-10-29]. | CAGED holds 8000. |
-| D7 | **Calendar is the clock.** Not "human-hours." Gate dates are fixed in §5. | Two clocks = one excuse. |
+| D7 | ~~**Calendar is the clock.**~~ **Superseded by D71:** no dates; gates in order with build and retry budgets (§5). | Knox, 2026-11-20: "i dont like hard dates". |
 | D8 | **M1 fail rules:** hit = day ends, **film lost**. Detained = search; confiscation odds come from the hide spot (data: bag 0.8 / boot 0.3 / decoy-roll swap 0.1). | Resolves the BUILD_PLAN contradictions. |
 
 ---
@@ -132,7 +132,21 @@ Three UE modules so a compile break is at least attributable. They still share o
 
 ---
 
-## 5. Schedule (calendar-bound)
+## 5. Order (D71)
+
+Gates run in order R0, R1, R2, R4, R6, with no dates (Knox, 2026-11-20: "i dont like hard dates"). A gate opens when the one before it has a verdict. **Build budget:** while an open gate waits on Knox, lanes get at most 2 build sessions (a build session = a Claude session that commits), and only on what that gate needs; then building stops until Knox acts. **Retry budget is the stop:** R1 gets 1 retry on named failures, R2 gets 2 retune cycles, R4 is bugs only, R6 has none. A gate that fails past its retries stops the project.
+
+| Gate | Opens when | Knox's part |
+|---|---|---|
+| R0 Play | now | 3 runs in `play`, 4 PLAYLOG lines each |
+| R1 Look | R0 has a verdict | pick a develop setting, judge 12 frames ≥ 24 h after the draw, send 12 B&W photos |
+| R2 Readability | R1 has a verdict, and the 12 radio_site lines are written | 5 sealed seeds |
+| R4 Full run, freeze | R2 has a verdict | 2 runs |
+| R6 Verdict | R4 has a verdict | 3 runs on 3 days |
+
+Criteria and inputs: GATES "RETHINK". Lane work open now: the R1 frame-draw script and `keep_run.ps1 -Gate r0` [UNTESTED], the R1.p perfaudit with Lumen, Nanite and VSM in Window B, and fresh R2 seeds. Nothing else until R0 has a verdict.
+
+### The retired calendar (kept for the record)
 
 | Gate | Date | Miss by > 7 days → |
 |---|---|---|
@@ -193,11 +207,13 @@ The audit (`docs/AUDIT_SHUTTER_SPEED.md`) found the primary axis isn't in the sc
 
 ### Weeks 5–6: Mon 11-30 → Sun 12-13
 
-Tune only. Knox: `weights.json` meaning (now including proximity, apex and pairs), desk voice and lean, consequence copy, detention-window feel. Bait authoring, data only: early events worth shooting and worth nothing, so a careless player reaches the detention with an empty roll. Lanes: bugs; perf to **60 fps @1440p, VRAM ≤ 7 GB, Lumen/Nanite off** (perfaudit, Window B); sim-time compression if a run tops 30 min.
+Tune only. Knox: `weights.json` meaning (now including proximity, apex and pairs), desk voice and lean, consequence copy, detention-window feel. Bait authoring, data only: early events worth shooting and worth nothing, so a careless player reaches the detention with an empty roll. Lanes: bugs; perf to R1.p: **p95 tick ≤ 33 ms at 1440p, VRAM ≤ 9 GB by the card, Lumen + Nanite + VSM on** (perfaudit, Window B; D71); sim-time compression if a run tops 30 min.
 
 ---
 
 ## 6. Gates for a solo tester-judge
+
+*The table below is the signed G0 to G6. R0 to R6 in GATES "RETHINK" replace it (D71); the three mechanisms stand.*
 
 You can't be a cold tester of your own design, so the gates don't pretend you are. Three mechanisms instead:
 1. **Pre-registration.** Criteria are committed to GATES.md in W0.6, before any result exists. Changing a criterion after seeing a result = automatic fail of that gate.
@@ -229,10 +245,10 @@ Pass G6 → un-park campaign. Fail → RETHINK. The witness sim + scorer + viewf
 | Port 8000 collision | Fixed: 8001 |
 | MCP plugin is Experimental | Open: if it breaks on a 5.8.x hotfix, lanes fall back to editor Python commandlets. Content is script-built anyway |
 | Animations | Open: CC0-first sourcing (D19, docs/ANIMS.md); retargeting is real work in W1–2 |
-| Self-graded gates | Mitigated, not solved: pre-registration + randomization + blind grader. Residual risk is you wanting it to pass. The dates exist for that |
+| Self-graded gates | Mitigated, not solved: pre-registration + randomization + blind grader. Residual risk is you wanting it to pass. The build and retry budgets exist for that (D71) |
 | Claude usage limits | Open [VERIFY] |
 | Lease tool lives in CAGED repo | Accepted dependency |
-| Implied-faces thesis feature | Ticketed G4-F, explicit cut path |
+| Implied-faces thesis feature | Cut (D71): the cast has faces |
 | Scorer "meaning" | Still crude on purpose until W5 |
 | Handoff scope (D35) | Mitigated: six small tickets with a cut order, the rest parked with triggers. L2 is the tight lane |
 | M1 dull at G6 | Open. Set-pieces are the first thing out of Parked (bank §6). The audit's weakest call is rejecting them for M1 |
@@ -241,6 +257,8 @@ Pass G6 → un-park campaign. Fail → RETHINK. The witness sim + scorer + viewf
 ---
 
 ## 8. Knox's queue
+
+**Now (D71), in order:** play R0 (3 runs, about 45 min); write the 12 radio_site lines before R2 opens; 12 of your own B&W photos for R1.c. The table below is the retired calendar.
 
 | When | Task | Time |
 |---|---|---|
@@ -257,6 +275,10 @@ Mandatory total ≈ 11.5 h over seven weeks (the Mixamo download left the queue 
 ---
 
 ## 9. Status
+
+### RETHINK, 2026-11-20 (sealed by Knox's GATES commit)
+
+G0 closed FAIL, g0d VOID. STRINGER is a realistic photojournalist game; M1 restarts under R0 to R6 in order, no dates (D71). Since 10-30 the build gained the dressed block, the MetaHuman cast in real clothes (D70, branch `claude/project-thread-qylbds`, unmerged), sound, the Snap-style marks (D45), Lumen (D61), Nanite and displacement (D69). Nothing has been played: PLAYLOG is empty. Open: R0.
 
 ### Week 0, 2026-10-23 (evening session)
 
@@ -303,6 +325,7 @@ Knox runs every gate from `tools\gate_desk.cmd` (GATES A4, D30; pending his seal
 The SHUTTER SPEED handoff is audited (`docs/AUDIT_SHUTTER_SPEED.md`) and D35 is logged. H0-H7 are planned, none started. Knox kept the setting fictional (D36). Stale canon the audit listed and this pass left alone: §2 "ABI (v1)", §3 "UMG" for the darkroom (it's an AHUD canvas), BUILD_PLAN §3 "Greybox geometry" and "Faceless UE5 Manny/Quinn", BUILD_PLAN §8 "the Mixamo download".
 
 ## Changelog
+- **v0.4.0, 2026-11-22.** RETHINK (D71): §5 is an order with build and retry budgets, not a calendar; D7 superseded; §6 points at R0 to R6; W5 perf target matches R1.p; §7, §8, §9.
 - **v0.3.10, 2026-10-30.** CONTROL, the build board (D37): https://claude.ai/artifact/Facni4sx3427rHYbVpTcBu. Card status lives there; ticket text and criteria stay here and in GATES, and the repo wins.
 - **v0.3.9, 2026-10-30.** Knox's setting call: fictional stays (D36). §8, §9.
 - **v0.3.8, 2026-10-30.** H tickets from the SHUTTER SPEED audit (D35): §5 new block and W5 bait, §7, §8, §9. Header version corrected.
