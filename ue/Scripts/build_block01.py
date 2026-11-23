@@ -2320,7 +2320,7 @@ def car_worn():
     code = (D.NOISE3 +
             "float lum = dot(O, float3(0.3, 0.59, 0.11));"
             "float body = saturate((lum - 0.12) * 5.0);"
-            "float3 rep = lerp(O, lum * C * 2.6, 0.85 * body);"
+            "float3 rep = lerp(O, lum * C, body);"
             "rep = lerp(rep, float3(0.36, 0.31, 0.25), 0.12 + 0.25 * saturate(1.0 - (P.z - Z.z) / 90.0));"
             "rep *= 0.78 + 0.4 * a;"
             "float low = saturate(1.0 - (P.z - Z.z) / 75.0);"
@@ -2384,7 +2384,7 @@ def dress_vehicle(mesh, mats, tag, paint, burnt, rust):
         else:
             under = "under" in nm or "chassis" in nm
             out.append(worn_instance(f"MI_{tag}_{i}", parent, colour_map(src) if src else None,
-                                     (0.05, 0.045, 0.04) if under else paint, burnt, 1.0 if under else rust))
+                                     (0.05, 0.045, 0.04) if under else paint, burnt, 0.6 if under else rust))
         G.log(f"{tag} slot {i}: {nm} -> {out[-1].get_name()}")
     return out
 
@@ -2417,7 +2417,7 @@ def truck_material(mats):
     if not mesh:
         G.log("missing SM_Truck_Box: the sim's truck stays a plain build")
         return
-    dress_vehicle(mesh, mats, "Truck", (0.11, 0.12, 0.07), 0.0, 0.3)
+    dress_vehicle(mesh, mats, "Truck", (0.07, 0.08, 0.035), 0.0, 0.3)     # olive drab
 
 
 def weather(mats, m):
