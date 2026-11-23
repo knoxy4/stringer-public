@@ -228,6 +228,22 @@ void AStringerLookWalker::DriveAttachedBodies()
 						Dyn->SetVectorParameterValue(TEXT("ShirtBorder"), Tint * 0.8f);
 					}
 				}
+				// The MetaHuman boots ship with a bright blue second colour and the flats blue with white: worn leather
+				// instead, near-black and dark brown on boots, brown with a dull tan on flats.
+				if (Any(Shoes))
+				{
+					const bool bFlats = Garment.Contains(TEXT("flat"), ESearchCase::IgnoreCase);
+					const FLinearColor First = bFlats ? FLinearColor(0.040f, 0.024f, 0.014f) : FLinearColor(0.030f, 0.028f, 0.026f);
+					const FLinearColor Second = bFlats ? FLinearColor(0.10f, 0.075f, 0.05f) : FLinearColor(0.052f, 0.030f, 0.017f);
+					for (int32 i = 0; i < S->GetNumMaterials(); ++i)
+					{
+						if (UMaterialInstanceDynamic* Dyn = S->CreateDynamicMaterialInstance(i))
+						{
+							Dyn->SetVectorParameterValue(TEXT("diffuse_color_1"), First);
+							Dyn->SetVectorParameterValue(TEXT("diffuse_color_2"), Second);
+						}
+					}
+				}
 				// The crew-neck tee's velvet master boosts any base colour to neon: it keeps its own.
 				const bool bOwnColour = Garment.Contains(TEXT("valvet"));
 				UTexture2D* Colour = bByVector || bOwnColour || Any(Shoes) ? nullptr : Any(Bottoms) ? BottomColour.Get() : TopColour.Get();

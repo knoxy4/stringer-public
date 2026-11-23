@@ -72,7 +72,7 @@ if len(made) != 1:
     raise RuntimeError("the hip-carry rifle idle did not retarget")
 
 
-# Epic's Game Animation Sample (D71): mocap on the UEFN mannequin, copied from the launcher's cache into
+# Epic's Game Animation Sample (D75): mocap on the UEFN mannequin, copied from the launcher's cache into
 # /Game/Characters/UEFN_Mannequin and /Game/MetaHumans/Common/Common/Rigs, retargeted with its own UEFN-to-MetaHuman rig.
 # Relaxed and neutral stand idles with their twelve breaks, walks and runs: the puppets pick one per person.
 GASP = "/Game/Characters/UEFN_Mannequin/Animations"

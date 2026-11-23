@@ -79,7 +79,7 @@ namespace
 		return Path + TEXT(".") + FPaths::GetCleanFilename(Path);
 	}
 
-	// Mocap from Epic's Game Animation Sample, retargeted (D71, retarget_mh_anims.py). Each person keeps one of a sim anim's
+	// Mocap from Epic's Game Animation Sample, retargeted (D75, retarget_mh_anims.py). Each person keeps one of a sim anim's
 	// clips, so a crowd doesn't idle or walk in step; the first that loads is the anim's own and the old clip is the last.
 	TArray<FString> PoolFor(const FString& Name)
 	{

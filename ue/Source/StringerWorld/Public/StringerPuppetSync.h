@@ -57,7 +57,7 @@ private:
 		float HoldAtSec = -1.f;
 	};
 	TArray<FClip> ClipByIndex;
-	// Each sim anim's clips, the first being AnimByIndex's: a person keeps one of them (D71).
+	// Each sim anim's clips, the first being AnimByIndex's: a person keeps one of them (D75).
 	TArray<TArray<UAnimSequence*>> Variants;
 	UPROPERTY()
 	TArray<TObjectPtr<UAnimSequence>> VariantRefs;    // keeps Variants loaded
