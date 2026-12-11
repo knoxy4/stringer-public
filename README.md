@@ -100,7 +100,7 @@ The Rust half builds and tests anywhere:
 bash tools/ci.sh    # fmt, clippy, tests, golden fixtures, fixture replay, data check, ABI header compile in C and C++
 ```
 
-The game itself needs Unreal Engine 5.8 on Windows and the project's content, which isn't in this repo. `ue/Content` holds licensed third-party assets (Megascans, MetaHumans, Fab packs) that can't be redistributed, so the repo carries the code, data, tools and build scripts, and the content lives offsite. Many tool scripts also assume the author's own machine layout.
+The game itself needs Unreal Engine 5.8 on Windows and the project's content, which isn't in this repo. `ue/Content` holds licensed third-party assets (Megascans, MetaHumans, Fab packs) that can't be redistributed, so the repo carries the code, data, tools and build scripts, and the content lives offsite. [`docs/CONTENT_PACKS.md`](docs/CONTENT_PACKS.md) lists every pack the build loads and where it goes. Many tool scripts also assume the author's own machine layout.
 
 ## License
 
