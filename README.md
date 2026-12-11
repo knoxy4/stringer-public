@@ -104,4 +104,4 @@ The game itself needs Unreal Engine 5.8 on Windows and the project's content, wh
 
 ## License
 
-No license has been chosen yet, so all rights are reserved. The screenshots are in-engine renders; the third-party assets in them belong to their owners and aren't included here.
+[Apache License 2.0](LICENSE): code, data, tools and docs, use them however you like. Third-party assets seen in the screenshots (Megascans, MetaHumans, Fab packs) aren't part of this repo and stay under their owners' licenses.
