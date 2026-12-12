@@ -1,0 +1,19 @@
+# STRINGER
+
+> Open-source war photographer game (working title). You play a foreign photojournalist in a fictional civil war: no weapon, one roll of 36 frames, and a day that plays out on a clock whether you watch or not. A deterministic Rust simulation (30 Hz, integer state, seed-replayable) runs the world and scores each photograph from sim state; Unreal Engine 5.8 loads it as a DLL through a C ABI and renders the picture. Apache 2.0. Pre-alpha.
+
+## Docs
+- [README](README.md): overview, screenshots, architecture, layout, build steps, the content packs the build needs
+- [Build plan](docs/BUILD_PLAN.md): design, core loop, scope of the first vertical slice
+- [Execution plan](docs/EXECUTION_PLAN.md): how it's built, gates, tooling
+- [Decisions](docs/DECISIONS.md): every design and technical decision, in order
+- [Gates](docs/GATES.md): pre-registered test criteria and results
+- [Cast](docs/CAST.md): how the MetaHuman cast is built and dressed
+- [Play](docs/PLAY.md): controls and how a day goes
+
+## Code
+- [sim/stringer_sim](sim/stringer_sim): the deterministic day simulation
+- [sim/stringer_score](sim/stringer_score): per-photograph scoring
+- [sim/include/stringer_abi.h](sim/include/stringer_abi.h): the C ABI between the sim and Unreal
+- [ue/Source](ue/Source): Unreal Engine C++ modules
+- [ue/Scripts](ue/Scripts): editor Python that builds the level and the cast

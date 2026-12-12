@@ -1,6 +1,8 @@
 # STRINGER
 
-*Working title.* A war photographer game. You are a foreign photojournalist in a civil war, a few meters from something terrible, and the only things you choose are where to stand, when to press the shutter, and what you send.
+*Working title.* An open-source war photographer game: a deterministic Rust simulation driving an Unreal Engine 5.8 front end, with MetaHuman characters, Nanite, Lumen and Megascans surfaces. Apache 2.0.
+
+A war photographer game. You are a foreign photojournalist in a civil war, a few meters from something terrible, and the only things you choose are where to stand, when to press the shutter, and what you send.
 
 You have no weapon and can't change what happens. The day plays out on a clock whether you watch or not: a checkpoint goes up, a crowd gathers, someone gets detained, the shooting starts. The best frame is always closer, later and more exposed than the safe one, and it's gone in seconds. You get one roll of 36, no preview, and no reshoots. At the end of the day the desk marks your roll, and what you send runs, for someone.
 
