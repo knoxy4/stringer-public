@@ -3,27 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>STRINGER: an open-source war photographer game (Rust + Unreal Engine 5)</title>
-<meta name="description" content="STRINGER is an open-source war photographer game. You're a foreign photojournalist in a civil war with one roll of film, no weapon and a day that plays out whether you watch or not. A deterministic Rust simulation drives an Unreal Engine 5.8 front end.">
-<meta name="keywords" content="war photographer game, photojournalism game, open source game, Unreal Engine 5, UE5, Rust, deterministic simulation, MetaHuman, Nanite, Lumen, indie game, gamedev">
+<title>Stringer, a war photographer game (Rust + Unreal Engine 5)</title>
+<meta name="description" content="Stringer is an open-source war photographer game. You play a foreign photojournalist in a civil war with one roll of film and no weapon. A deterministic Rust simulation drives an Unreal Engine 5.8 front end.">
 <link rel="canonical" href="https://knoxy4.github.io/stringer-public/">
-<meta name="theme-color" content="#0b0b0b">
 <meta name="robots" content="index, follow, max-image-preview:large">
-
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="STRINGER">
-<meta property="og:title" content="STRINGER: a war photographer game">
-<meta property="og:description" content="One roll of 36. No weapon. No reshoots. The best frame is always closer, later and more exposed than the safe one. Open source, Rust + Unreal Engine 5.">
+<meta property="og:site_name" content="Stringer">
+<meta property="og:title" content="Stringer, a war photographer game">
+<meta property="og:description" content="You play a foreign photojournalist in a civil war with one roll of film and no weapon. Open source, Rust and Unreal Engine 5.">
 <meta property="og:url" content="https://knoxy4.github.io/stringer-public/">
 <meta property="og:image" content="https://knoxy4.github.io/stringer-public/img/social-preview.jpg">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
-<meta property="og:image:alt" content="STRINGER: a shelled building corner from a rooftop, in black and white">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="STRINGER: a war photographer game">
-<meta name="twitter:description" content="One roll of 36. No weapon. No reshoots. Open source, Rust + Unreal Engine 5.">
+<meta name="twitter:title" content="Stringer, a war photographer game">
+<meta name="twitter:description" content="One roll of film, no weapon, open source. Rust and Unreal Engine 5.">
 <meta name="twitter:image" content="https://knoxy4.github.io/stringer-public/img/social-preview.jpg">
-
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -65,315 +60,125 @@
 }
 </script>
 
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Oswald:wght@500;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b0b0b'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23e8e2d6' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23c8352b'/%3E%3C/svg%3E">
-
 <style>
-:root{
-  --ink:#0b0b0b; --paper:#e8e2d6; --dim:#8d877c; --line:#2a2826; --red:#c8352b;
-  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
-  --display:"Oswald","Arial Narrow",Impact,sans-serif;
-  --serif:"Source Serif 4",Georgia,serif;
-}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--ink);color:var(--paper);font:18px/1.65 var(--serif);-webkit-font-smoothing:antialiased}
-a{color:inherit}
-img{display:block;max-width:100%}
-/* film grain over everything */
-body::after{content:"";position:fixed;inset:-50%;pointer-events:none;z-index:50;opacity:.07;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  animation:grain 1.2s steps(6) infinite}
-@keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-3%,2%)}40%{transform:translate(2%,-3%)}60%{transform:translate(-2%,-1%)}80%{transform:translate(3%,3%)}100%{transform:translate(0,0)}}
-@media (prefers-reduced-motion:reduce){body::after{animation:none}html{scroll-behavior:auto}}
-
-.mono{font-family:var(--mono);font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
-.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
-.red{color:var(--red)}
-
-/* nav */
-nav{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;justify-content:space-between;align-items:center;padding:18px 28px;
-  background:linear-gradient(#0b0b0bd0,#0b0b0b00);font-family:var(--mono);font-size:.72rem;letter-spacing:.16em;text-transform:uppercase}
-nav .brand{font-family:var(--display);font-size:1.05rem;letter-spacing:.28em;text-decoration:none}
-nav .links a{margin-left:22px;text-decoration:none;color:var(--dim)}
-nav .links a:hover{color:var(--paper)}
-@media (max-width:640px){nav .links a:not(:last-child){display:none}}
-
-/* hero */
-.hero{position:relative;min-height:100svh;display:flex;align-items:flex-end;overflow:hidden}
-.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.25) brightness(.78);transform:scale(1.06);animation:settle 9s ease-out forwards}
-@keyframes settle{to{transform:scale(1)}}
-.hero::before{content:"";position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse at 50% 40%,transparent 35%,#000c 100%),linear-gradient(transparent 45%,#0b0b0b 98%)}
-.hero .wrap{position:relative;z-index:2;width:100%;padding-bottom:9vh}
-.hero h1{font-family:var(--display);font-weight:700;font-size:clamp(4rem,15vw,12.5rem);line-height:.86;letter-spacing:.06em;margin:.25em 0 .2em}
-.hero .lede{font-size:clamp(1.15rem,2.2vw,1.55rem);max-width:38ch;margin:0 0 1.6em;font-style:italic}
-.btns{display:flex;flex-wrap:wrap;gap:12px}
-.btn{font-family:var(--mono);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;text-decoration:none;padding:13px 20px;border:1px solid var(--paper);transition:.2s}
-.btn.solid{background:var(--paper);color:var(--ink)}
-.btn:hover{background:var(--red);border-color:var(--red);color:var(--paper)}
-.frame-meta{position:absolute;z-index:2;top:84px;right:28px;text-align:right}
-.rec{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-right:8px;animation:blink 1.6s infinite}
-@keyframes blink{50%{opacity:.2}}
-
-section{padding:15vh 0}
-h2{font-family:var(--display);font-weight:500;font-size:clamp(2.2rem,5vw,3.6rem);letter-spacing:.04em;line-height:1.05;margin:.35em 0 .6em;text-transform:uppercase}
-.cols{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:start}
-@media (max-width:860px){.cols{grid-template-columns:1fr;gap:28px}}
-.big{font-size:clamp(1.35rem,2.6vw,1.9rem);line-height:1.4}
-.rule{border:0;border-top:1px solid var(--line);margin:0}
-
-/* the roll */
-.rules{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line)}
-.rules li{padding:26px 22px 26px 0;border-bottom:1px solid var(--line)}
-.rules b{display:block;font-family:var(--display);font-size:2.6rem;font-weight:500;line-height:1}
-@media (max-width:860px){.rules{grid-template-columns:1fr 1fr}}
-
-/* timeline */
-.day{position:relative;margin-top:40px}
-.day ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:0}
-.day li{position:relative;padding:28px 18px 0 0;border-top:2px solid var(--line)}
-.day li::before{content:"";position:absolute;top:-7px;left:0;width:12px;height:12px;border-radius:50%;background:var(--paper)}
-.day li.hot{border-top-color:var(--red)}
-.day li.hot::before{background:var(--red);box-shadow:0 0 0 6px #c8352b33}
-.day time{font-family:var(--mono);font-size:.85rem;color:var(--dim)}
-.day h3{font-family:var(--display);font-weight:500;font-size:1.35rem;letter-spacing:.04em;text-transform:uppercase;margin:.3em 0 .3em}
-.day p{font-size:.95rem;margin:0;color:#cfc8bb}
-@media (max-width:860px){.day ol{grid-template-columns:1fr}.day li{border-top:0;border-left:2px solid var(--line);padding:0 0 28px 26px}.day li::before{top:4px;left:-7px}.day li.hot{border-left-color:var(--red)}}
-
-/* contact sheet */
-.sheet{background:#141312;border:1px solid var(--line);padding:22px;margin-top:36px;position:relative}
-.sheet::before,.sheet::after{content:"";position:absolute;left:0;right:0;height:14px;
-  background:repeating-linear-gradient(90deg,transparent 0 14px,#0b0b0b 14px 26px,transparent 26px 40px)}
-.sheet::before{top:4px}.sheet::after{bottom:4px}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px 16px;padding:16px 0}
-@media (max-width:860px){.grid{grid-template-columns:1fr 1fr}}
-@media (max-width:520px){.grid{grid-template-columns:1fr}}
-.shot{margin:0;align-self:start;display:flex;flex-direction:column;justify-content:flex-start;cursor:zoom-in;background:none;border:0;padding:0;color:inherit;text-align:left;font:inherit}
-.shot .img{position:relative;overflow:hidden;aspect-ratio:3/2;background:#000;outline:1px solid #000}
-.shot img{width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.15);transition:filter .6s ease,transform .8s ease}
-.shot:hover img,.shot:focus-visible img{filter:none;transform:scale(1.03)}
-.shot .n{display:flex;justify-content:space-between;margin-top:8px;font-family:var(--mono);font-size:.7rem;letter-spacing:.1em;color:#f0b43c}
-.shot .n span:last-child{color:var(--dim)}
-.shot p{margin:.35em 0 0;font-size:.92rem;line-height:1.45;color:#cfc8bb}
-.hint{margin-top:10px}
-
-/* before / after */
-.ba{position:relative;margin-top:36px;aspect-ratio:3/2;overflow:hidden;user-select:none;touch-action:pan-y;border:1px solid var(--line)}
-.ba img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.ba .after{clip-path:inset(0 0 0 var(--x,50%))}
-.ba .handle{position:absolute;top:0;bottom:0;left:var(--x,50%);width:2px;background:var(--paper);transform:translateX(-1px);pointer-events:none}
-.ba .handle::after{content:"◀ ▶";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--paper);color:var(--ink);font:500 .7rem var(--mono);padding:8px 10px;white-space:nowrap}
-.ba .tag{position:absolute;top:14px;padding:4px 8px;background:#0b0b0bc0}
-.ba .tag.l{left:14px}.ba .tag.r{right:14px}
-.ba input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
-
-/* tech */
-.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-top:36px}
-.card{background:var(--ink);padding:30px 28px}
-.card h3{font-family:var(--display);font-weight:500;font-size:1.4rem;letter-spacing:.04em;text-transform:uppercase;margin:.4em 0 .4em}
-.card p{margin:0;font-size:.98rem;color:#cfc8bb}
-.card code,.cards code,p code{font-family:var(--mono);font-size:.82em;background:#1b1a18;padding:1px 5px}
-@media (max-width:860px){.cards{grid-template-columns:1fr}}
-pre{font-family:var(--mono);font-size:.85rem;background:#141312;border:1px solid var(--line);padding:18px 20px;overflow:auto;margin:22px 0 0}
-
-.status{display:flex;flex-wrap:wrap;gap:10px;margin:26px 0 0;padding:0;list-style:none}
-.status li{font-family:var(--mono);font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;padding:8px 12px;border:1px solid var(--line);color:var(--dim)}
-.status li.now{border-color:var(--red);color:var(--paper)}
-
-footer{border-top:1px solid var(--line);padding:48px 0 64px}
-footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:20px}
-footer p{margin:0;font-size:.9rem;color:var(--dim);max-width:62ch}
-
-/* lightbox */
-dialog{border:0;padding:0;background:transparent;max-width:min(1400px,94vw);color:var(--paper)}
-dialog::backdrop{background:#000e}
-dialog img{max-height:80vh;width:auto;margin:0 auto}
-dialog figcaption{font-size:1rem;margin-top:14px;max-width:80ch}
-dialog .x{position:fixed;top:18px;right:22px;background:none;border:1px solid var(--paper);color:var(--paper);font:500 .75rem var(--mono);letter-spacing:.14em;padding:9px 12px;cursor:pointer}
-
-.reveal{opacity:0;transform:translateY(24px);transition:opacity .9s ease,transform .9s ease}
-.reveal.in{opacity:1;transform:none}
-@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none}}
+body{margin:0;background:#f4f1ea;color:#1a1a1a;font:17px/1.6 Georgia,"Times New Roman",serif}
+main{max-width:760px;margin:0 auto;padding:48px 20px 80px}
+h1{font-size:2.4rem;font-weight:normal;margin:0 0 4px;letter-spacing:.01em}
+h2{font-size:1.3rem;font-weight:bold;margin:2.6em 0 .4em}
+p{margin:0 0 1em}
+a{color:#7a1d12}
+.sub{color:#555;margin-bottom:1.4em}
+figure{margin:1.8em 0}
+figure img{display:block;width:100%;height:auto;border:1px solid #ccc5b6}
+figcaption{font-size:.88rem;color:#555;margin-top:6px;font-style:italic}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:600px){.pair{grid-template-columns:1fr}}
+code,pre{font-family:Menlo,Consolas,monospace;font-size:.85em}
+pre{background:#e9e4d8;padding:12px 14px;overflow:auto}
+ul{padding-left:1.2em}
+li{margin-bottom:.4em}
+footer{border-top:1px solid #ccc5b6;margin-top:3em;padding-top:1em;font-size:.88rem;color:#555}
 </style>
 </head>
 <body>
-
-<nav aria-label="Site">
-  <a class="brand" href="#top">STRINGER</a>
-  <div class="links">
-    <a href="#job">The job</a><a href="#day">The day</a><a href="#sheet">Contact sheet</a><a href="#how">How it's built</a>
-    <a href="https://github.com/knoxy4/stringer-public">GitHub ↗</a>
-  </div>
-</nav>
-
-<header class="hero" id="top">
-  <img src="img/roof_b1.jpg" alt="A district block from a rooftop: the intersection, a checkpoint's barriers and a burning wreck" fetchpriority="high">
-  <div class="frame-meta mono"><span class="rec"></span>Roll 01 · 36 exp<br>No preview</div>
-  <div class="wrap">
-    <div class="mono">An open-source war photographer game</div>
-    <h1>STRINGER</h1>
-    <p class="lede">A foreign photojournalist, a civil war, and one roll of film. The only things you choose are where to stand, when to press the shutter, and what you send.</p>
-    <div class="btns">
-      <a class="btn solid" href="https://github.com/knoxy4/stringer-public">View the code</a>
-      <a class="btn" href="#sheet">See the contact sheet</a>
-    </div>
-  </div>
-</header>
-
 <main>
-<section id="job">
-  <div class="wrap">
-    <div class="cols reveal">
-      <div>
-        <div class="mono"><span class="red">01</span> / The job</div>
-        <h2>Three meters from something terrible</h2>
-      </div>
-      <div>
-        <p class="big">You have no weapon and you can't change what happens. The day plays out on a clock whether you watch or not.</p>
-        <p>The best frame is always closer, later and more exposed than the safe one, and it's gone in seconds. Stand on the roof and you get a safe, wide, meaningless picture. Go down to the street and you get faces, but now you're in the militia's eyeline. At the end of the day the desk marks your roll, and what you send runs, for someone. A neutral observer is a fiction: every frame that runs helps one side.</p>
-      </div>
-    </div>
-    <ul class="rules reveal" style="margin-top:56px">
-      <li><b>36</b><span class="mono">frames, one roll, no preview</span></li>
-      <li><b>0</b><span class="mono">weapons, reshoots, or undo</span></li>
-      <li><b>1</b><span class="mono">day, seeded, the same every replay</span></li>
-      <li><b>4</b><span class="mono">sides: army, militia, crowd, medics</span></li>
-      <li><b>~8</b><span class="mono">minutes from brief to the last light</span></li>
-      <li><b>3</b><span class="mono">places to hide the roll: bag, boot, decoy</span></li>
-    </ul>
-  </div>
-</section>
 
-<hr class="rule">
+<h1>Stringer</h1>
+<p class="sub">A war photographer game. Working title, pre-alpha, open source. <a href="https://github.com/knoxy4/stringer-public">Source on GitHub</a>.</p>
 
-<section id="day">
-  <div class="wrap">
-    <div class="reveal">
-      <div class="mono"><span class="red">02</span> / The day</div>
-      <h2>It happens whether you're there or not</h2>
-      <p style="max-width:62ch">Every stage fires on the clock. Where you stand decides what you see, not whether it happens. Each seed moves the detention site and shifts the timing, so you read the street, not a script.</p>
-    </div>
-    <div class="day reveal">
-      <ol>
-        <li><time>0:35</time><h3>Checkpoint</h3><p>The army closes the street. The radio says more than it means to.</p></li>
-        <li><time>~2:15</time><h3>Crowd</h3><p>People gather, freeze, flee. No captions: you read them by how they move.</p></li>
-        <li class="hot"><time>~4:45</time><h3>Detention</h3><p>About ten seconds. The frame that matters, and the closest you'll ever have to be.</p></li>
-        <li class="hot"><time>~5:45</time><h3>Gunfire</h3><p>The crowd breaks. The militia's attention is a bar that fills while you stand in it.</p></li>
-        <li><time>6:30 →</time><h3>Aftermath</h3><p>Medics, the wounded, the quiet. Then the walk back, and the desk.</p></li>
-      </ol>
-    </div>
-  </div>
-</section>
+<figure>
+<img src="img/roof_b1.jpg" alt="The district block from a rooftop: the intersection, the checkpoint barriers and a burning car" width="1600" height="1067">
+<figcaption>The block from a rooftop. In-engine capture, colour, before the black-and-white develop the player sees.</figcaption>
+</figure>
 
-<hr class="rule">
+<p>You're a foreign photojournalist in a civil war. You don't have a weapon and you can't stop anything. The day runs on a clock whether you're watching or not: a checkpoint goes up, a crowd gathers, somebody gets detained, and then there's shooting.</p>
 
-<section id="sheet">
-  <div class="wrap">
-    <div class="reveal">
-      <div class="mono"><span class="red">03</span> / Contact sheet</div>
-      <h2>Look development</h2>
-      <p style="max-width:64ch">In-engine captures from the sim view, shown in black and white the way the player sees the world through the lens. Hover a frame to see it in colour; click it for the full image.</p>
-    </div>
-    <div class="sheet reveal">
-      <div class="grid" id="grid"></div>
-    </div>
-    <div class="mono hint">Raw sim-view captures, not marketing renders. Pre-alpha.</div>
+<p>You get one roll of 36 and no preview. The good frame is closer and later than the safe one, and you have a few seconds to get it. If you stand on the roof you'll get a safe, wide picture of nothing. If you go down to the street you get faces, and the militia gets a good look at you. At the end of the day the desk marks your roll, and you choose what to send.</p>
 
-    <div class="reveal" style="margin-top:12vh">
-      <div class="mono"><span class="red">04</span> / Weathering pass</div>
-      <h2>Before and after</h2>
-      <p style="max-width:64ch">A low warm sun through haze, sagging power lines, leaks under the sills, debris piled at the walls' feet, chipped kerbs and real wrecks. About 7,000 small pieces, every one placed by script from its own seeded stream, so a rebuild puts them all back. Drag to compare.</p>
-      <div class="ba" id="ba">
-        <img src="img/weather_before.jpg" alt="The main street before the weathering pass">
-        <img class="after" src="img/weather_after.jpg" alt="The main street after the weathering pass">
-        <div class="handle"></div>
-        <span class="tag l mono">Before</span><span class="tag r mono">After</span>
-        <input type="range" min="0" max="100" value="50" aria-label="Compare before and after">
-      </div>
-    </div>
-  </div>
-</section>
+<p>The world isn't scripted shot by shot. The seed decides where the detention happens and shifts the timing, so you have to read the street: radio chatter, the truck, how the crowd moves.</p>
 
-<hr class="rule">
+<h2>What it looks like right now</h2>
 
-<section id="how">
-  <div class="wrap">
-    <div class="reveal">
-      <div class="mono"><span class="red">05</span> / How it's built</div>
-      <h2>A deterministic heart in an Unreal body</h2>
-    </div>
-    <div class="cards reveal">
-      <div class="card"><div class="mono">Rust · stringer_sim</div><h3>The sim owns the truth</h3><p>The whole day runs at a fixed 30 Hz in Rust: factions with schedules, a crowd that gathers and flees, militia attention, the event chain, and where you are. Integer state only, no hash maps, named splitmix64 streams, no wall clock and no threads in the tick. A seed plus an input log replays a day exactly.</p></div>
-      <div class="card"><div class="mono">Rust · stringer_score</div><h3>The score never sees a pixel</h3><p>Every frame is marked from sim state and the camera's logged settings: size, closeness, facing, moment, focus, motion, exposure and level. Fully manual camera: focus, aperture, shutter, ISO and focal length, with shake that grows at slow speeds.</p></div>
-      <div class="card"><div class="mono">C ABI · stringer_abi.h</div><h3>A hard line between them</h3><p>Unreal Engine 5.8 loads the sim as a DLL through a hand-written C ABI. No floats cross it. Its layout is checked from both sides, in Rust tests and in C and C++ static asserts.</p></div>
-      <div class="card"><div class="mono">UE 5.8 · MetaHuman · Nanite · Lumen</div><h3>A world that passes as real</h3><p>A script-built district block with displaced scanned surfaces, a 20-person MetaHuman cast at real heights and builds in refitting clothes, and real mocap. Everything the world shows comes back the same on every rebuild.</p></div>
-    </div>
-    <pre><code># the Rust half builds and tests anywhere
-git clone https://github.com/knoxy4/stringer-public
-cd stringer-public &amp;&amp; bash tools/ci.sh</code></pre>
-    <p class="mono" style="margin-top:14px">The game itself needs Unreal Engine 5.8 on Windows plus third-party content packs, listed in the README.</p>
-  </div>
-</section>
+<p>These are raw captures from the sim view, not marketing shots.</p>
 
-<hr class="rule">
+<figure>
+<img loading="lazy" src="img/high_wide.jpg" alt="A building corner with a shell hole through the wall" width="1600" height="1067">
+<figcaption>A shell hole through the wall, with a room behind it. The whole block is built by a script, so a rebuild puts every hole and every bit of litter back where it was.</figcaption>
+</figure>
 
-<section id="status" style="padding-bottom:12vh">
-  <div class="wrap reveal">
-    <div class="mono"><span class="red">06</span> / Status</div>
-    <h2>Pre-alpha, judged in gates</h2>
-    <p style="max-width:64ch">One map, one day, four factions, one camera, one desk. Each gate's criteria are written down and sealed before the run that judges it, and a gate that fails past its retries stops the project. There are no dates.</p>
-    <ul class="status">
-      <li class="now">R0 · Play the day</li><li>R1 · Look and performance</li><li>R2 · Can you read the street</li><li>R4 · Full run, freeze</li><li>R6 · Verdict</li>
-    </ul>
-    <div class="btns" style="margin-top:40px">
-      <a class="btn solid" href="https://github.com/knoxy4/stringer-public">Source on GitHub</a>
-      <a class="btn" href="https://github.com/knoxy4/stringer-public/blob/main/docs/BUILD_PLAN.md">Read the build plan</a>
-      <a class="btn" href="https://github.com/knoxy4/stringer-public/blob/main/docs/DECISIONS.md">Every decision, logged</a>
-    </div>
-  </div>
-</section>
-</main>
+<figure>
+<div class="pair">
+<img loading="lazy" src="img/weather_before.jpg" alt="Main street before the weathering pass" width="900" height="601">
+<img loading="lazy" src="img/weather_after.jpg" alt="Main street after the weathering pass" width="900" height="601">
+</div>
+<figcaption>Main street before and after a weathering pass: lower sun, haze, sagging wires, stains under the sills, rubble along the walls, and real car wrecks instead of boxes.</figcaption>
+</figure>
+
+<figure>
+<img loading="lazy" src="img/street_gather.jpg" alt="Steel hedgehogs and cones across a street" width="1600" height="1067">
+<figcaption>The checkpoint end of the main street, where the crowd gathers.</figcaption>
+</figure>
+
+<figure>
+<img loading="lazy" src="img/militia.jpg" alt="Three militia men in dark T-shirts with rifles" width="1600" height="1067">
+<figcaption>The militia. The cast is 20 MetaHumans set to period heights and builds (most of Epic's preset men are over 180 cm), in clothes that refit to each body.</figcaption>
+</figure>
+
+<figure>
+<img loading="lazy" src="img/greybox_cast_before.jpg" alt="The same militia a day earlier, all in plaid shirts" width="1600" height="1067">
+<figcaption>Same scene a day earlier, when everyone wore the same plaid shirt.</figcaption>
+</figure>
+
+<figure>
+<img loading="lazy" src="img/army_rifle_grip.jpg" alt="Army soldiers in olive shirts and caps holding rifles" width="1600" height="1067">
+<figcaption>The army. Getting the hands onto the grip and handguard took IK on the left hand.</figcaption>
+</figure>
+
+<figure>
+<div class="pair">
+<img loading="lazy" src="img/crowd.jpg" alt="Civilians on the street" width="1600" height="1067">
+<img loading="lazy" src="img/crowd_walk.jpg" alt="A woman walking down the main street" width="1600" height="1067">
+</div>
+<figcaption>Civilians. The walks and idles are mocap from Epic's Game Animation Sample, retargeted, with a different clip and start time per person.</figcaption>
+</figure>
+
+<figure>
+<div class="pair">
+<img loading="lazy" src="img/close_cinder.jpg" alt="Close-up of cinder block and painted metal" width="1600" height="1067">
+<img loading="lazy" src="img/truck_olive.jpg" alt="An olive drab box truck" width="901" height="600">
+</div>
+<figcaption>Left: Nanite displacement on the walls, so cinder block has real depth. Right: the truck after its paint was fixed (it used to come out nearly white).</figcaption>
+</figure>
+
+<h2>How it works</h2>
+
+<p>The game is split in two. A Rust simulation runs the whole day at 30 ticks a second and owns everything that matters: where people are, what they're doing, where you are. It only uses integer math and seeded random streams, so the same seed and the same inputs give the same day every time. That's what lets bots replay a day for testing.</p>
+
+<p>Your photos are scored in Rust too, from the sim state and the camera settings you used (distance, framing, focus, shutter, exposure, timing). The scorer never looks at the rendered image.</p>
+
+<p>Unreal Engine 5.8 loads the sim as a DLL through a small C interface and does everything visual: the level, the MetaHuman cast, the camera and the develop.</p>
+
+<p>The Rust half builds and tests on its own:</p>
+<pre>git clone https://github.com/knoxy4/stringer-public
+cd stringer-public
+bash tools/ci.sh</pre>
+
+<p>The full game needs Unreal 5.8 on Windows and a list of third-party asset packs (Megascans, MetaHumans, Fab packs) that can't go in the repo. The <a href="https://github.com/knoxy4/stringer-public#content-packs">README</a> lists them.</p>
+
+<h2>Where it's at</h2>
+
+<p>One street block, one day, four groups (army, militia, civilians, medics), one camera, one editor. Progress runs through a short list of tests written down before each is run. The next one is just playing a full day and seeing if it's any good. There's no release date.</p>
+
+<ul>
+<li><a href="https://github.com/knoxy4/stringer-public">Code</a></li>
+<li><a href="https://github.com/knoxy4/stringer-public/blob/main/docs/BUILD_PLAN.md">Design plan</a></li>
+<li><a href="https://github.com/knoxy4/stringer-public/blob/main/docs/DECISIONS.md">Decision log</a></li>
+</ul>
 
 <footer>
-  <div class="wrap">
-    <p><span style="font-family:var(--display);letter-spacing:.24em;color:var(--paper)">STRINGER</span> is a working title. A fictional country and a fictional war: no real place, person, unit or brand.</p>
-    <p>Code, data, tools and docs under the <a href="https://github.com/knoxy4/stringer-public/blob/main/LICENSE">Apache License 2.0</a>. Third-party assets seen in the screenshots belong to their owners and aren't in the repo.</p>
-  </div>
+<p>The country and the war are made up. Code, data and docs are <a href="https://github.com/knoxy4/stringer-public/blob/main/LICENSE">Apache 2.0</a>. Third-party assets in the screenshots belong to their owners and aren't in the repo.</p>
 </footer>
 
-<dialog id="lb" aria-label="Screenshot">
-  <button class="x" type="button" aria-label="Close">Close ✕</button>
-  <figure style="margin:0"><img id="lbimg" alt=""><figcaption id="lbcap"></figcaption></figure>
-</dialog>
-
-<script>
-const shots=[
- ["high_wide","The blown corner","A shell hole that goes through the wall, with a room behind it. Every hole, wreck and piece of litter is placed by script."],
- ["street_gather","The checkpoint end","Steel hedgehogs, cones and tyres across the main street, where the crowd gathers."],
- ["militia","The militia","Drab tops and jeans in MetaHuman refitting garments, so every piece fits the body it was built on."],
- ["army_rifle_grip","The army","Rifles held by grip and handguard: a rifle idle's first frame plus two-bone IK on the left hand."],
- ["crowd","The crowd","A civilian palette of plain, faded colours, set as each garment's own base colour so the cloth keeps its weave."],
- ["crowd_walk","Real mocap","Idles, walks and runs from Epic's Game Animation Sample, retargeted, with a clip and start offset per person so nobody walks in step."],
- ["close_cinder","Displaced surfaces","With Nanite on, walls carry real height from their scans instead of flat normal maps, with non-tiling projection."],
- ["truck_olive","The truck","Olive drab, dusty, rusting at the sills. Before the paint fix every paint on it came out pale."],
- ["greybox_cast_before","A day earlier","The whole cast in one plaid shirt that ballooned on heavier builds. It's gone now."]
-];
-const grid=document.getElementById('grid');
-shots.forEach(([f,t,c],i)=>{
-  const b=document.createElement('button');b.className='shot';b.type='button';
-  b.innerHTML=`<div class="img"><img loading="lazy" decoding="async" src="img/${f}_800.jpg" alt="${t}: ${c}"></div>
-  <div class="n"><span>▸ ${String(i+4).padStart(2,'0')}A</span><span>${t.toUpperCase()}</span></div><p>${c}</p>`;
-  b.addEventListener('click',()=>open(`img/${f}.jpg`,`${t}. ${c}`));grid.appendChild(b);
-});
-const lb=document.getElementById('lb'),li=document.getElementById('lbimg'),lc=document.getElementById('lbcap');
-function open(src,cap){li.src=src;li.alt=cap;lc.textContent=cap;lb.showModal()}
-lb.addEventListener('click',e=>{if(e.target===lb||e.target.classList.contains('x'))lb.close()});
-const ba=document.getElementById('ba'),r=ba.querySelector('input');
-r.addEventListener('input',()=>ba.style.setProperty('--x',r.value+'%'));
-const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
-document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
-</script>
+</main>
 </body>
 </html>
