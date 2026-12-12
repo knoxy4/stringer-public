@@ -1,5 +1,7 @@
 # STRINGER
 
+**[Project site →](https://knoxy4.github.io/stringer-public/)**
+
 *Working title.* An open-source war photographer game: a deterministic Rust simulation driving an Unreal Engine 5.8 front end, with MetaHuman characters, Nanite, Lumen and Megascans surfaces. Apache 2.0.
 
 A war photographer game. You are a foreign photojournalist in a civil war, a few meters from something terrible, and the only things you choose are where to stand, when to press the shutter, and what you send.
